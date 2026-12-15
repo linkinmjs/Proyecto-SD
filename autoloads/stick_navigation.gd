@@ -19,9 +19,6 @@ var suspended := false:
 		suspended = value
 		_reset_axes()
 
-## Tests only: behave as if a joypad were connected.
-var assume_joypad := false
-
 var _dir := {"pitch": 0, "roll": 0, "yaw": 0}
 var _timer := {"pitch": 0.0, "roll": 0.0, "yaw": 0.0}
 var _was_active := false
@@ -34,7 +31,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var active := not suspended and UI.sticks_allowed() \
-			and (assume_joypad or not Input.get_connected_joypads().is_empty())
+			and not Input.get_connected_joypads().is_empty()
 	if not active:
 		_was_active = false
 		return

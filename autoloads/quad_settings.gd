@@ -59,7 +59,7 @@ func load_quad_settings() -> void:
 	else:
 		Global.log_error(err, "Error loading quad settings.")
 		text = "ERR_SETTINGS_OPEN"
-	Global.show_error_popup(get_tree().root.get_children()[-1], text)
+	Global.show_error_popup(text)
 
 
 func save_quad_settings() -> void:

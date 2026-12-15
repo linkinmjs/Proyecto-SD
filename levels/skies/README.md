@@ -6,8 +6,8 @@ Fondos de nivel traídos de [procedural](https://github.com/linkinmjs/procedural
 |---|---|
 | `sky.gdshader` | Shader de cielo: degradado de día, atardecer y noche, nubes animadas con dos texturas de ruido, sol, luna y estrellas. La hora del día sale de la dirección de la primera luz direccional (`LIGHT0_DIRECTION`). |
 | `sky_catalog.gd` | `SkyCatalog`: los cuatro cielos (Día despejado, Nublado, Atardecer, Noche) y `apply()`, que pone el cielo en el `WorldEnvironment` y orienta el sol. |
-| `noise/clouds_0*.png` | Las `NoiseTexture2D` de procedural horneadas a imagen con `tools/bake_sky_noise.gd` (mismo ruido, diferencia máxima 1/255). |
-| `clear_day_sky.tres` | Día despejado como material fijo, solo para que el editor muestre el cielo en `level1.tscn` y `tutorial_level.tscn`. En el juego lo reemplaza `SkyCatalog.apply()`. |
+| `noise/clouds_0*.png` | Las `NoiseTexture2D` de procedural horneadas a imagen (mismo ruido, diferencia máxima 1/255). |
+| `clear_day_sky.tres` | Día despejado como material fijo, solo para que el editor muestre el cielo en `levels/sandbox/sandbox.tscn`. En el juego lo reemplaza `SkyCatalog.apply()`. |
 
 ## Cambios respecto de procedural
 

@@ -1,7 +1,7 @@
 class_name UIPalette
 extends RefCounted
 ## Single source of truth for the interface colors and sizes.
-## The menu theme is generated from these values by `tools/build_theme.gd`.
+## The menu theme (`gui/theme/main_theme.tres`) is generated from these values by `ThemeBuilder`.
 
 
 const BG := Color("#F5F6F8")
@@ -40,9 +40,7 @@ const GRAPH_ROLL := Color("#30A46C")
 const GRAPH_YAW := Color("#0091FF")
 const GRAPH_GRID := Color("#E6EAEE")
 
-## In-flight HUD (white on video)
-const HUD_TEXT := Color(1, 1, 1, 1)
-const HUD_SHADOW := Color(0, 0, 0, 0.35)
+## In-flight HUD
 const HUD_BOX := Color(0, 0, 0, 0.25)
 
 const FONT_REGULAR := "res://gui/RecursiveSansLnrSt-Med.otf"

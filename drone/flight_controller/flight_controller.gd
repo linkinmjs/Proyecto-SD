@@ -22,9 +22,6 @@ var pid_yaw_p := 70.0
 var pid_yaw_i := 90.0
 var pid_yaw_d := 40.0
 
-var debug_geometry_enabled := false
-var telemetry_enabled := false
-
 var time := 0.0
 var dt := 0.0
 var pos := Vector3(0, 0, 0)
@@ -36,7 +33,6 @@ var local_vel := Vector3(0, 0, 0)
 var ang_vel := Vector3(0, 0, 0)
 var basis_curr := Basis()
 var basis_prev := basis_curr
-var basis_flat := basis_curr
 var flight_state := FlightState.new()
 
 var motors: Array[Motor] = []
@@ -65,8 +61,6 @@ var pid_scale_p := 0.004
 var pid_scale_i := 0.002
 var pid_scale_d := 0.0002
 
-var telemetry_file: FileAccess = null
-
 
 func _ready() -> void:
 	setup_pids()
@@ -74,10 +68,6 @@ func _ready() -> void:
 
 	var _discard := flight_mode_changed.connect(get_parent()._on_flight_mode_changed)
 	change_flight_mode.call_deferred(FlightMode.Type.ACRO)
-
-	if telemetry_enabled:
-		var dir := DirAccess.open("")
-		_discard = dir.remove("user://telemetry.csv")
 
 
 func _physics_process(_delta: float) -> void:
@@ -90,13 +80,6 @@ func _physics_process(_delta: float) -> void:
 		change_flight_mode(flight_mode_idx)
 	elif flight_mode is FlightModeLaunch and (angles.x < deg_to_rad(-80) or angles.x > deg_to_rad(10)):
 		_on_disarm_input()
-
-	if flight_mode == FlightModeTrack:
-		if debug_geometry_enabled:
-			DebugGeometry.draw_debug_cube(0.02, get_tracking_target(), Vector3(0.2, 0.2, 0.2))
-
-	if telemetry_enabled:
-		write_telemetry()
 
 
 func set_control_profile(profile: ControlProfile) -> void:
@@ -275,141 +258,9 @@ func update_velocity() -> void:
 	flight_state.angular_velocity = ang_vel
 
 
-func init_telemetry() -> void:
-	telemetry_file = FileAccess.open("user://telemetry.csv", FileAccess.WRITE)
-	if telemetry_file:
-		var _discard := telemetry_file.store_csv_line(["t", "input.power", "input.yaw", "input.roll", "input.pitch",
-				"x", "y", "z", "vx", "vy", "vz", "vx_loc", "vy_loc", "vz_loc",
-				"yaw", "roll", "pitch", "yaw_speed", "roll_speed", "pitch_speed",
-				"delta_posx", "delta_posy", "delta_posz",
-				"rpm1", "rpm2", "rpm3", "rpm4",
-				"thrust1", "thrust2", "thrust3", "thrust4",
-				"pid.alt.tgt", "pid.alt.err", "pid.alt.out", "pid.alt.clamp",
-				"pid.pitch.tgt", "pid.pitch.err", "pid.pitch.out", "pid.pitch.clamp",
-				"pid.roll.tgt", "pid.roll.err", "pid.roll.out", "pid.roll.clamp",
-				"pid.yaw.tgt", "pid.yaw.err", "pid.yaw.out", "pid.yaw.clamp",
-				"pid.yawspeed.tgt", "pid.yawspeed.err", "pid.yawspeed.out", "pid.yawspeed.clamp",
-				"pid.pitchspeed.tgt", "pid.pitchspeed.err", "pid.pitchspeed.out", "pid.pitchspeed.clamp",
-				"pid.rollspeed.tgt", "pid.rollspeed.err", "pid.rollspeed.out", "pid.rollspeed.clamp",
-				"pid.fwdspeed.tgt", "pid.fwdspeed.err", "pid.fwdspeed.out", "pid.fwdspeed.clamp",
-				"pid.latspeed.tgt", "pid.latspeed.err", "pid.latspeed.out", "pid.latspeed.clamp",
-				"pid.vrtspeed.tgt", "pid.vrtspeed.err", "pid.vrtspeed.out", "pid.vrtspeed.clamp",
-				"pid.posx.tgt", "pid.posx.err", "pid.posx.out", "pid.posx.clamp",
-				"pid.posz.tgt", "pid.posz.err", "pid.posz.out", "pid.posz.clamp",
-				"pid.launch.tgt", "pid.launch.err", "pid.launch.out", "pid.launch.clamp"])
-		telemetry_file = null
-
-
-func write_telemetry() -> void:
-	if not FileAccess.file_exists("user://telemetry.csv"):
-		init_telemetry()
-
-	telemetry_file = FileAccess.open("user://telemetry.csv", FileAccess.READ_WRITE)
-	if telemetry_file:
-		telemetry_file.seek_end()
-		var delta_pos := (get_tracking_target() - pos).rotated(Vector3.UP, -angles.y)
-		var data := PackedStringArray([
-			time,
-			input.power,
-			input.yaw,
-			input.roll,
-			input.pitch,
-			pos.x,
-			pos.y,
-			pos.z,
-			lin_vel.x,
-			lin_vel.y,
-			lin_vel.z,
-			local_vel.x,
-			local_vel.y,
-			local_vel.z,
-			angles.y,
-			angles.z,
-			angles.x,
-			ang_vel.y,
-			ang_vel.z,
-			ang_vel.x,
-			delta_pos.x,
-			delta_pos.y,
-			delta_pos.z,
-			motors[0].get_rpm(),
-			motors[1].get_rpm(),
-			motors[2].get_rpm(),
-			motors[3].get_rpm(),
-			motors[0].propeller.forces[0].length(),
-			motors[1].propeller.forces[0].length(),
-			motors[2].propeller.forces[0].length(),
-			motors[3].propeller.forces[0].length(),
-			pid_controllers[Controller.ALTITUDE].target,
-			pid_controllers[Controller.ALTITUDE].err,
-			pid_controllers[Controller.ALTITUDE].output,
-			pid_controllers[Controller.ALTITUDE].clamped_output,
-			pid_controllers[Controller.PITCH].target,
-			pid_controllers[Controller.PITCH].err,
-			pid_controllers[Controller.PITCH].output,
-			pid_controllers[Controller.PITCH].clamped_output,
-			pid_controllers[Controller.ROLL].target,
-			pid_controllers[Controller.ROLL].err,
-			pid_controllers[Controller.ROLL].output,
-			pid_controllers[Controller.ROLL].clamped_output,
-			pid_controllers[Controller.YAW].target,
-			pid_controllers[Controller.YAW].err,
-			pid_controllers[Controller.YAW].output,
-			pid_controllers[Controller.YAW].clamped_output,
-			pid_controllers[Controller.YAW_SPEED].target,
-			pid_controllers[Controller.YAW_SPEED].err,
-			pid_controllers[Controller.YAW_SPEED].output,
-			pid_controllers[Controller.YAW_SPEED].clamped_output,
-			pid_controllers[Controller.PITCH_SPEED].target,
-			pid_controllers[Controller.PITCH_SPEED].err,
-			pid_controllers[Controller.PITCH_SPEED].output,
-			pid_controllers[Controller.PITCH_SPEED].clamped_output,
-			pid_controllers[Controller.ROLL_SPEED].target,
-			pid_controllers[Controller.ROLL_SPEED].err,
-			pid_controllers[Controller.ROLL_SPEED].output,
-			pid_controllers[Controller.ROLL_SPEED].clamped_output,
-			pid_controllers[Controller.FORWARD_SPEED].target,
-			pid_controllers[Controller.FORWARD_SPEED].err,
-			pid_controllers[Controller.FORWARD_SPEED].output,
-			pid_controllers[Controller.FORWARD_SPEED].clamped_output,
-			pid_controllers[Controller.LATERAL_SPEED].target,
-			pid_controllers[Controller.LATERAL_SPEED].err,
-			pid_controllers[Controller.LATERAL_SPEED].output,
-			pid_controllers[Controller.LATERAL_SPEED].clamped_output,
-			pid_controllers[Controller.VERTICAL_SPEED].target,
-			pid_controllers[Controller.VERTICAL_SPEED].err,
-			pid_controllers[Controller.VERTICAL_SPEED].output,
-			pid_controllers[Controller.VERTICAL_SPEED].clamped_output,
-			pid_controllers[Controller.POS_X].target,
-			pid_controllers[Controller.POS_X].err,
-			pid_controllers[Controller.POS_X].output,
-			pid_controllers[Controller.POS_X].clamped_output,
-			pid_controllers[Controller.POS_Z].target,
-			pid_controllers[Controller.POS_Z].err,
-			pid_controllers[Controller.POS_Z].output,
-			pid_controllers[Controller.POS_Z].clamped_output,
-			pid_controllers[Controller.LAUNCH].target,
-			pid_controllers[Controller.LAUNCH].err,
-			pid_controllers[Controller.LAUNCH].output,
-			pid_controllers[Controller.LAUNCH].clamped_output,
-		])
-		var _discard := telemetry_file.store_csv_line(data)
-		telemetry_file = null
-
-
 func change_flight_mode(mode_idx: int) -> void:
 	flight_mode = flight_modes[mode_idx]
 	flight_mode_changed.emit(flight_mode)
-	print("Mode: %s" % [flight_mode])
-
-
-## Selects a flight mode as if the pilot had cycled to it: unlike `change_flight_mode`, the
-## choice survives a disarm after recovery, turtle or launch mode.
-func select_flight_mode(mode: FlightMode.Type) -> void:
-	flight_mode_idx = mode
-	change_flight_mode(mode)
-	if flight_mode is FlightModeHorizon or flight_mode is FlightModeTrack:
-		pid_controllers[Controller.ALTITUDE].target = pos.y
 
 
 func _on_cycle_flight_modes() -> void:
@@ -435,10 +286,6 @@ func _on_cycle_flight_modes() -> void:
 		pid_controllers[Controller.YAW].target = angles.y
 
 
-func get_angles_from_basis() -> void:
-	angles = global_transform.basis.get_euler()
-
-
 func is_flight_safe() -> bool:
 	var max_angle := deg_to_rad(50)
 	var safe := true
@@ -455,20 +302,6 @@ func set_motors(motor_array: Array) -> void:
 
 func set_hover_thrust(t: float) -> void:
 	hover_thrust = t
-
-
-func set_tracking_target(target: Vector3) -> void:
-	pid_controllers[Controller.POS_X].target = target.x
-	pid_controllers[Controller.ALTITUDE].target = target.y
-	pid_controllers[Controller.POS_Z].target = target.z
-
-
-func get_tracking_target() -> Vector3:
-	return Vector3(
-		pid_controllers[Controller.POS_X].target,
-		pid_controllers[Controller.ALTITUDE].target,
-		pid_controllers[Controller.POS_Z].target
-	)
 
 
 func update_control(delta: float) -> void:

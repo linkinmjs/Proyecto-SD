@@ -1,8 +1,6 @@
 extends Node
 
 
-signal shadows_updated
-signal fisheye_mode_changed
 signal fisheye_resolution_changed
 signal fisheye_msaa_changed
 
@@ -38,6 +36,8 @@ var graphics_settings := {
 	"window_mode": WindowMode.FULLSCREEN,
 	"resolution": "100",
 	"msaa": GameMSAA.X4,
+	# Not applied: anisotropic filtering is a project setting read at startup in Godot 4.
+	# The key is kept for compatibility with saved settings.
 	"af": GameAF.X4,
 	"shadows": Shadows.HIGH,
 	"fisheye_mode": FisheyeMode.FULL,
@@ -60,9 +60,7 @@ func load_graphics_settings() -> String:
 		update_window_mode()
 		update_resolution()
 		update_msaa()
-		update_af()
 		update_shadows()
-		update_fisheye_mode()
 		update_fisheye_resolution()
 		update_fisheye_msaa()
 		update_vsync()
@@ -120,12 +118,6 @@ func update_msaa() -> void:
 		update_fisheye_msaa()
 
 
-## Anisotropic filtering is a project setting read at startup in Godot 4: it cannot be changed
-## at runtime, so the option is no longer shown. The saved key is kept for compatibility.
-func update_af() -> void:
-	pass
-
-
 func update_vsync() -> void:
 	var mode := DisplayServer.VSYNC_ENABLED
 	match int(graphics_settings["vsync"]):
@@ -148,7 +140,6 @@ func apply_quality_preset(preset: Quality) -> void:
 		graphics_settings[key] = values[key]
 	update_msaa()
 	update_shadows()
-	update_fisheye_mode()
 	update_fisheye_resolution()
 	update_fisheye_msaa()
 	save_graphics_settings()
@@ -197,11 +188,6 @@ func update_shadows(viewport: Viewport = null) -> void:
 			RenderingServer.directional_shadow_atlas_set_size(16384, true)
 			RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_ULTRA)
 			RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_ULTRA)
-	shadows_updated.emit()
-
-
-func update_fisheye_mode() -> void:
-	fisheye_mode_changed.emit()
 
 
 func update_fisheye_resolution(resolution_string: String = "") -> void:
@@ -240,21 +226,3 @@ func update_fisheye_resolution(resolution_string: String = "") -> void:
 
 func update_fisheye_msaa() -> void:
 	fisheye_msaa_changed.emit()
-
-
-func get_fisheye_resolution(resolution_setting: int) -> int:
-	var resolution: int
-	match resolution_setting:
-		FisheyeResolution.FISHEYE_2160P:
-			resolution = 2160
-		FisheyeResolution.FISHEYE_1440P:
-			resolution = 1440
-		FisheyeResolution.FISHEYE_1080P:
-			resolution = 1080
-		FisheyeResolution.FISHEYE_720P:
-			resolution = 720
-		FisheyeResolution.FISHEYE_480P:
-			resolution = 480
-		FisheyeResolution.FISHEYE_240P:
-			resolution = 240
-	return resolution

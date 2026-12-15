@@ -52,7 +52,7 @@ func _on_message_timer_timeout() -> void:
 
 
 func _on_armed(mode: FlightMode) -> void:
-	match mode:
+	match mode.type:
 		FlightMode.Type.TURTLE:
 			self.status = Status.TURTLE
 		FlightMode.Type.LAUNCH:

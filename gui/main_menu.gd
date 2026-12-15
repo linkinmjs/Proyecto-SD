@@ -32,7 +32,7 @@ func _ready() -> void:
 
 	Global.load_startup_settings()
 	for error in Global.startup_errors:
-		Global.show_error_popup(self, error)
+		Global.show_error_popup(error)
 	Global.startup_errors.clear()
 
 

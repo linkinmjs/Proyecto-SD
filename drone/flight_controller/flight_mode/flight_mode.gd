@@ -24,16 +24,8 @@ func get_command(input: FlightCommand) -> FlightCommand:
 	return _get_command(input)
 
 
-func update_control_profile(new_control_profile: ControlProfile) -> void:
-	control_profile = new_control_profile
-
-
 func update_loop_dt(delta: float) -> void:
 	dt = delta
-
-
-func update_state(new_flight_state: FlightState) -> void:
-	flight_state = new_flight_state
 
 
 func _get_command(input: FlightCommand) -> FlightCommand:

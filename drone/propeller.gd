@@ -68,8 +68,6 @@ var gnd_d := 0.0
 var gnd_b := 0.0
 var gnd_kb := 0.0
 
-var debug := 0
-
 
 func _ready() -> void:
 	if Engine.is_editor_hint():
@@ -192,15 +190,6 @@ func update_forces() -> void:
 	if clockwise:
 		direction = -1
 	var drag_direction := Vector3(v.x, 0.0, v.z).normalized()
-	if debug > 0:
-		debug += 1
-		if debug >= 10:
-			debug = 1
-			if name == "Propeller1":
-				print("beta: %5.3f, lamb_c: %5.3f, mu: %5.3f, lamb_i: %5.3f"
-						% [beta, lambda_c, mu, lambda_i])
-				print("T: %5.3f, D: %5.3f, Q: %5.3f, R: %5.3f, P: %5.3f"
-						% [thrust, drag, torque, roll_moment, pitch_moment])
 	var thrust_vec := thrust * Vector3.UP
 	var drag_vec := drag * drag_direction
 	var torque_vec := torque * Vector3.UP * direction
@@ -225,7 +214,6 @@ func get_ground_effect() -> float:
 	var ground_effect := 1.0
 	var ray_length := max_ray_length
 	if ray.is_colliding():
-#		ray_length = minf((ray.get_collision_point() - global_transform.origin).length(), max_ray_length)
 		ray_length = minf(absf((ray.get_collision_point() * global_transform).y), max_ray_length)
 		var b_square := gnd_b * gnd_b
 		var d_square := gnd_d * gnd_d

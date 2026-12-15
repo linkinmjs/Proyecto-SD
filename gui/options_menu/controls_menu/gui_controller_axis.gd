@@ -37,11 +37,6 @@ func set_color_on(color: Color, update_color_off: bool) -> void:
 		reset_color_off()
 
 
-func set_color_off(color: Color) -> void:
-	color_off = color
-	tint_under = color_off
-
-
 func reset_color_off() -> void:
 	# Light theme: the "off" state is a pale version of the "on" color
 	color_off = color_on.lerp(UIPalette.SURFACE, 0.82)

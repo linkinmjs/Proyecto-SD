@@ -22,13 +22,13 @@ func _get_command(input: FlightCommand) -> FlightCommand:
 	flight_command.power = input.power
 
 	pid_yaw.target = -input.yaw * 2 * PI
-	flight_command.yaw = pid_yaw.get_output(flight_state.angular_velocity.y, dt, false)
+	flight_command.yaw = pid_yaw.get_output(flight_state.angular_velocity.y, dt)
 
 	var bank_limit := deg_to_rad(35)
 	pid_roll.target = input.roll * bank_limit
 	flight_command.roll = pid_roll.get_output(-angles.z, dt)
 
 	pid_pitch.target = input.pitch * bank_limit
-	flight_command.pitch = pid_pitch.get_output(angles.x, dt, false)
+	flight_command.pitch = pid_pitch.get_output(angles.x, dt)
 
 	return flight_command

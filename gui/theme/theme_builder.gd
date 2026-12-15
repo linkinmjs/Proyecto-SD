@@ -1,7 +1,8 @@
 class_name ThemeBuilder
 extends RefCounted
 ## Builds the light "minimal" menu theme from UIPalette.
-## Run `tools/build_theme.gd` to regenerate `gui/theme/main_theme.tres`.
+## `gui/theme/main_theme.tres` is the saved result of `build()`: to regenerate it, save the
+## returned Theme with `ResourceSaver.save()`.
 
 
 const P := preload("res://gui/theme/ui_palette.gd")

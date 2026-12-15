@@ -34,7 +34,7 @@ func _get_command(input: FlightCommand) -> FlightCommand:
 	target.z = target.z + input.pitch * target_speed * dt
 	set_tracking_target(target)
 
-	flight_command.power = pid_altitude.get_output(flight_state.position.y, dt, false)
+	flight_command.power = pid_altitude.get_output(flight_state.position.y, dt)
 
 	var target_angle := pid_yaw.target - input.yaw * PI / 2.0 * dt
 	while target_angle > PI:
@@ -51,7 +51,7 @@ func _get_command(input: FlightCommand) -> FlightCommand:
 	# Manually correct previous PID measurement to remove discontinuity
 	if absf(pid_yaw.mv_prev - measurement) > PI:
 		pid_yaw.mv_prev += hdg_delta
-	flight_command.yaw = pid_yaw.get_output(measurement, dt, false)
+	flight_command.yaw = pid_yaw.get_output(measurement, dt)
 
 	var xform := Transform3D(basis, flight_state.position)
 	target = get_tracking_target()
@@ -65,14 +65,14 @@ func _get_command(input: FlightCommand) -> FlightCommand:
 		or delta_pos.length() > 3.0
 	):
 		pid_speed_side.target = (target_vel * basis).x + 2 * delta_pos.x
-		var roll_change := pid_speed_side.get_output(local_vel.x, dt, false)
+		var roll_change := pid_speed_side.get_output(local_vel.x, dt)
 		pid_roll.target = clampf(roll_change, -bank_limit, bank_limit)
-		flight_command.roll = pid_roll.get_output(-angles.z, dt, false)
+		flight_command.roll = pid_roll.get_output(-angles.z, dt)
 
 		pid_speed_forward.target = (target_vel * basis).z + 2 * delta_pos.z
-		var pitch_change := pid_speed_forward.get_output(local_vel.z, dt, false)
+		var pitch_change := pid_speed_forward.get_output(local_vel.z, dt)
 		pid_pitch.target = clampf(pitch_change, -bank_limit, bank_limit)
-		flight_command.pitch = pid_pitch.get_output(angles.x, dt, false)
+		flight_command.pitch = pid_pitch.get_output(angles.x, dt)
 	else:
 		var roll_target := pid_pos_x.get_output(target.x - delta_pos.x, dt)
 		pid_roll.target = clampf(roll_target,-bank_limit, bank_limit)

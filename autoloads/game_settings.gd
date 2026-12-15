@@ -12,8 +12,6 @@ const SKY_RANDOM := "random"
 const MOUSE_SENSITIVITY_MIN := 0.01
 const MOUSE_SENSITIVITY_MAX := 0.3
 const MOUSE_SENSITIVITY_DEFAULT := 0.08
-const HUD_BOOL_KEYS: Array[String] = ["crosshair", "horizon", "ladder", "speed", "altitude",
-		"heading", "sticks", "rpm", "flight_mode", "side_tapes"]
 const HUD_PRESETS := [
 	{"crosshair": true, "horizon": true, "ladder": false, "speed": false, "altitude": false,
 			"heading": false, "sticks": false, "rpm": false, "flight_mode": true,
@@ -160,7 +158,7 @@ func load_hud_config() -> void:
 	else:
 		Global.log_error(err, "Error while loading HUD config.")
 		text = "ERR_SETTINGS_OPEN"
-	Global.show_error_popup(get_tree().root.get_children()[-1], text)
+	Global.show_error_popup(text)
 
 
 func save_hud_config() -> void:

@@ -50,10 +50,6 @@ func save_audio_settings() -> void:
 		Global.log_error(err, "Error while saving audio settings.")
 
 
-func update_master_volume() -> void:
-	update_volumes()
-
-
 func update_volumes() -> void:
 	_set_bus(BUS_MASTER, float(audio_settings["master_volume"]))
 	_set_bus(BUS_MOTORS, float(audio_settings["motors_volume"]))

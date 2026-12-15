@@ -29,7 +29,7 @@ func _get_command(_input: FlightCommand) -> FlightCommand:
 	var local_vel := flight_state.velocity * flight_state.basis
 
 	pid_yaw.target = 0
-	flight_command.yaw = pid_yaw.get_output(ang_vel.y, dt, false)
+	flight_command.yaw = pid_yaw.get_output(ang_vel.y, dt)
 
 	var bank_limit := deg_to_rad(20)
 	if safe_flight:
@@ -37,27 +37,27 @@ func _get_command(_input: FlightCommand) -> FlightCommand:
 		if flight_state.position.y < 1:
 			disarm_requested.emit()
 		pid_speed_vertical.target = target_speed
-		flight_command.power = pid_speed_vertical.get_output(flight_state.velocity.y, dt, false)
+		flight_command.power = pid_speed_vertical.get_output(flight_state.velocity.y, dt)
 
 		pid_speed_side.target = 0
-		var roll_change := pid_speed_side.get_output(local_vel.x, dt, false)
+		var roll_change := pid_speed_side.get_output(local_vel.x, dt)
 		pid_roll.target = clampf(roll_change, -bank_limit, bank_limit)
-		flight_command.roll = pid_roll.get_output(-angles.z, dt, false)
+		flight_command.roll = pid_roll.get_output(-angles.z, dt)
 
 		pid_speed_forward.target = 0
-		var pitch_change := pid_speed_forward.get_output(local_vel.z, dt, false)
+		var pitch_change := pid_speed_forward.get_output(local_vel.z, dt)
 		pid_pitch.target = clampf(pitch_change, -bank_limit, bank_limit)
-		flight_command.pitch = pid_pitch.get_output(angles.x, dt, false)
+		flight_command.pitch = pid_pitch.get_output(angles.x, dt)
 	else:
 		if ang_vel.length_squared() <= deg_to_rad(360):
 			pid_roll.target = 0
-			flight_command.roll = pid_roll.get_output(-angles.z, dt, false)
+			flight_command.roll = pid_roll.get_output(-angles.z, dt)
 			pid_pitch.target = 0
-			flight_command.pitch = pid_pitch.get_output(angles.x, dt, false)
+			flight_command.pitch = pid_pitch.get_output(angles.x, dt)
 		else:
 			pid_roll_speed.target = 0
-			flight_command.roll = pid_roll_speed.get_output(-ang_vel.z, dt, false)
+			flight_command.roll = pid_roll_speed.get_output(-ang_vel.z, dt)
 			pid_pitch_speed.target = 0
-			flight_command.pitch = pid_pitch_speed.get_output(ang_vel.x, dt, false)
+			flight_command.pitch = pid_pitch_speed.get_output(ang_vel.x, dt)
 
 	return flight_command

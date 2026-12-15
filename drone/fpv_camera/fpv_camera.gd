@@ -92,10 +92,6 @@ func _process(_delta: float) -> void:
 			cameras[4].rotate_object_local(Vector3.RIGHT, PI/2)
 
 
-func show_fisheye(fisheye: bool) -> void:
-	render_quad.visible = fisheye
-
-
 ## Makes this the camera on screen, or parks it. While parked the fisheye sub-cameras stop
 ## rendering (they are several full views of the level) and the composited quad is hidden,
 ## so the other camera of the level does not see it floating in front of the drone.

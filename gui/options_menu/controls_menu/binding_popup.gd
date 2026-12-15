@@ -107,10 +107,6 @@ func is_listening() -> bool:
 	return state == State.LISTENING and not _closing
 
 
-func set_text(text: String) -> void:
-	_message.text = text
-
-
 func set_captured(binding_text: String) -> void:
 	_detected.text = binding_text
 	_set_state(State.CAPTURED)

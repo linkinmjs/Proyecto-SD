@@ -42,8 +42,7 @@ func get_formatted_date_time() -> String:
 
 
 ## Shows an error inside the interface. `error` may be a translation key.
-## `_control` is kept for compatibility with the previous API.
-func show_error_popup(_control: Node, error: String) -> void:
+func show_error_popup(error: String) -> void:
 	if error.is_empty():
 		return
 	await get_tree().process_frame
@@ -52,6 +51,11 @@ func show_error_popup(_control: Node, error: String) -> void:
 
 
 func log_error(err_code: int, message: String = "") -> void:
-	var file := FileAccess.open(log_path, FileAccess.WRITE_READ)
+	# READ_WRITE keeps the previous errors but fails if the file does not exist yet
+	var mode := FileAccess.READ_WRITE if FileAccess.file_exists(log_path) else FileAccess.WRITE
+	var file := FileAccess.open(log_path, mode)
+	if file == null:
+		return
+	file.seek_end()
 	var _discard := file.store_line("%s ERROR %d: %s" % [get_formatted_date_time(), err_code, message])
 	file = null

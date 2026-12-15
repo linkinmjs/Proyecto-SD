@@ -20,6 +20,6 @@ func _get_command(input: FlightCommand) -> FlightCommand:
 	flight_command.power = input.power
 
 	pid_launch.target += input.pitch * dt
-	flight_command.pitch = pid_launch.get_output(angles.x, dt, false)
+	flight_command.pitch = pid_launch.get_output(angles.x, dt)
 
 	return flight_command

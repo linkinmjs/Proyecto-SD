@@ -7,8 +7,6 @@ var mat := StandardMaterial3D.new()
 
 var timer := Timer.new()
 var blink_pattern: Array[Vector2] = [] :
-	get:
-		return blink_pattern # TODOConverter40 Non existent get function
 	set(pattern):
 		if pattern.is_empty():
 			timer.stop()

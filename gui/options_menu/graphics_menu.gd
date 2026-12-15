@@ -122,7 +122,6 @@ func _on_shadows_changed(idx: int) -> void:
 
 func _on_fisheye_mode_changed(idx: int) -> void:
 	Graphics.graphics_settings["fisheye_mode"] = idx
-	Graphics.update_fisheye_mode()
 	Graphics.save_graphics_settings()
 	_refresh()
 
