@@ -1,4 +1,4 @@
-[gd_scene load_steps=6 format=3 uid="uid://bpeslegxhadca"]
+[gd_scene format=3 uid="uid://bpeslegxhadca"]
 
 [ext_resource type="Script" uid="uid://b0ho6m7j4pyhk" path="res://player/skateboard/world_board.gd" id="1_64nl8"]
 [ext_resource type="PackedScene" uid="uid://cvtq1rxes8lml" path="res://player/skateboard/skateboard.tscn" id="2_5p4i5"]
