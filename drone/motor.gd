@@ -11,7 +11,7 @@ extends Node3D
 		if propeller:
 			propeller.clockwise = clockwise
 @export_range (0.0, 10000.0) var MAX_TORQUE := 1000.0
-@export_range (0.0, 30000.0) var MAX_RPM := 10000.0
+@export_range (0.0, 60000.0) var MAX_RPM := 10000.0
 @export_range (0, 200000) var RPM_ACCELERATION := 16000.0
 @export_range (0, 100) var MIN_POWER := 1
 @export_range (100, 20000) var kv := 2000

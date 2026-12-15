@@ -26,7 +26,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.015, 0.045)
 
 [node name="Motor1" parent="." unique_id=1616616646 instance=ExtResource("7")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.08, 0, -0.08)
-MAX_RPM = 30000.0
+MAX_RPM = 38500.0
 RPM_ACCELERATION = 150000.0
 MIN_POWER = 2
 kv = 2400
@@ -37,7 +37,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.0095, 0)
 [node name="Motor2" parent="." unique_id=1783861776 instance=ExtResource("7")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.08, 0, -0.08)
 clockwise = false
-MAX_RPM = 30000.0
+MAX_RPM = 38500.0
 RPM_ACCELERATION = 150000.0
 MIN_POWER = 2
 kv = 2400
@@ -47,7 +47,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.0095, 0)
 
 [node name="Motor3" parent="." unique_id=977276996 instance=ExtResource("7")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.08, 0, 0.08)
-MAX_RPM = 30000.0
+MAX_RPM = 38500.0
 RPM_ACCELERATION = 150000.0
 MIN_POWER = 2
 kv = 2400
@@ -58,7 +58,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.0095, 0)
 [node name="Motor4" parent="." unique_id=817574501 instance=ExtResource("7")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.08, 0, 0.08)
 clockwise = false
-MAX_RPM = 30000.0
+MAX_RPM = 38500.0
 RPM_ACCELERATION = 150000.0
 MIN_POWER = 2
 kv = 2400

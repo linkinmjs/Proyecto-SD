@@ -92,7 +92,9 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		steps = 1
 	var dt := state.step / (steps as float)
 
-	var xform := drone_transform.orthonormalized()
+	# The state's transform, not `drone_transform`: Godot calls this before `_physics_process`,
+	# so `drone_transform` still holds the pose of the previous tick
+	var xform := state.transform.orthonormalized()
 	var pos := xform.origin
 	var bas := xform.basis
 	var lin_vel := state.linear_velocity
@@ -130,7 +132,8 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		lin_vel += a * dt
 		pos += lin_vel * dt
 
-		var ang_a := vec_torque * state.inverse_inertia
+		# The inertia is given in the drone's axes: the torque goes to them and the result back
+		var ang_a := bas * ((vec_torque * bas) * state.inverse_inertia)
 		ang_vel += ang_a * dt
 		var delta_ang_vel := ang_vel * dt
 		if not delta_ang_vel.is_zero_approx():
