@@ -15,6 +15,7 @@ const PICK_UP_RADIUS := 0.3
 
 var motors: Array[Motor] = []
 @onready var flight_controller := $FlightController as FlightController
+@onready var trick_chain := $TrickChain as TrickChain
 var hud: HUD = null
 
 ## The player this drone belongs to: the only one who can pick it up, and where it lands

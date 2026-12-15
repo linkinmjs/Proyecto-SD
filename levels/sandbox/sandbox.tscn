@@ -15,6 +15,7 @@
 [ext_resource type="Material" uid="uid://7auec3ko8opy" path="res://assets/materials/grid_material.tres" id="16_grid"]
 [ext_resource type="PackedScene" path="res://levels/blocks/orbit_tower.tscn" id="17_tower"]
 [ext_resource type="PackedScene" path="res://levels/blocks/power_loop_arch.tscn" id="18_arch"]
+[ext_resource type="PackedScene" path="res://levels/blocks/grind_rail_long.tscn" id="19_rail_long"]
 
 [sub_resource type="Sky" id="Sky_48ne7"]
 sky_material = ExtResource("15_sky")
@@ -297,6 +298,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -25, 0.48, -85)
 [node name="PowerLoopArch" parent="TestBlocks" instance=ExtResource("18_arch")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30, 0.48, -85)
 
+[node name="GrindRailLong" parent="TestBlocks" instance=ExtResource("19_rail_long")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60, 0.48, 30)
+
 [node name="DebugSpawns" type="Node3D" parent="." unique_id=712136463]
 
 [node name="1_Inicio" type="Marker3D" parent="DebugSpawns" unique_id=2010247155 groups=["debug_spawn"]]
@@ -325,3 +329,6 @@ transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -9, 4.6, -42)
 
 [node name="9_Wallride" type="Marker3D" parent="DebugSpawns" unique_id=969974309 groups=["debug_spawn"]]
 transform = Transform3D(0.92, 0, 0.393, 0, 1, 0, -0.393, 0, 0.92, -26, 0.6, -25)
+
+[node name="10_Rail_largo" type="Marker3D" parent="DebugSpawns" groups=["debug_spawn"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60, 0.58, 44.5)

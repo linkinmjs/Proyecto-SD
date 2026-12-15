@@ -8,10 +8,10 @@ El proyecto es la fusión de dos juegos: uno de skate en primera persona y un si
 
 | Carpeta | Qué tiene | Depende de |
 |---|---|---|
-| `core/` | Piezas transversales que no saben de skate ni de vuelo: capas de física (`layers.gd`) e interacción (`interaction/`). Acá irán vida, stamina e inventario. | nada |
-| `player/` | El jugador: `player.gd`, la física del skate (`skate_ground_physics.gd`), la máquina de estados (`state_machine/`) y la patineta (`skateboard/`). | `core/` |
-| `drone/` | El dron: física y `drone.gd`, controlador de vuelo, cámara FPV, radio, y su HUD de vuelo (`hud/`). | `core/`, `player/` (solo para saber quién es su piloto) |
-| `game/` | Lo que une las piezas en una partida. Hoy, `PilotRig`: un participante con su jugador, su dron y su radio. | `player/`, `drone/` |
+| `core/` | Piezas transversales que no saben de skate ni de vuelo: capas de física (`layers.gd`), interacción (`interaction/`) y la cadena de puntos (`tricks/`). Acá irán vida, stamina e inventario. | nada |
+| `player/` | El jugador: `player.gd`, la física del skate (`skate_ground_physics.gd`), la máquina de estados (`state_machine/`), los trucos (`tricks/`), el equilibrio del grind (`grind_balance.gd`) y la patineta (`skateboard/`). | `core/` |
+| `drone/` | El dron: física y `drone.gd`, controlador de vuelo, cámara FPV, radio, las maniobras que reconoce (`maneuvers/`) y su HUD de vuelo (`hud/`). | `core/`, `player/` (solo para saber quién es su piloto) |
+| `game/` | Lo que une las piezas en una partida. Hoy, `PilotRig`: un participante con su jugador, su dron y su radio, y `TrickHud`: los puntos en pantalla. | `player/`, `drone/` |
 | `levels/` | `level.gd` (lo común a todos los niveles), el sandbox, los bloques de prueba, los props y los cielos. | `game/`, `gui/` |
 | `gui/` | Menús, pantalla de arranque, tema visual. | autoloads |
 | `autoloads/` | Servicios globales: ajustes, audio, controles, gráficos, transición de escenas, herramientas de debug. | — |
@@ -61,6 +61,57 @@ Level (levels/level.gd)          cielo, pausa, ayuda de teclas, calentamiento de
 - **`Interactor`**: el sensor del jugador. Elige lo que está de frente y cerca, sin exigir mirar al piso; lo que está pegado entra aunque esté de espaldas; lo que queda detrás de una pared no.
 
 Hoy lo usan el dron (se guarda con `E` si está desarmado, y con `E` se deja en el piso) y la patineta caída. Un objeto nuevo necesita un `Interactable` hijo y conectarse a su señal; no hay que tocar al jugador.
+
+## Trucos, maniobras y puntos
+
+Tres piezas separadas, para poder tocar una sin las otras:
+
+1. **Reconocer.** `SkateTrickDetector` (en el jugador) y `ManeuverDetector` (en el dron) miran qué pasó y lo nombran. El del skate usa los estados y señales de `Player`. El del dron usa solo su movimiento, no los sticks: sirve igual en cualquier modo de vuelo y se le pueden pasar trayectorias armadas a mano (`track()`).
+2. **Puntuar y encadenar.** `TrickChain` (en `core/tricks/`) no sabe de skate ni de vuelo. Hay una por jugador y una por dron.
+3. **Mostrar.** `TrickHud` observa las dos cadenas y muestra la del último evento. El total es la suma.
+
+### Qué se reconoce
+
+| Skate (`SkateTricks`) | Cómo |
+|---|---|
+| Kickflip, heelflip, pop shove-it, 360 flip | Espacio en el aire: solo o con W, con D, con A, con S. Cuenta al terminar el giro; aterrizar antes es caída |
+| Ollie | Salto limpio que aterriza sin otro truco |
+| Big air | Más de 1,5 s en el aire (un salto cargado en plano dura 1,3) |
+| 50-50 / boardslide | Riel entrando derecho / cruzado más de `GRIND_BOARDSLIDE_ANGLE_DEG` (30°). Suma por segundo |
+| Wallride | Más de 0,2 s sobre el muro. Suma por segundo |
+
+| Dron (`DroneManeuvers`) | Cómo |
+|---|---|
+| Front flip, back flip, roll | Pasar cabeza abajo y volver, con las dos mitades sobre el mismo eje |
+| Power loop | Un back flip que sube al menos 2,5 m y vuelve a bajar |
+| Split-S / Immelmann | Medio roll y media vuelta hacia abajo / media vuelta hacia arriba y medio roll |
+| Giro 360 | Una vuelta de yaw sin estar volando en círculo |
+| Órbita | Una vuelta cerrada y redonda con la nariz hacia el centro (radio de 1,5 a 40 m) |
+| Picada | 10 m o más cayendo con la nariz abajo |
+
+### Cómo puntúa la cadena
+
+- Vale la **suma de los puntos por la cantidad de trucos**. Los puntos de cada uno están en los catálogos.
+- Repetir un truco en la misma cadena rinde 100 %, 75 %, 50 %, 25 % y 10 % (`TrickChain.REPEAT_FACTORS`).
+- Se **cobra** si pasa `window` sin otro truco (2 s en skate, 4 s en el dron), al bajarse de la tabla o al desarmar. En el aire, en un riel o a mitad de una maniobra el tiempo no corre.
+- Se **pierde** al caerse o al chocar el dron (un cambio de velocidad de más de 3 m/s en un tick: los motores no llegan a 1).
+
+Un truco nuevo es una línea en el catálogo, su nombre en `translations.csv` y, si no es de los que ya se detectan, su regla en el detector. Un truco de aire nuevo solo necesita los dos primeros y una tecla en `SkateTricks.pick_flip`.
+
+### Equilibrio en el grind
+
+`GrindBalance` es un péndulo invertido: cuanto más lejos del centro, más rápido se va hacia ese lado, y la inestabilidad crece con cada segundo. A y D empujan; llegar a un extremo tira al jugador hacia ese lado. Caer descentrado sobre el riel arranca desequilibrado.
+
+Los valores (`GRIND_BALANCE_*`) están en el panel de debug, sección **Equilibrio (grind)**. Lo que más cambia la dificultad es `GRIND_BALANCE_GROWTH`. Segundos que aguanta (mediana de 10 intentos, con 0,25 s de reacción para el jugador simulado):
+
+| `GRIND_BALANCE_GROWTH` | Sin tocar nada | Jugador simulado |
+|---|---|---|
+| 1,0 | 2,8 | 13,4 |
+| **1,5** (actual) | 2,6 | 9,4 |
+| 2,0 | 2,3 | 6,9 |
+| 2,5 | 2,3 | 6,3 |
+
+El riel largo del sandbox (60 m) dura unos 6 s a velocidad de crucero.
 
 ## Multijugador
 

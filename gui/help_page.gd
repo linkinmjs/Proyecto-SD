@@ -2,9 +2,9 @@ extends MenuScreen
 
 
 ## Paragraphs of the help page, in order. Each one is a translation key with BBCode.
-const SECTIONS: Array[String] = ["HELP_INTRO", "HELP_VIEWS", "HELP_PLAYER", "HELP_DEVICE",
-		"HELP_ARMING", "HELP_KEYBOARD", "HELP_FLIGHT_MODES", "HELP_AXIS_RANGES", "HELP_HUD",
-		"HELP_MENU_NAVIGATION"]
+const SECTIONS: Array[String] = ["HELP_INTRO", "HELP_VIEWS", "HELP_PLAYER", "HELP_TRICKS",
+		"HELP_DEVICE", "HELP_ARMING", "HELP_KEYBOARD", "HELP_FLIGHT_MODES", "HELP_AXIS_RANGES",
+		"HELP_HUD", "HELP_MENU_NAVIGATION"]
 
 @onready var label := %HelpLabel as RichTextLabel
 @onready var button_back := %ButtonBack as Button

@@ -60,7 +60,7 @@ func _ready() -> void:
 	check(get_tree().current_scene.name == "Sandbox" and get_tree().current_scene is Level, "escena actual Sandbox (un Level)")
 	check(player() != null, "player en grupo 'player'")
 	check(DebugTools._has_player(), "DebugTools encontró al player")
-	check(get_tree().get_nodes_in_group("debug_spawn").size() == 9, "9 puntos de spawn")
+	check(get_tree().get_nodes_in_group("debug_spawn").size() == 10, "10 puntos de spawn")
 	check(get_tree().root.has_node("DebugTools"), "autoload DebugTools")
 	for n in ["DayCycleManager", "DeliveryManager", "GameManager", "DebugGeometry"]:
 		check(not get_tree().root.has_node(n), "sin autoload " + n)
@@ -92,6 +92,7 @@ func _ready() -> void:
 	check(absf(ray_up(25, 0.6, -15) - 2.0) < 0.02, "barra con luz de 1.50 m")
 	check(absf(ray_up(25, 0.6, -22) - 1.8) < 0.02, "barra con luz de 1.30 m")
 	check(absf(ray_down(-22, 5.5) - 1.04) < 0.03, "rail a ~0.54 m")
+	check(absf(ray_down(60, -0.5) - 1.02) < 0.03, "rail largo a ~0.54 m sobre el suelo exterior, en su mitad (%.2f)" % ray_down(60, -0.5))
 	check(absf(ray_down(-28, 5.5) - 0.95) < 0.02, "ledge de 45 cm")
 	check(absf(ray_down(-25, -85, 60) - 40.48) < 0.02, "torre de órbita de 40 m (%.2f)" % ray_down(-25, -85, 60))
 	check(absf(ray_down(-21.8, -85, 60) - 0.48) < 0.02, "al lado de la torre (r = 3 m) está el suelo")
@@ -113,7 +114,7 @@ func _ready() -> void:
 	print("== Parámetros en vivo + reinicio")
 	DebugTools._set_panel_open(true)
 	await frames(2)
-	check(DebugTools._spawn_grid.get_child_count() == 9, "panel lista 9 botones de teleport")
+	check(DebugTools._spawn_grid.get_child_count() == 10, "panel lista 10 botones de teleport")
 	check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE or DisplayServer.get_name() == "headless", "panel libera el mouse")
 	DebugTools._ranges["SKATE_MAX_FLAT_SPEED"].value = 12.5
 	check(is_equal_approx(player().SKATE_MAX_FLAT_SPEED, 12.5), "slider cambia SKATE_MAX_FLAT_SPEED en el player")

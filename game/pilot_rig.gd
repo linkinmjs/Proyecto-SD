@@ -22,6 +22,8 @@ var view := View.PLAYER
 @onready var drone := $Drone as Drone
 @onready var fpv_camera := $Drone/FPVCamera as FPVCamera
 @onready var radio := $RadioController as RadioController
+## Los puntos en pantalla; solo lo tiene el participante local
+var trick_hud: TrickHud = null
 
 
 func _ready() -> void:
@@ -29,6 +31,11 @@ func _ready() -> void:
 	# El dron es de este jugador: él lo agarra, y a él vuelve cuando lo llama
 	drone.pilot = player
 	if is_local():
+		trick_hud = TrickHud.new()
+		trick_hud.name = "TrickHud"
+		add_child(trick_hud)
+		trick_hud.watch(player.trick_chain)
+		trick_hud.watch(drone.trick_chain)
 		set_view(View.PLAYER)
 	else:
 		_make_remote()

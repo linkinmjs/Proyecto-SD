@@ -101,6 +101,7 @@ var _crouch_tween: Tween
 @onready var vert_probe: RayCast3D = $VertProbe
 @onready var grind_sensor: Area3D = $GrindSensor
 @onready var interactor: Interactor = $Interactor
+@onready var trick_chain: TrickChain = $TrickChain
 
 # Audios
 @onready var skating: AudioStreamPlayer3D = $Sfx/Skating
@@ -116,6 +117,7 @@ var _crouch_tween: Tween
 @onready var hud_speed_bar: ProgressBar = $CanvasLayer/HUD/SpeedContainer/SpeedBar
 @onready var hud_board_status: Label = $CanvasLayer/HUD/BoardStatus
 @onready var hud_interact_prompt: Label = $CanvasLayer/HUD/InteractPrompt
+var _balance_meter: GrindBalanceMeter
 
 # =========================
 # Exports
@@ -187,10 +189,27 @@ var _skate_visual_rest_scale: Vector3
 @export var GRIND_EXIT_MIN_SPEED: float = 1.0
 @export var GRIND_REENTER_COOLDOWN: float = 0.25
 @export var GRIND_FEET_OFFSET: float = 0.02
+## Entrar al riel más cruzado que esto es un boardslide; más derecho, un 50-50
+@export var GRIND_BOARDSLIDE_ANGLE_DEG: float = 30.0
+# Minijuego de equilibrio (ver GrindBalance). Aceleraciones en anchos de medidor por s²
+@export var GRIND_BALANCE_INSTABILITY: float = 1.0  # cuánto se va hacia el lado al que ya está inclinado
+@export var GRIND_BALANCE_GROWTH: float = 1.5       # cuánto crece lo anterior por cada segundo de grind
+@export var GRIND_BALANCE_CONTROL: float = 6.0      # empuje de A y D
+@export var GRIND_BALANCE_DAMPING: float = 0.5
+@export var GRIND_BALANCE_WOBBLE: float = 0.4       # vaivén que lo saca del centro
+@export var GRIND_BALANCE_START_OFFSET: float = 0.3 # desequilibrio inicial al caer en el borde del enganche
+@export var GRIND_BALANCE_TILT_DEG: float = 12.0    # inclinación de la vista y la tabla al borde de caerse
 var grinding: bool = false
+var grind_balance: GrindBalance
+# La tabla va cruzada sobre el riel (boardslide). Lo escribe Grind al entrar
+var grind_sideways: bool = false
 var grind_cooldown: float = 0.0
 signal grind_started(rail: GrindRail)
 signal grind_ended
+## Saltó (a pie, en skate o desde un riel)
+signal jumped
+## La tabla completó el giro de un truco de aire
+signal flip_finished(flip: SkateTricks.Flip)
 
 # Jump charge variables (consumidas por InAir.sm_enter)
 @export var MAX_JUMP_VELOCITY: float = 6.5
@@ -274,6 +293,7 @@ func _ready() -> void:
 	respawn_transform = global_transform
 	interactor.setup(self, camera)
 	skate_physics = SkateGroundPhysics.new(self)
+	grind_balance = GrindBalance.new(self)
 	floor_snap_length = FLOOR_SNAP_LENGTH
 	safe_margin = 0.02            # probar 0.01–0.05
 	skate_max_speed_current = SKATE_MAX_FLAT_SPEED
@@ -298,6 +318,10 @@ func _ready() -> void:
 	_charge_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_charge_flash.visible = false
 	$CanvasLayer.add_child(_charge_flash)
+
+	_balance_meter = GrindBalanceMeter.new()
+	_balance_meter.name = "BalanceMeter"
+	$CanvasLayer/HUD.add_child(_balance_meter)
 
 
 func _apply_game_settings() -> void:
@@ -329,6 +353,8 @@ func _update_camera_tilt(delta: float) -> void:
 	var target := Quaternion(Vector3.UP, n_cam)
 	var t := 1.0 - exp(-CAMERA_TILT_SMOOTH * delta)
 	tilt.quaternion = tilt.quaternion.slerp(target, t)
+	# En un grind la vista se ladea hacia donde se está cayendo
+	camera.rotation.z = lerp_angle(camera.rotation.z, -get_balance_lean(), t)
 
 
 func _physics_process(delta: float) -> void:
@@ -351,7 +377,10 @@ func _physics_process(delta: float) -> void:
 		_coyote_timer = COYOTE_TIME
 	if on_floor_now:
 		_coyote_timer = 0.0
-		_jumped = false
+		# Solo al aterrizar: en el tick que sigue a un salto is_on_floor() todavía es el de antes, y
+		# borrarlo ahí habilitaba un coyote jump que le cortaba la altura al salto
+		if not _was_on_floor:
+			_jumped = false
 	else:
 		_coyote_timer = maxf(_coyote_timer - delta, 0.0)
 	_was_on_floor = on_floor_now
@@ -510,12 +539,12 @@ func can_coyote_jump() -> bool:
 	return _coyote_timer > 0.0
 
 func consume_coyote_jump() -> void:
-	_coyote_timer = 0.0
-	_jumped = true
+	mark_jumped()
 
 func mark_jumped() -> void:
 	_jumped = true
 	_coyote_timer = 0.0
+	jumped.emit()
 
 
 # =========================
@@ -669,6 +698,10 @@ func _update_hud() -> void:
 	hud_speed_label.text = "%.1f %s" % [speed, tr("HUD_UNIT_MPS")]
 	hud_speed_bar.max_value = SKATE_MAX_SPRINT_SPEED
 	hud_speed_bar.value = speed
+	if grinding:
+		_balance_meter.show_balance(grind_balance.value, grind_balance.get_difficulty())
+	else:
+		_balance_meter.hide_balance()
 	# Claves de traducción: el Label las traduce
 	if grinding:
 		hud_board_status.text = "PLAYER_STATE_GRIND"
@@ -1081,7 +1114,13 @@ func find_grind_candidate() -> Dictionary:
 	return {}
 
 
-## Tabla alineada al riel: Y = UP, -Z = tangente de avance.
+## Cuánto se ladean la vista y la tabla por el equilibrio, en radianes (positivo a la derecha).
+func get_balance_lean() -> float:
+	return grind_balance.value * deg_to_rad(GRIND_BALANCE_TILT_DEG) if grinding else 0.0
+
+
+## Tabla alineada al riel: Y = UP, -Z = tangente de avance (o cruzada, en un boardslide),
+## ladeada hacia donde se está perdiendo el equilibrio.
 func update_skate_grind_alignment(tangent: Vector3, delta: float) -> void:
 	if not skate_pivot.visible:
 		return
@@ -1091,7 +1130,10 @@ func update_skate_grind_alignment(tangent: Vector3, delta: float) -> void:
 		return
 	x = x.normalized()
 	var y := z.cross(x).normalized()
-	var target_basis := Basis(x, y, z)
+	# El ladeo es alrededor del riel; el cruce, sobre el eje vertical de la tabla
+	var target_basis := Basis(x, y, z) * Basis(Vector3.BACK, -get_balance_lean())
+	if grind_sideways:
+		target_basis *= Basis(Vector3.UP, PI / 2.0)
 	var t: float = clampf(12.0 * delta, 0.0, 1.0)
 	var q := skate_pivot.global_transform.basis.get_rotation_quaternion().slerp(target_basis.get_rotation_quaternion(), t)
 	var gt := skate_pivot.global_transform

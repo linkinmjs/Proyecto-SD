@@ -101,6 +101,16 @@ const TUNABLES := {
 		["GRIND_EXIT_MIN_SPEED", 0.0, 5.0, 0.1],
 		["GRIND_REENTER_COOLDOWN", 0.0, 1.0, 0.05],
 		["GRIND_FEET_OFFSET", 0.0, 0.2, 0.01],
+		["GRIND_BOARDSLIDE_ANGLE_DEG", 5.0, 80.0, 1.0],
+	],
+	"Equilibrio (grind)": [
+		["GRIND_BALANCE_INSTABILITY", 0.0, 10.0, 0.1],
+		["GRIND_BALANCE_GROWTH", 0.0, 5.0, 0.05],
+		["GRIND_BALANCE_CONTROL", 1.0, 20.0, 0.5],
+		["GRIND_BALANCE_DAMPING", 0.0, 5.0, 0.1],
+		["GRIND_BALANCE_WOBBLE", 0.0, 3.0, 0.05],
+		["GRIND_BALANCE_START_OFFSET", 0.0, 0.9, 0.05],
+		["GRIND_BALANCE_TILT_DEG", 0.0, 45.0, 1.0],
 	],
 	# La sensibilidad del mouse está en Opciones > Juego
 	"Cámara": [
@@ -253,7 +263,7 @@ func _rebuild_spawn_buttons() -> void:
 		child.queue_free()
 
 	var markers := get_tree().get_nodes_in_group(SPAWN_GROUP)
-	markers.sort_custom(func(a: Node, b: Node) -> bool: return String(a.name) < String(b.name))
+	markers.sort_custom(func(a: Node, b: Node) -> bool: return String(a.name).naturalnocasecmp_to(String(b.name)) < 0)
 	for marker in markers:
 		if marker is Node3D:
 			var button := _make_button(String(marker.name).replace("_", " "), _on_spawn_pressed.bind(marker))

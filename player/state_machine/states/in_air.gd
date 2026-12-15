@@ -2,10 +2,6 @@ extends PlayerState
 # INAIR
 
 var trick_tween: Tween = null
-const TRICK_LIST := [
-	{"name": "pop_shovit", "axis": Vector3.UP, "angle_deg": 180.0},
-	{"name": "backflip",   "axis": Vector3.BACK, "angle_deg": 360.0},
-]
 
 # Tiempo tras un salto en el que no se evalúa el aterrizaje: al saltar desde una pared el
 # cuerpo sigue en contacto un instante y se leería como "aterrizó". Va en segundos para no
@@ -224,37 +220,36 @@ func _try_air_trick() -> void:
 	var visual: Node3D = player_owner.skate_visual
 	var start_basis: Basis = visual.transform.basis
 
-	var trick := _pick_random_trick()
-
-	var axis: Vector3 = trick["axis"]
-	var angle_to: float = deg_to_rad(float(trick["angle_deg"]))
+	# La dirección que se mantiene al apretar elige el truco
+	var flip := SkateTricks.pick_flip(
+			player_owner.input_axis("left", "right"), player_owner.input_axis("down", "up"))
 
 	trick_tween = get_tree().create_tween()
 	trick_tween.set_trans(Tween.TRANS_LINEAR)
 	trick_tween.set_ease(Tween.EASE_IN_OUT)
 
 	trick_tween.tween_method(
-		Callable(self, "_apply_trick_rotation").bind(visual, start_basis, axis),
+		_apply_trick_rotation.bind(visual, start_basis, flip),
 		0.0,
-		angle_to,
-		0.4
+		1.0,
+		flip.duration
 	)
 
-	trick_tween.finished.connect(_on_trick_tween_finished, CONNECT_ONE_SHOT)
+	trick_tween.finished.connect(_on_trick_tween_finished.bind(flip), CONNECT_ONE_SHOT)
 
 
-func _pick_random_trick() -> Dictionary:
-	return TRICK_LIST[randi() % TRICK_LIST.size()]
-
-func _apply_trick_rotation(a: float, visual: Node3D, start_basis: Basis, axis: Vector3) -> void:
+## `progress` va de 0 a 1. La tabla rueda sobre su eje largo y a la vez gira en horizontal.
+func _apply_trick_rotation(progress: float, visual: Node3D, start_basis: Basis, flip: SkateTricks.Flip) -> void:
 	var t: Transform3D = visual.transform
-	t.basis = Basis(axis, a) * start_basis
+	t.basis = Basis(Vector3.UP, deg_to_rad(flip.yaw_deg) * progress) \
+			* Basis(Vector3.BACK, deg_to_rad(flip.roll_deg) * progress) * start_basis
 	visual.transform = t
 
 
-func _on_trick_tween_finished() -> void:
+func _on_trick_tween_finished(flip: SkateTricks.Flip) -> void:
 	player_owner.player_is_tricking = false
 	trick_tween = null
+	player_owner.flip_finished.emit(flip)
 	# Impulso instantáneo (se siente en el aire)
 	var horiz := Vector3(player_owner.velocity.x, 0.0, player_owner.velocity.z)
 	if horiz.length() > 0.1:

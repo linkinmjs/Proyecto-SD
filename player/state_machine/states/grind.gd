@@ -15,6 +15,12 @@ func sm_enter(msg: Dictionary) -> void:
 	_dir = msg["dir"]
 	var s: Dictionary = _rail.sample(_offset)
 	var t: Vector3 = s["tangent"] * _dir
+	var approach := player_owner.velocity.slide(Vector3.UP)
+	player_owner.grind_sideways = approach.length() > 0.5 and \
+			rad_to_deg(approach.angle_to(t.slide(Vector3.UP))) > player_owner.GRIND_BOARDSLIDE_ANGLE_DEG
+	# Caer descentrado sobre el riel arranca desequilibrado hacia ese lado
+	var off_center := (player_owner.global_position - (s["position"] as Vector3)).dot(_right_of(t))
+	player_owner.grind_balance.start(off_center / maxf(player_owner.GRIND_SNAP_RADIUS, 0.01))
 	# Velocidad inicial: la que traía proyectada en el riel, con un mínimo para no quedar clavado
 	_speed = maxf(player_owner.velocity.dot(t), player_owner.GRIND_MIN_SPEED)
 
@@ -43,7 +49,9 @@ func sm_physics_process(delta: float) -> void:
 	_speed -= player_owner.GRIND_FRICTION * delta
 
 	if not _balance_step(delta):
-		state_machine.transition_to("Fallen", {"knockback": t})
+		# Se cae del riel hacia el lado al que se inclinó, sin perder el avance
+		var side := _right_of(t) * player_owner.grind_balance.value
+		state_machine.transition_to("Fallen", {"knockback": (t + side).normalized()})
 		return
 	if _speed < player_owner.GRIND_EXIT_MIN_SPEED:
 		_exit_to_air(t * maxf(_speed, 0.0))
@@ -71,9 +79,14 @@ func sm_input(event: InputEvent) -> void:
 		state_machine.transition_to("Fallen", {"knockback": _rail.sample(_offset)["tangent"] * _dir})
 
 
-## Gancho para el skill check de balance (S24). Devolver false = caerse del riel.
-func _balance_step(_delta: float) -> bool:
-	return true
+## Minijuego de equilibrio: A y D mantienen al jugador centrado. Devuelve false si se cae.
+func _balance_step(delta: float) -> bool:
+	var balanced := player_owner.grind_balance.step(delta, player_owner.input_axis("left", "right"))
+	return balanced or player_owner.debug_disable_falls
+
+
+static func _right_of(tangent: Vector3) -> Vector3:
+	return tangent.cross(Vector3.UP).normalized()
 
 
 func _place(s: Dictionary, t: Vector3, delta: float) -> void:
