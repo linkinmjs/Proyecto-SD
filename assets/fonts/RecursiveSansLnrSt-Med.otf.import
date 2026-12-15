@@ -3,12 +3,12 @@
 importer="font_data_dynamic"
 type="FontFile"
 uid="uid://q4qsdhpd4hqf"
-path="res://.godot/imported/RecursiveSansLnrSt-Med.otf-d5fc01973c368efbc7d9616df4a8f408.fontdata"
+path="res://.godot/imported/RecursiveSansLnrSt-Med.otf-eac3d38fcdfb398a4161ad822a0883eb.fontdata"
 
 [deps]
 
-source_file="res://gui/RecursiveSansLnrSt-Med.otf"
-dest_files=["res://.godot/imported/RecursiveSansLnrSt-Med.otf-d5fc01973c368efbc7d9616df4a8f408.fontdata"]
+source_file="res://assets/fonts/RecursiveSansLnrSt-Med.otf"
+dest_files=["res://.godot/imported/RecursiveSansLnrSt-Med.otf-eac3d38fcdfb398a4161ad822a0883eb.fontdata"]
 
 [params]
 

@@ -1,0 +1,24 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/pilot_rig.gd" id="1_rig"]
+[ext_resource type="PackedScene" uid="uid://kbqgtghw287w" path="res://player/player.tscn" id="2_player"]
+[ext_resource type="PackedScene" uid="uid://drpyo8j7v14s4" path="res://drone/drones/drone1.tscn" id="3_drone"]
+[ext_resource type="Script" uid="uid://cd3simqvqx4ja" path="res://drone/fpv_camera/fpv_camera.gd" id="4_fpv"]
+[ext_resource type="Script" uid="uid://d2mf6xx3fh2sc" path="res://drone/radio_controller.gd" id="5_radio"]
+
+[node name="PilotRig" type="Node3D"]
+script = ExtResource("1_rig")
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+
+[node name="Drone" parent="." instance=ExtResource("3_drone")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 1.51103, 0.06, -2.0554147)
+
+[node name="FPVCamera" type="Camera3D" parent="Drone"]
+transform = Transform3D(1, 0, 0, 0, 0.866025, -0.5, 0, 0.5, 0.866025, 0, 0.00459784, -0.0626912)
+script = ExtResource("4_fpv")
+clip_near = 0.006
+
+[node name="RadioController" type="Node" parent="."]
+script = ExtResource("5_radio")
+target_path = NodePath("../Drone")

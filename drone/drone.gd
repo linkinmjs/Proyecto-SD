@@ -7,7 +7,7 @@ signal respawned
 signal stowed_changed(stowed: bool)
 
 
-const HUD_SCENE := preload("res://hud/hud.tscn")
+const HUD_SCENE := preload("res://drone/hud/hud.tscn")
 ## A drone called back with `respawn` lands this far in front of its pilot
 const RECALL_DISTANCE := 2.5
 ## Radius of the area the pilot has to reach to pick the drone up

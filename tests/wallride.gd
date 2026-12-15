@@ -124,7 +124,7 @@ func _ready() -> void:
 	check(r.wr_first >= 0 and r.vy_after_30 < 99.0 and r.vy_after_30 - r.vy_at_wr > -2.5, "en 0.5 s vy cambia más de -2.5 (Δvy=%.2f; gravedad real daría -5)" % (r.vy_after_30 - r.vy_at_wr))
 	check(not r.fell, "sin Fallen")
 	check(r.end_state == "InAir" or (pl.is_on_floor() and r.end_pos.y < 1.0), "termina en el aire por el borde o en el piso (estado=%s y=%.2f)" % [r.end_state, r.end_pos.y])
-	check(r.hud_seen.has("WALLRIDE"), "el HUD mostró WALLRIDE")
+	check(r.hud_seen.has("PLAYER_STATE_WALLRIDE"), "el HUD mostró WALLRIDE")
 
 	print("== W2 de frente a 10 m/s tumba (muro sin marcar y muro marcado)")
 	place(Vector3(-26, 1.5, -36), Vector3.RIGHT, true)

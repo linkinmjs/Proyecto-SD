@@ -58,7 +58,7 @@ Al pasar de una rampa al plano (o a otra rampa menos empinada) la velocidad se c
 
 ## Cómo ajustarlo
 
-Todos los valores están en el panel de debug (`Tab`), secciones **A pie** y **Pendientes (skate)**, y se pueden tocar jugando. "Copiar valores" deja la lista en el portapapeles para pasarla a `player/player_script.gd`. Después de cambiar los valores por defecto, correr `tests/run_headless.sh tests/slopes.gd`.
+Todos los valores están en el panel de debug (`Tab`), secciones **A pie** y **Pendientes (skate)**, y se pueden tocar jugando. "Copiar valores" deja la lista en el portapapeles para pasarla a `player/player.gd`. Después de cambiar los valores por defecto, correr `tests/run_headless.sh tests/slopes.gd`.
 
 | Quiero que… | Tocar |
 |---|---|

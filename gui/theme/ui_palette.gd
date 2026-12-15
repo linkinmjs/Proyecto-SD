@@ -43,9 +43,9 @@ const GRAPH_GRID := Color("#E6EAEE")
 ## In-flight HUD
 const HUD_BOX := Color(0, 0, 0, 0.25)
 
-const FONT_REGULAR := "res://gui/RecursiveSansLnrSt-Med.otf"
-const FONT_BOLD := "res://gui/RecursiveSansLnrSt-Bold.otf"
-const FONT_MONO := "res://hud/RecursiveMonoLnrSt-Regular.otf"
+const FONT_REGULAR := "res://assets/fonts/RecursiveSansLnrSt-Med.otf"
+const FONT_BOLD := "res://assets/fonts/RecursiveSansLnrSt-Bold.otf"
+const FONT_MONO := "res://assets/fonts/RecursiveMonoLnrSt-Regular.otf"
 
 const SCREEN_MARGIN_H := 72
 const SCREEN_MARGIN_TOP := 56

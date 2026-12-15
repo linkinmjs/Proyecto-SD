@@ -132,7 +132,7 @@ func _rebuild() -> void:
 			_auto_rail.sides = 12
 			_auto_rail.smooth_faces = true
 			_auto_rail.use_collision = true
-			_auto_rail.collision_layer = 128
+			_auto_rail.collision_layer = Layers.TERRAIN
 			_auto_rail.collision_mask = 0
 			visual.add_child(_auto_rail)
 		_auto_rail.radius = visual_radius

@@ -63,6 +63,9 @@ ERR_GRAPHICS_OPEN,No se pudo abrir la configuración gráfica. Se cargan los val
 ERR_GRAPHICS_PARSE,No se pudo leer la configuración gráfica. Se cargan los valores por defecto.,Failed to read the graphics configuration file. The default settings will be loaded.
 ERR_SETTINGS_OPEN,No se pudo abrir el archivo de ajustes. Se cargan los valores por defecto.,"Error loading the settings file, the default settings will be loaded."
 ERR_SETTINGS_PARSE,No se pudo leer el archivo de ajustes. Se cargan los valores por defecto.,"Error parsing the settings file, the default settings will be loaded."
+GAME_HINT_DRONE,[C] Vista del jugador   [Enter] Armar   [M] Modo   [Retroceso] Traer dron   [Esc] Pausa,[C] Player view   [Enter] Arm   [M] Mode   [Backspace] Recall drone   [Esc] Pause
+GAME_HINT_PLAYER,[C] Vista del dron   [E] Agarrar el dron   [X] Patineta   [Esc] Pausa,[C] Drone view   [E] Pick up drone   [X] Skateboard   [Esc] Pause
+GAME_HINT_PLAYER_CARRYING,[E] Dejar el dron   [X] Patineta   [Esc] Pausa,[E] Set the drone down   [X] Skateboard   [Esc] Pause
 GAME_LANGUAGE,Idioma,Language
 GAME_MOUSE_SENSITIVITY,Sensibilidad del mouse,Mouse sensitivity
 GAME_SECTION_INTERFACE,INTERFAZ,INTERFACE
@@ -245,6 +248,10 @@ OPT_GAME,Juego y HUD,Game and HUD
 OPT_GRAPHICS,Gráficos,Graphics
 OPT_SUBTITLE,Personalizá el juego a tu gusto,Make the game yours
 OPT_TITLE,Opciones,Options
+PLAYER_STATE_FOOT,A PIE,ON FOOT
+PLAYER_STATE_GRIND,GRIND,GRIND
+PLAYER_STATE_SKATE,SKATE,SKATE
+PLAYER_STATE_WALLRIDE,WALLRIDE,WALLRIDE
 PROMPT_BOARD_PICK_UP,[E] Levantar la patineta,[E] Pick up the skateboard
 PROMPT_DRONE_DISARM_FIRST,Desarmá el dron para agarrarlo,Disarm the drone to pick it up
 PROMPT_DRONE_PICK_UP,[E] Agarrar el dron,[E] Pick up the drone
@@ -347,9 +354,6 @@ QUAD_RESET_RATES,Restablecer rates,Reset rates
 QUAD_ROLL,Roll,Roll
 QUAD_TITLE,Ajustes del dron,Quad settings
 QUAD_YAW,Yaw,Yaw
-SANDBOX_HINT_DRONE,[C] Vista del jugador   [Enter] Armar   [M] Modo   [Retroceso] Traer dron   [Esc] Pausa,[C] Player view   [Enter] Arm   [M] Mode   [Backspace] Recall drone   [Esc] Pause
-SANDBOX_HINT_PLAYER,[C] Vista del dron   [E] Agarrar el dron   [X] Patineta   [Esc] Pausa,[C] Drone view   [E] Pick up drone   [X] Skateboard   [Esc] Pause
-SANDBOX_HINT_PLAYER_CARRYING,[E] Dejar el dron   [X] Patineta   [Esc] Pausa,[E] Set the drone down   [X] Skateboard   [Esc] Pause
 UI_BACK,Volver,Back
 UI_CANCEL,Cancelar,Cancel
 UI_CONFIRM,Confirmar,Confirm

@@ -9,7 +9,8 @@ const BASE := Vector3(150.0, 0.48, 40.0)
 var fails := 0
 var pl: Player
 var drone: Drone
-var level: Sandbox
+var level: Level
+var rig: PilotRig
 
 
 func check(c: bool, m: String) -> void:
@@ -88,8 +89,9 @@ func build_wall(at: Vector3) -> StaticBody3D:
 func _ready() -> void:
 	await frames(20)
 	pl = get_tree().get_first_node_in_group("player") as Player
-	level = get_tree().current_scene as Sandbox
-	drone = level.drone
+	level = get_tree().current_scene as Level
+	rig = level.local_rig
+	drone = rig.drone
 	var hint := level.get_node("HintLayer/Hint") as Label
 
 	print("== 1. El dron en el piso, cerca y de frente, se enfoca")
@@ -100,16 +102,16 @@ func _ready() -> void:
 	check(pl.interactor.get_prompt() == &"PROMPT_DRONE_PICK_UP", "cartel de agarrar (%s)" % pl.interactor.get_prompt())
 	check(pl.hud_interact_prompt.text == "PROMPT_DRONE_PICK_UP", "el HUD muestra el cartel (%s)" % pl.hud_interact_prompt.text)
 	check(tr("PROMPT_DRONE_PICK_UP") != "PROMPT_DRONE_PICK_UP", "el cartel está traducido (%s)" % tr("PROMPT_DRONE_PICK_UP"))
-	check(hint.text == tr("SANDBOX_HINT_PLAYER"), "ayuda de teclas del jugador")
+	check(hint.text == tr("GAME_HINT_PLAYER") and hint.text != "GAME_HINT_PLAYER", "ayuda de teclas del jugador")
 
 	print("== 2. E lo guarda")
 	await tap("interact")
 	check(drone.stowed and pl.carried_drone == drone, "dron guardado y a cargo del jugador")
 	check(not drone.visible and not drone.can_process(), "oculto y sin procesar")
 	check(pl.interactor.focus == null and pl.hud_interact_prompt.text == "", "sin foco ni cartel (foco=%s)" % focus_name())
-	check(hint.text == tr("SANDBOX_HINT_PLAYER_CARRYING"), "la ayuda de teclas ofrece dejarlo")
-	level.toggle_view()
-	check(level.view == Sandbox.View.PLAYER and pl.input_enabled, "con el dron guardado no se pasa a su vista")
+	check(hint.text == tr("GAME_HINT_PLAYER_CARRYING"), "la ayuda de teclas ofrece dejarlo")
+	rig.toggle_view()
+	check(rig.view == PilotRig.View.PLAYER and pl.input_enabled, "con el dron guardado no se pasa a su vista")
 	await tap("toggle_arm")
 	check(not drone.flight_controller.state_armed, "guardado no se arma")
 	await tap("respawn")
@@ -126,10 +128,10 @@ func _ready() -> void:
 	check(drone.global_position.y > BASE.y and drone.global_position.y < BASE.y + 0.3 and drone.linear_velocity.length() < 0.1,
 			"apoyado en el piso y quieto (y=%.2f v=%.2f)" % [drone.global_position.y, drone.linear_velocity.length()])
 	check(not drone.flight_controller.state_armed, "queda desarmado")
-	check(hint.text == tr("SANDBOX_HINT_PLAYER"), "la ayuda de teclas vuelve a la normal")
-	level.toggle_view()
-	check(level.view == Sandbox.View.DRONE, "ya en el mundo, se puede pasar a su vista")
-	level.toggle_view()
+	check(hint.text == tr("GAME_HINT_PLAYER"), "la ayuda de teclas vuelve a la normal")
+	rig.toggle_view()
+	check(rig.view == PilotRig.View.DRONE and hint.text == tr("GAME_HINT_DRONE"), "ya en el mundo, se puede pasar a su vista")
+	rig.toggle_view()
 
 	print("== 4. Armado no se agarra")
 	drone.flight_controller.state_armed = true

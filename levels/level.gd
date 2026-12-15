@@ -1,0 +1,188 @@
+class_name Level
+extends Node3D
+## Lo que comparten todos los niveles: el cielo, la pausa, la línea de ayuda de teclas y el
+## calentamiento de shaders de la pantalla de carga.
+##
+## Un nivel es el mundo (geometría, luces, puntos de aparición) más un PilotRig por
+## participante. Este script no sabe de skate ni de vuelo: lo que es de un participante (su
+## jugador, su dron, qué vista tiene) vive en el PilotRig, y acá solo se usa el local.
+##
+## Estructura que espera en la escena: `WorldEnvironment`, `DirectionalLight3D` y al menos un
+## PilotRig. Un nivel con reglas propias (una carrera de aros, enemigos) extiende esta clase.
+
+## Lo emite `warm_up_view()` cuando terminó de mirar alrededor (lo espera SceneTransition)
+signal view_warmed_up
+
+const MAIN_MENU_SCENE := "res://gui/main_menu.tscn"
+const PAUSE_MENU := preload("res://gui/pause_menu.tscn")
+const HUD_THEME := preload("res://gui/theme/hud_theme.tres")
+## Sobre el panel de debug (50), bajo los diálogos de confirmación (90) y el fundido (100)
+const MENU_LAYER := 60
+const WARM_UP_STEPS := 8
+
+## El participante que juega en esta máquina
+var local_rig: PilotRig = null
+
+var _pause_menu: PauseMenu = null
+var _menu_layer: CanvasLayer = null
+var _hint: Label = null
+var _warming_up := false
+## La opción de cielo de la que salió el cielo actual ("random" o un id de SkyCatalog)
+var _sky_choice := ""
+
+
+func _ready() -> void:
+	_apply_sky()
+	var _discard := GameSettings.game_settings_updated.connect(_on_game_settings_updated)
+	_build_overlays()
+	local_rig = _find_local_rig()
+	if local_rig:
+		_discard = local_rig.view_changed.connect(_on_view_changed)
+		_discard = local_rig.drone.stowed_changed.connect(_on_drone_stowed_changed)
+	_update_hint()
+	_apply_mouse_mode()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _warming_up or SceneTransition.is_busy() or event.is_echo():
+		return
+	if event.is_action_pressed(&"pause_menu"):
+		get_viewport().set_input_as_handled()
+		pause()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		_update_hint()
+
+
+func _find_local_rig() -> PilotRig:
+	for node in get_tree().get_nodes_in_group(&"pilot_rig"):
+		var rig := node as PilotRig
+		if rig and rig.is_local() and is_ancestor_of(rig):
+			return rig
+	return null
+
+
+# --- Cielo ---------------------------------------------------------------------------------
+
+func _apply_sky() -> void:
+	_sky_choice = GameSettings.get_sky_choice()
+	SkyCatalog.apply(GameSettings.pick_sky(), $WorldEnvironment as WorldEnvironment,
+			$DirectionalLight3D as DirectionalLight3D)
+
+
+## Otros ajustes (idioma, sensibilidad del mouse...) se guardan por la misma señal: solo una
+## opción de cielo distinta lo cambia, así cambiar el idioma no sortea otro cielo.
+func _on_game_settings_updated() -> void:
+	if GameSettings.get_sky_choice() != _sky_choice:
+		_apply_sky()
+
+
+# --- Pausa ---------------------------------------------------------------------------------
+
+func pause() -> void:
+	if get_tree().paused or _pause_menu != null:
+		return
+	get_tree().paused = true
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	_pause_menu = PAUSE_MENU.instantiate() as PauseMenu
+	_menu_layer.add_child(_pause_menu)
+	var _discard := _pause_menu.resumed.connect(_on_resume)
+	_discard = _pause_menu.menu.connect(_on_return_to_menu)
+
+
+func is_paused_by_menu() -> bool:
+	return _pause_menu != null
+
+
+func _on_resume() -> void:
+	if _pause_menu == null:
+		return
+	_pause_menu.queue_free()
+	_pause_menu = null
+	_apply_mouse_mode()
+	await get_tree().process_frame
+	# La tecla, botón o gesto de stick con que se reanudó no tiene que llegar al juego (Enter
+	# también arma el dron, Espacio también salta): se espera a que se suelte.
+	while is_inside_tree() and _resume_input_held():
+		await get_tree().process_frame
+	if is_inside_tree():
+		get_tree().paused = false
+
+
+func _resume_input_held() -> bool:
+	return Input.is_action_pressed(&"ui_accept") or Input.is_action_pressed(&"ui_cancel") \
+			or Input.is_action_pressed(&"pause_menu") or StickNavigation.any_axis_deflected()
+
+
+## El juego sigue en pausa detrás del fundido; el menú principal despausa el árbol al abrir.
+func _on_return_to_menu() -> void:
+	if _pause_menu:
+		_pause_menu.queue_free()
+		_pause_menu = null
+	Engine.time_scale = 1.0
+	SceneTransition.change_scene(MAIN_MENU_SCENE)
+
+
+## En el nivel el mouse es de la cámara, salvo con el panel de debug abierto.
+func _apply_mouse_mode() -> void:
+	var captured := not DebugTools.is_panel_open()
+	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED if captured else Input.MOUSE_MODE_VISIBLE)
+
+
+# --- Pantalla de carga ---------------------------------------------------------------------
+
+## Lo llama SceneTransition con la pantalla de carga puesta.
+func warm_up_view() -> void:
+	_warming_up = true
+	if local_rig:
+		await local_rig.warm_up_view(WARM_UP_STEPS)
+	_warming_up = false
+	view_warmed_up.emit()
+
+
+# --- Ayuda de teclas -----------------------------------------------------------------------
+
+func _build_overlays() -> void:
+	_menu_layer = CanvasLayer.new()
+	_menu_layer.name = "MenuLayer"
+	_menu_layer.layer = MENU_LAYER
+	add_child(_menu_layer)
+
+	# Una línea con las teclas de la vista actual, debajo de los HUD del jugador y del dron
+	var hint_layer := CanvasLayer.new()
+	hint_layer.name = "HintLayer"
+	hint_layer.layer = 2
+	add_child(hint_layer)
+	_hint = Label.new()
+	_hint.name = "Hint"
+	_hint.theme = HUD_THEME
+	_hint.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_hint.add_theme_font_size_override(&"font_size", 16)
+	_hint.modulate = Color(1, 1, 1, 0.8)
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint_layer.add_child(_hint)
+	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_hint.offset_left = 16.0
+	_hint.offset_bottom = -12.0
+
+
+func _on_view_changed(_view: PilotRig.View) -> void:
+	_update_hint()
+
+
+func _on_drone_stowed_changed(_stowed: bool) -> void:
+	_update_hint()
+
+
+func _update_hint() -> void:
+	if _hint == null or local_rig == null:
+		return
+	var key := "GAME_HINT_PLAYER"
+	if local_rig.view == PilotRig.View.DRONE:
+		key = "GAME_HINT_DRONE"
+	elif local_rig.drone.stowed:
+		key = "GAME_HINT_PLAYER_CARRYING"
+	_hint.text = tr(key)

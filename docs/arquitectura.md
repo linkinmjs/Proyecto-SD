@@ -1,0 +1,142 @@
+# Arquitectura del proyecto
+
+Cómo está organizado el juego, qué reglas seguimos al agregar cosas y cómo entra cada sistema que tenemos planeado, en especial el multijugador.
+
+El proyecto es la fusión de dos juegos: uno de skate en primera persona y un simulador de dron FPV. Corre en Godot 4.7 con GodotPhysics3D a 120 ticks por segundo (Jolt rompe el wallride; el porqué está en [tests/README.md](../tests/README.md)).
+
+## Mapa de carpetas
+
+| Carpeta | Qué tiene | Depende de |
+|---|---|---|
+| `core/` | Piezas transversales que no saben de skate ni de vuelo: capas de física (`layers.gd`) e interacción (`interaction/`). Acá irán vida, stamina e inventario. | nada |
+| `player/` | El jugador: `player.gd`, la física del skate (`skate_ground_physics.gd`), la máquina de estados (`state_machine/`) y la patineta (`skateboard/`). | `core/` |
+| `drone/` | El dron: física y `drone.gd`, controlador de vuelo, cámara FPV, radio, y su HUD de vuelo (`hud/`). | `core/`, `player/` (solo para saber quién es su piloto) |
+| `game/` | Lo que une las piezas en una partida. Hoy, `PilotRig`: un participante con su jugador, su dron y su radio. | `player/`, `drone/` |
+| `levels/` | `level.gd` (lo común a todos los niveles), el sandbox, los bloques de prueba, los props y los cielos. | `game/`, `gui/` |
+| `gui/` | Menús, pantalla de arranque, tema visual. | autoloads |
+| `autoloads/` | Servicios globales: ajustes, audio, controles, gráficos, transición de escenas, herramientas de debug. | — |
+| `assets/` | Arte, audio, fuentes, shaders y materiales. Sin lógica. | — |
+| `asset_import/` | El script que procesa los modelos `.glb` del dron cuando Godot los importa. | — |
+| `localization/` | `translations.csv`, con español e inglés. | — |
+| `tests/` | Pruebas que corren el juego sin ventana. Godot no importa esta carpeta. | — |
+| `docs/` | Este documento y [pendientes.md](pendientes.md). Godot tampoco la importa. | — |
+
+La regla de dependencias es la tabla leída de arriba hacia abajo: `core/` no conoce a nadie, las entidades conocen a `core/`, `game/` conoce a las entidades y los niveles conocen a `game/`. Un nivel nunca nombra a `Player` ni a `Drone`.
+
+## Cómo se arma una partida
+
+```
+Pantalla de arranque → Menú principal → SceneTransition → Nivel
+                                                            │
+Level (levels/level.gd)          cielo, pausa, ayuda de teclas, calentamiento de shaders
+ ├─ WorldEnvironment, luz, Map…  el mundo
+ └─ PilotRig (game/)             un participante
+     ├─ Player                   se mueve con teclado y mouse
+     ├─ Drone + FPVCamera        se vuela con joystick o radio
+     └─ RadioController          lee los sticks y se los pasa al dron
+```
+
+- **`Level`** es lo que comparten todos los niveles. Busca al participante local (`local_rig`) y lo usa para la ayuda de teclas y el calentamiento. Un nivel con reglas propias extiende esta clase.
+- **`PilotRig`** decide qué vista está en pantalla (`toggle_view`) y empareja al dron con su piloto. El jugador y el dron se simulan los dos siempre.
+- **`Player`** lee su entrada solo por `action_pressed()`, `action_just_pressed()` e `input_axis()`. Con la vista en el dron esas funciones devuelven "nada" y el cuerpo sigue simulándose.
+
+## Reglas al agregar cosas
+
+1. **Nada asume que es único.** Ni `get_first_node_in_group("player")` ni `$Player` en código de juego. Se usa el vínculo de pertenencia: `Drone.pilot`, `WorldBoard.board_owner`, el `by` que llega en una interacción, o `Level.local_rig` para la interfaz local.
+2. **Lo que es de la pantalla local se pregunta con `PilotRig.is_local()`.** Cámara, HUD, entrada, sonido de interfaz, mouse.
+3. **Capas de física por nombre.** `Layers.TERRAIN`, no `1 << 7`. Una capa nueva se agrega en Project Settings y en `core/layers.gd`.
+4. **Todo texto visible es una clave de traducción** en `localization/translations.csv`, en orden alfabético, con español e inglés.
+5. **Un archivo, una clase, el mismo nombre:** `world_board.gd` es `WorldBoard`. La escena va al lado de su script.
+6. **Componentes antes que herencia.** Lo que varias entidades van a compartir (ser interactuable, tener vida) es un nodo hijo con señales, no una clase base.
+7. **Los autoloads son servicios, no estado de la partida.** El estado de una partida vive en el nivel y en los participantes.
+8. **Valores de movimiento ajustables:** `@export` en `Player` y una fila en `DebugTools.TUNABLES`, así se tocan jugando con `Tab`.
+9. **Idioma del código:** español en `player/`, `core/`, `game/`, `levels/`, `tests/` y `docs/`; inglés en lo heredado del simulador (`drone/`, `gui/`, casi todos los autoloads). No se mezclan dentro de un archivo.
+10. **Cada cambio de física o de juego pasa por la batería de `tests/`**, y cada mecánica nueva trae su prueba.
+
+## Interacción
+
+`core/interaction/` tiene dos piezas:
+
+- **`Interactable`**: un `Area3D` que se le agrega a cualquier objeto. Tiene el cartel (`prompt_key`), quién lo puede usar (`filter`) y cuándo (`condition`). Emite `interacted(by)`.
+- **`Interactor`**: el sensor del jugador. Elige lo que está de frente y cerca, sin exigir mirar al piso; lo que está pegado entra aunque esté de espaldas; lo que queda detrás de una pared no.
+
+Hoy lo usan el dron (se guarda con `E` si está desarmado, y con `E` se deja en el piso) y la patineta caída. Un objeto nuevo necesita un `Interactable` hijo y conectarse a su señal; no hay que tocar al jugador.
+
+## Multijugador
+
+Es el objetivo más importante a futuro, así que la estructura ya está pensada para eso. Lo que sigue es qué opciones hay, cuál recomiendo y qué falta.
+
+### Opciones de conexión
+
+| Opción | Cómo se juega | A favor | En contra |
+|---|---|---|---|
+| **Anfitrión + invitados por IP** (ENet, lo que trae Godot) | Uno crea la partida, los demás se conectan a su IP | Gratis, sin servicios externos, lo más rápido de tener andando | Fuera de la red local hay que abrir un puerto o usar una VPN |
+| **Anfitrión + invitados por Steam** (GodotSteam) | Invitación desde la lista de amigos | Sin abrir puertos, salas e invitaciones resueltas | Requiere publicar en Steam y que todos lo tengan |
+| **Servidor dedicado** | Todos se conectan a un servidor nuestro | El servidor manda: sirve para rankings confiables y partidas públicas | Cuesta plata y mantenimiento; hay que reescribir el movimiento con predicción |
+| **Servicio en la nube solo para lo asincrónico** (por ejemplo Firebase) | No hay partida compartida en vivo | Tablas de tiempos, fantasmas de recorridos, salas | No sirve para ver a otro jugador moverse en tiempo real |
+
+**Recomendación:** empezar con anfitrión + invitados por ENet. Es lo mismo que después se enchufa a Steam cambiando solo la capa de conexión, y alcanza para probar todo el juego en red local.
+
+### Quién manda sobre qué
+
+- **Cada jugador simula a su propio personaje y a su propio dron**, y les cuenta a los demás dónde están. La física del skate y la del dron son finas y sensibles al retraso: si las resolviera el anfitrión, todos los invitados sentirían el control con demora.
+- **El anfitrión manda sobre el mundo compartido:** enemigos, objetos para juntar, aros de una carrera, vida.
+
+El costo de este reparto es que un jugador podría hacer trampa con su propia posición. Para jugar entre amigos no importa. Si algún día hay rankings públicos, se validan los tiempos en el anfitrión o se pasa a servidor dedicado.
+
+### Qué ya está preparado
+
+- Un participante es un `PilotRig`, y `is_local()` sale de la autoridad de red del nodo. Sin red siempre es el local.
+- Un participante remoto no tiene cámara, HUD, entrada ni radio, y su cuerpo se dibuja para los demás.
+- El nivel no conoce a `Player` ni a `Drone`.
+- Dron y patineta tienen dueño; nada barre "todas las tablas del nivel".
+- `DebugTools` toma solo al jugador local.
+- Toda interacción pasa por `Interactable.interact(by)`: es un solo punto para convertir en mensaje de red.
+
+`tests/participants.gd` pone dos participantes en el mismo nivel, uno con autoridad ajena, y verifica todo lo anterior.
+
+### Qué falta, en orden
+
+1. **Conexión y sala.** Un autoload `Net` (crear partida, unirse, lista de conectados) y su pantalla en el menú.
+2. **Aparición de participantes.** Un `MultiplayerSpawner` en el nivel que cree un `PilotRig` por conexión en un punto de aparición, con la autoridad de esa conexión. El rig puesto a mano en el sandbox pasa a crearse igual.
+3. **Sincronización.** Un `MultiplayerSynchronizer` en el rig. Del jugador: posición, hacia dónde mira, estado, si va en skate, si está agachado, pose de la tabla. Del dron: posición, rotación, armado, guardado, revoluciones de los motores (para el sonido y las hélices).
+4. **Cuerpos remotos sin simular.** El jugador remoto no corre su máquina de estados y el dron remoto queda congelado: los dos se mueven interpolando lo que llega.
+5. **Mundo del anfitrión.** Soltar y levantar la patineta, guardar y dejar el dron, y todo lo nuevo (enemigos, objetos, aros) se piden al anfitrión.
+6. **Lo que hoy es global y en red no puede serlo:**
+   - La pausa detiene todo el árbol: en red solo abre el menú.
+   - `Engine.time_scale` del panel de debug: solo sin red.
+   - El cielo aleatorio: lo elige el anfitrión.
+   - Los ajustes del dron (`QuadSettings`) son de cada máquina y se aplican solo al dron propio.
+
+## Cómo entra cada sistema planeado
+
+### Vida y stamina
+Dos componentes en `core/stats/`: `Health` y `Stamina`, nodos hijos con `changed` y `depleted`. El jugador los lleva; los estados consultan `stamina.try_spend()` para correr, empujar o saltar; el HUD escucha las señales. Los enemigos y el dron (como "batería") reutilizan los mismos componentes. En red, la vida la decide el anfitrión.
+
+### Inventario
+`core/inventory/` con `ItemData` (un recurso: id, nombre, ícono, si se apila) e `Inventory` (un nodo en el jugador, con slots y señales). Lo que hoy son variables sueltas pasa a ser slots:
+
+- `Player.carried_drone` → slot del dron.
+- `Player.has_board_equipped` → slot de la patineta.
+- Insumos (batería, ruedas) → ítems apilables. Una batería recarga el componente de batería del dron; las ruedas modifican los valores de rodadura que ya son ajustables.
+
+Los objetos del mundo para juntar son un `Interactable` más un `ItemData`.
+
+### Aros en secuencia para el dron
+Un prop `levels/props/drone_gate/` (un `Area3D` que detecta la capa `drone`) y un nodo `Course` que conoce el orden de los aros, lleva el progreso **por piloto** y el cronómetro, y emite `finished`. El HUD de vuelo muestra el aro siguiente y el tiempo. Como el progreso es por piloto, sirve igual para carreras entre varios.
+
+### Parkour en skate
+Es diseño de niveles con los bloques de `levels/blocks/` más el mismo `Course`, con disparadores que detectan la capa `player` en vez de `drone`. El punto de reaparición ya es por jugador (`Player.respawn_transform`), así que un checkpoint solo tiene que actualizarlo.
+
+### Enemigos
+Carpeta `enemies/`, una capa de física nueva y el componente `Health`. Buscan objetivos entre **todos** los jugadores y drones del nivel, no "el jugador". Los crea el nivel y, en red, los simula el anfitrión.
+
+## Decisiones abiertas
+
+Cosas que encontré en la revisión y que conviene decidir antes de seguir construyendo encima:
+
+- **Modos de vuelo por interruptor.** `mode_horizon`, `mode_angle`, `mode_speed`, `mode_position` y `altitude_hold` se pueden asignar en Controles pero no hacen nada. O se implementan o se sacan de la pantalla.
+- **Sonido de aterrizaje.** `SkatingJumpEnd` está cargado en el jugador y nunca suena.
+- **Teclas repetidas.** `Enter` arma el dron y también es "aceptar" en los menús; hoy se esquiva esperando a que se suelte la tecla al salir de la pausa.
+- **`player.gd` tiene unas 1200 líneas.** Candidatos a salir a su propio archivo: el HUD, la pose visual de la tabla y el sonido.
+- **`skateboard.tscn` pesa 104 KB** porque tiene la malla adentro; conviene exportarla a un recurso aparte.

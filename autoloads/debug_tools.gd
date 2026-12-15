@@ -200,7 +200,8 @@ func restart_scene() -> void:
 # Player
 # =========================
 func _on_node_added(node: Node) -> void:
-	if node is Player:
+	# Solo el jugador de esta máquina (en red hay uno por participante)
+	if node is Player and node.is_multiplayer_authority():
 		node.ready.connect(_on_player_ready.bind(node), CONNECT_ONE_SHOT)
 
 
@@ -225,10 +226,11 @@ func _on_player_ready(player: Player) -> void:
 func _has_player() -> bool:
 	if is_instance_valid(_player) and _player.is_inside_tree():
 		return true
-	var found := get_tree().get_first_node_in_group("player") as Player
-	if found != null and found.is_node_ready():
-		_on_player_ready(found)
-		return true
+	for node in get_tree().get_nodes_in_group("player"):
+		var found := node as Player
+		if found != null and found.is_node_ready() and found.is_multiplayer_authority():
+			_on_player_ready(found)
+			return true
 	return false
 
 
@@ -424,7 +426,7 @@ func _build_ui() -> void:
 	box.add_child(actions)
 
 	var help := Label.new()
-	help.text = "Los cambios se mantienen al reiniciar (F2).\n\"Copiar valores\" deja la lista en el portapapeles\npara pasarla a player_script.gd."
+	help.text = "Los cambios se mantienen al reiniciar (F2).\n\"Copiar valores\" deja la lista en el portapapeles\npara pasarla a player.gd."
 	help.modulate = Color(1, 1, 1, 0.55)
 	help.add_theme_font_size_override("font_size", 11)
 	box.add_child(help)

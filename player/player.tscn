@@ -1,8 +1,8 @@
 [gd_scene format=3 uid="uid://kbqgtghw287w"]
 
-[ext_resource type="Script" uid="uid://bmm3emwlidm38" path="res://player/player_script.gd" id="1_s8bfl"]
+[ext_resource type="Script" uid="uid://bmm3emwlidm38" path="res://player/player.gd" id="1_s8bfl"]
 [ext_resource type="PackedScene" uid="uid://cvtq1rxes8lml" path="res://player/skateboard/skateboard.tscn" id="2_5edqu"]
-[ext_resource type="PackedScene" uid="uid://bpeslegxhadca" path="res://player/skateboard/skate_world.tscn" id="2_ev8tb"]
+[ext_resource type="PackedScene" uid="uid://bpeslegxhadca" path="res://player/skateboard/world_board.tscn" id="2_ev8tb"]
 [ext_resource type="Script" uid="uid://cl21pvh73p43q" path="res://player/shaker.gd" id="3_wwjds"]
 [ext_resource type="AudioStream" uid="uid://dv7yhpe71eria" path="res://assets/audio/skate/moving.mp3" id="5_qd3e3"]
 [ext_resource type="AudioStream" uid="uid://by06cds0mqw2w" path="res://assets/audio/skate/jump-start.mp3" id="6_djydg"]
@@ -12,7 +12,7 @@
 [ext_resource type="AudioStream" uid="uid://3kb2m1yllbnc" path="res://assets/audio/skate/slide-end.mp3" id="10_ykrpk"]
 [ext_resource type="AudioStream" uid="uid://j5wpe1f3rxwf" path="res://assets/audio/skate/rotate.mp3" id="11_i1nod"]
 [ext_resource type="PackedScene" uid="uid://bectmn5k03nf" path="res://player/state_machine/player_state_machine.tscn" id="12_jevs6"]
-[ext_resource type="Theme" uid="uid://cf465axlen6ii" path="res://hud/hud_theme.tres" id="20_hudtheme"]
+[ext_resource type="Theme" uid="uid://cf465axlen6ii" path="res://gui/theme/hud_theme.tres" id="20_hudtheme"]
 [ext_resource type="Script" path="res://core/interaction/interactor.gd" id="21_interactor"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_ev8tb"]
@@ -43,7 +43,7 @@ collision_mask = 128
 script = ExtResource("1_s8bfl")
 speed_lbl = NodePath("CanvasLayer/Debug/VBoxContainer/SpeedLabel")
 player_state_machine = NodePath("PlayerStateMachine")
-skate_world_scene = ExtResource("2_ev8tb")
+world_board_scene = ExtResource("2_ev8tb")
 
 [node name="HeadCheck" type="ShapeCast3D" parent="." unique_id=2053407199]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6115948, 0)
@@ -219,7 +219,7 @@ offset_bottom = -10.0
 grow_horizontal = 0
 grow_vertical = 0
 theme_override_font_sizes/font_size = 16
-text = "A PIE"
+text = "PLAYER_STATE_FOOT"
 horizontal_alignment = 2
 
 [node name="Sfx" type="Node3D" parent="." unique_id=1189050575]

@@ -1,7 +1,6 @@
 [gd_scene format=3 uid="uid://bw7uyc4p4uvkx"]
 
 [ext_resource type="Texture2D" uid="uid://cul555donmh3" path="res://assets/textures/greybox_blue_grid.png" id="1_jbqir"]
-[ext_resource type="PackedScene" uid="uid://kbqgtghw287w" path="res://player/player.tscn" id="1_yautc"]
 [ext_resource type="Texture2D" uid="uid://k5ycsbxpsg1d" path="res://assets/textures/greybox_green_grid.png" id="3_fr1um"]
 [ext_resource type="Texture2D" uid="uid://bm1rutx0jp1b2" path="res://assets/textures/greybox_orange_grid.png" id="4_v45ci"]
 [ext_resource type="PackedScene" path="res://levels/blocks/half_pipe.tscn" id="5_halfpipe"]
@@ -10,10 +9,8 @@
 [ext_resource type="PackedScene" path="res://levels/blocks/grind_ledge.tscn" id="8_ledge"]
 [ext_resource type="PackedScene" path="res://levels/blocks/grind_rail_slope.tscn" id="9_rail_slope"]
 [ext_resource type="PackedScene" path="res://levels/blocks/wallride_wall.tscn" id="10_wallride"]
-[ext_resource type="Script" path="res://levels/sandbox/sandbox.gd" id="11_sandbox"]
-[ext_resource type="PackedScene" uid="uid://drpyo8j7v14s4" path="res://drone/drones/drone1.tscn" id="12_drone"]
-[ext_resource type="Script" uid="uid://cd3simqvqx4ja" path="res://drone/fpv_camera/fpv_camera.gd" id="13_fpv"]
-[ext_resource type="Script" uid="uid://d2mf6xx3fh2sc" path="res://drone/radio_controller.gd" id="14_radio"]
+[ext_resource type="Script" path="res://levels/level.gd" id="11_level"]
+[ext_resource type="PackedScene" path="res://game/pilot_rig.tscn" id="12_rig"]
 [ext_resource type="Material" path="res://levels/skies/clear_day_sky.tres" id="15_sky"]
 [ext_resource type="Material" uid="uid://7auec3ko8opy" path="res://assets/materials/grid_material.tres" id="16_grid"]
 
@@ -91,7 +88,7 @@ data = PackedVector3Array(-1, -2, -5, -1, 0.5, -4.5, -1, -2, -4.5, -1, 0, -2.5, 
 backface_collision = true
 
 [node name="Sandbox" type="Node3D" unique_id=1166961433]
-script = ExtResource("11_sandbox")
+script = ExtResource("11_level")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=2134612978]
 transform = Transform3D(0.860577, 0.207325, -0.465214, 0.509321, -0.350308, 0.786051, 0, -0.913401, -0.407062, 0, 20, 0)
@@ -258,20 +255,8 @@ size = Vector3(2.5, 2.5, 1)
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 3.8185072, 0.21113324, 0)
 shape = SubResource("ConcavePolygonShape3D_v45ci")
 
-[node name="Player" parent="." unique_id=1089435334 instance=ExtResource("1_yautc")]
+[node name="PilotRig" parent="." instance=ExtResource("12_rig")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.98897, 0.49000013, 3.5554147)
-
-[node name="Drone" parent="." instance=ExtResource("12_drone")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 10.5, 0.55, 1.5)
-
-[node name="FPVCamera" type="Camera3D" parent="Drone"]
-transform = Transform3D(1, 0, 0, 0, 0.866025, -0.5, 0, 0.5, 0.866025, 0, 0.00459784, -0.0626912)
-script = ExtResource("13_fpv")
-clip_near = 0.006
-
-[node name="RadioController" type="Node" parent="."]
-script = ExtResource("14_radio")
-target_path = NodePath("../Drone")
 
 [node name="TestBlocks" type="Node3D" parent="." unique_id=1689446140]
 

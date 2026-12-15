@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://cafsfktiu47r2"]
 
-[ext_resource type="Script" uid="uid://cwtjl5delg4v4" path="res://hud/hud_stick_input.gd" id="1"]
+[ext_resource type="Script" uid="uid://cwtjl5delg4v4" path="res://drone/hud/hud_stick_input.gd" id="1"]
 
 [node name="HUDStickInput" type="Control"]
 custom_minimum_size = Vector2(128, 128)

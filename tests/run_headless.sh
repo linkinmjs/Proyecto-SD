@@ -47,8 +47,26 @@ for setting in "common/physics_ticks_per_second=${PHYSICS_TICKS:-}" "3d/physics_
 	fi
 done
 
+# La importación headless a veces se corta a mitad de camino sin avisar (y los probes corren igual,
+# con escenas rotas). Se da por buena solo si cada .import tiene su archivo generado; si no, se repite.
+import_complete() {
+	local dest
+	while IFS= read -r dest; do
+		[ -f "$COPY/${dest#res://}" ] || return 1
+	done < <(grep -rhoE --include='*.import' '^path="res://\.godot/imported/[^"]+"' "$COPY" | sed -E 's/^path="//; s/"$//')
+	return 0
+}
+
 echo "Importando en $COPY ..."
-"$GODOT" --headless --path "$COPY" --import >"$WORK/logs/_import.log" 2>&1 || true
+for attempt in 1 2 3; do
+	"$GODOT" --headless --path "$COPY" --import >"$WORK/logs/_import.log" 2>&1 || true
+	import_complete && break
+	echo "La importación quedó incompleta (intento $attempt de 3)"
+done
+if ! import_complete; then
+	echo "La importación no terminó: ver $WORK/logs/_import.log" >&2
+	exit 2
+fi
 
 total=0
 for probe in "$@"; do

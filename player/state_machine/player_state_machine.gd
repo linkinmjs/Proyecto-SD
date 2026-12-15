@@ -1,4 +1,4 @@
-class_name StateMachinePlayer
+class_name PlayerStateMachine
 extends Node
 
 signal transitioned(state_name)

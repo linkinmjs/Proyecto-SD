@@ -121,7 +121,7 @@ var _crouch_tween: Tween
 # Exports
 # =========================
 @export var speed_lbl: Label
-@export var player_state_machine: StateMachinePlayer
+@export var player_state_machine: PlayerStateMachine
 @export var SKATE_CAP_CHANGE_RATE: float = 4.0 #probar 6..14
 
 
@@ -247,7 +247,7 @@ signal jump_charge_full
 
 
 # Escena de la tabla suelta que aparece al caerse
-@export var skate_world_scene: PackedScene
+@export var world_board_scene: PackedScene
 # La tabla de este jugador tirada en el mundo (null mientras la tiene encima)
 var _world_board: WorldBoard = null
 
@@ -286,7 +286,6 @@ func _ready() -> void:
 		(slide_mid.stream as AudioStreamMP3).loop = true
 	
 	skate_pivot.visible = false
-	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
 	# La sensibilidad del mouse es un ajuste del juego (Opciones > Juego)
 	_apply_game_settings()
@@ -667,15 +666,16 @@ func _update_hud() -> void:
 	# El Label traduce la clave; vacío = nada para usar
 	hud_interact_prompt.text = String(interactor.get_prompt())
 	var speed := get_ground_speed()
-	hud_speed_label.text = "%.1f m/s" % speed
+	hud_speed_label.text = "%.1f %s" % [speed, tr("HUD_UNIT_MPS")]
 	hud_speed_bar.max_value = SKATE_MAX_SPRINT_SPEED
 	hud_speed_bar.value = speed
+	# Claves de traducción: el Label las traduce
 	if grinding:
-		hud_board_status.text = "GRIND"
+		hud_board_status.text = "PLAYER_STATE_GRIND"
 	elif wallride_weight > 0.5:
-		hud_board_status.text = "WALLRIDE"
+		hud_board_status.text = "PLAYER_STATE_WALLRIDE"
 	else:
-		hud_board_status.text = "SKATE" if on_board else "A PIE"
+		hud_board_status.text = "PLAYER_STATE_SKATE" if on_board else "PLAYER_STATE_FOOT"
 
 
 func _update_charge_flash() -> void:
@@ -822,12 +822,12 @@ func update_skate_air_alignment(delta: float) -> void:
 ## Deja la tabla suelta en el mundo, lanzada hacia launch_dir. Queda a nombre de este
 ## jugador: solo él la levanta y, si no va a buscarla, vuelve sola.
 func spawn_world_board(launch_dir: Vector3 = Vector3.ZERO) -> void:
-	if skate_world_scene == null:
-		push_warning("Player: skate_world_scene no está asignada, la tabla no aparece al caer.")
+	if world_board_scene == null:
+		push_warning("Player: world_board_scene no está asignada, la tabla no aparece al caer.")
 		return
 	_discard_world_board()
 
-	_world_board = skate_world_scene.instantiate() as WorldBoard
+	_world_board = world_board_scene.instantiate() as WorldBoard
 	_world_board.board_owner = self
 	# Hermana del jugador: vive en el nivel, no cuelga de él
 	get_parent().add_child(_world_board)
@@ -902,7 +902,7 @@ func _on_carried_drone_stowed_changed(stowed: bool) -> void:
 ## Dónde apoyar algo en el piso frente al jugador, mirando hacia donde mira él: a
 ## `distance` metros si hay lugar; contra una pared, hacia el costado que tenga más lugar.
 ## Necesita una bola libre de DROP_CLEARANCE de radio desde el pecho hasta donde apoya.
-func get_drop_transform(distance: float = 2.5) -> Transform3D:
+func get_drop_transform(distance: float) -> Transform3D:
 	var forward := get_flat_forward()
 	var right := forward.cross(Vector3.UP)
 	var chest := global_position + Vector3.UP * 1.0

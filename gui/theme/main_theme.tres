@@ -1,7 +1,7 @@
 [gd_resource type="Theme" format=3]
 
-[ext_resource type="FontFile" path="res://gui/RecursiveSansLnrSt-Bold.otf" id="1_psdg5"]
-[ext_resource type="FontFile" path="res://gui/RecursiveSansLnrSt-Med.otf" id="2_ru1rn"]
+[ext_resource type="FontFile" path="res://assets/fonts/RecursiveSansLnrSt-Bold.otf" id="1_psdg5"]
+[ext_resource type="FontFile" path="res://assets/fonts/RecursiveSansLnrSt-Med.otf" id="2_ru1rn"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_psdg5"]
 content_margin_left = 20.0

@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://b8fexka4crqug"]
 
-[ext_resource type="Script" uid="uid://lhfuoki2cuem" path="res://hud/hud_rpm.gd" id="1"]
+[ext_resource type="Script" uid="uid://lhfuoki2cuem" path="res://drone/hud/hud_rpm.gd" id="1"]
 
 [node name="HUDRPM" type="Control" unique_id=602809863]
 layout_mode = 3

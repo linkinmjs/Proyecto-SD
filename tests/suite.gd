@@ -57,7 +57,7 @@ func _ready() -> void:
 	await frames(20)
 	print("== Escena / jugador")
 	# El sandbox no es la escena principal (lo es la placa de arranque): el runner lo pasa por línea de comandos
-	check(get_tree().current_scene.name == "Sandbox" and get_tree().current_scene is Sandbox, "escena actual Sandbox")
+	check(get_tree().current_scene.name == "Sandbox" and get_tree().current_scene is Level, "escena actual Sandbox (un Level)")
 	check(player() != null, "player en grupo 'player'")
 	check(DebugTools._has_player(), "DebugTools encontró al player")
 	check(get_tree().get_nodes_in_group("debug_spawn").size() == 9, "9 puntos de spawn")
@@ -74,8 +74,10 @@ func _ready() -> void:
 	check(loaded == PackedStringArray(AUTOLOADS), "autoloads en orden (%s)" % ", ".join(loaded))
 	check(idx >= 0 and idx + 1 < root_names.size() and root_names[idx + 1] == "_Probe", "el probe quedó después de DebugTools")
 	var scene := get_tree().current_scene
-	check(scene.get_node_or_null("Drone") is RigidBody3D and scene.get_node_or_null("RadioController") != null, "hay Drone (RigidBody3D) y RadioController")
-	check(player().input_enabled and (scene as Sandbox).view == Sandbox.View.PLAYER, "la vista está en el jugador (input_enabled)")
+	var rig := (scene as Level).local_rig
+	check(rig != null and rig.is_local() and rig.player == player(), "el nivel tiene un participante local con su jugador")
+	check(rig.drone is RigidBody3D and rig.drone.pilot == player() and rig.radio != null, "con su dron y su radio")
+	check(player().input_enabled and rig.view == PilotRig.View.PLAYER, "la vista está en el jugador (input_enabled)")
 	check(not DebugTools.is_panel_open(), "panel de debug cerrado al arrancar")
 	check(absf(ray_down(70, 0) - 0.48) < 0.01, "fuera de la plataforma el suelo exterior está en y=0.48 (%.3f)" % ray_down(70, 0))
 

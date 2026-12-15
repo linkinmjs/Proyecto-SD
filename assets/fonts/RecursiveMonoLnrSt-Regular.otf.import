@@ -3,12 +3,12 @@
 importer="font_data_dynamic"
 type="FontFile"
 uid="uid://domue31w35df7"
-path="res://.godot/imported/RecursiveMonoLnrSt-Regular.otf-b6b0b553cfda03de50035f55e103d782.fontdata"
+path="res://.godot/imported/RecursiveMonoLnrSt-Regular.otf-449d99ea685b2674d97a2ece3a2559b4.fontdata"
 
 [deps]
 
-source_file="res://hud/RecursiveMonoLnrSt-Regular.otf"
-dest_files=["res://.godot/imported/RecursiveMonoLnrSt-Regular.otf-b6b0b553cfda03de50035f55e103d782.fontdata"]
+source_file="res://assets/fonts/RecursiveMonoLnrSt-Regular.otf"
+dest_files=["res://.godot/imported/RecursiveMonoLnrSt-Regular.otf-449d99ea685b2674d97a2ece3a2559b4.fontdata"]
 
 [params]
 

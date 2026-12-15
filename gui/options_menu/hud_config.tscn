@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://be6l02nphlj5e"]
 
-[ext_resource type="PackedScene" uid="uid://cmn8s6qwptgio" path="res://hud/hud.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://cmn8s6qwptgio" path="res://drone/hud/hud.tscn" id="2"]
 [ext_resource type="Script" uid="uid://by3bxl5y3a7mw" path="res://gui/options_menu/hud_config.gd" id="3"]
 
 [node name="HUDConfig" type="HBoxContainer"]

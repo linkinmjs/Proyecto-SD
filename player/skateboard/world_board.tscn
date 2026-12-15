@@ -1,6 +1,6 @@
 [gd_scene load_steps=6 format=3 uid="uid://bpeslegxhadca"]
 
-[ext_resource type="Script" uid="uid://b0ho6m7j4pyhk" path="res://player/skateboard/skate_world.gd" id="1_64nl8"]
+[ext_resource type="Script" uid="uid://b0ho6m7j4pyhk" path="res://player/skateboard/world_board.gd" id="1_64nl8"]
 [ext_resource type="PackedScene" uid="uid://cvtq1rxes8lml" path="res://player/skateboard/skateboard.tscn" id="2_5p4i5"]
 [ext_resource type="Script" path="res://core/interaction/interactable.gd" id="3_interact"]
 
@@ -10,7 +10,7 @@ radius = 0.6
 [sub_resource type="BoxShape3D" id="BoxShape3D_gsads"]
 size = Vector3(0.8, 0.35202637, 2.5)
 
-[node name="skate_world" type="RigidBody3D"]
+[node name="WorldBoard" type="RigidBody3D"]
 collision_mask = 128
 script = ExtResource("1_64nl8")
 
