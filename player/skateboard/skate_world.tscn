@@ -1,26 +1,32 @@
-[gd_scene load_steps=5 format=3 uid="uid://bpeslegxhadca"]
+[gd_scene load_steps=6 format=3 uid="uid://bpeslegxhadca"]
 
 [ext_resource type="Script" uid="uid://b0ho6m7j4pyhk" path="res://player/skateboard/skate_world.gd" id="1_64nl8"]
 [ext_resource type="PackedScene" uid="uid://cvtq1rxes8lml" path="res://player/skateboard/skateboard.tscn" id="2_5p4i5"]
+[ext_resource type="Script" path="res://core/interaction/interactable.gd" id="3_interact"]
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_6m41x"]
-size = Vector3(3, 3, 4)
+[sub_resource type="SphereShape3D" id="SphereShape3D_pickup"]
+radius = 0.6
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_gsads"]
 size = Vector3(0.8, 0.35202637, 2.5)
 
 [node name="skate_world" type="RigidBody3D"]
-collision_mask = 2147483776
+collision_mask = 128
 script = ExtResource("1_64nl8")
 
 [node name="Skateboard" parent="." instance=ExtResource("2_5p4i5")]
 transform = Transform3D(100, 0, 0, 0, -1.1920929e-05, 99.99999, 0, -99.99999, -1.1920929e-05, 0, 0.18022335, 0)
 
-[node name="Area3D" type="Area3D" parent="."]
-transform = Transform3D(1.0000001, 0, 0, 0, 1.0000001, -1.4210855e-14, 0, 1.4210855e-14, 1.0000001, 0, 0, 0)
+[node name="Interactable" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.18, 0)
+collision_layer = 32
+collision_mask = 0
+monitoring = false
+script = ExtResource("3_interact")
+prompt_key = &"PROMPT_BOARD_PICK_UP"
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Area3D"]
-shape = SubResource("BoxShape3D_6m41x")
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Interactable"]
+shape = SubResource("SphereShape3D_pickup")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.18202843, 0)

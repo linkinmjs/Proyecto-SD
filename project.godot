@@ -23,11 +23,9 @@ Controls="*res://autoloads/controls.gd"
 GameSettings="*res://autoloads/game_settings.gd"
 Graphics="*res://autoloads/graphics.gd"
 QuadSettings="*res://autoloads/quad_settings.gd"
-DebugGeometry="*res://autoloads/debug_geometry.gd"
 UI="*res://autoloads/ui.gd"
 StickNavigation="*res://autoloads/stick_navigation.gd"
 SceneTransition="*res://autoloads/scene_transition.gd"
-GameManager="*res://autoloads/game_manager.gd"
 DebugTools="*res://autoloads/debug_tools.gd"
 
 [display]
@@ -264,6 +262,7 @@ locale/translations=PackedStringArray("res://localization/translations.es.transl
 3d_physics/layer_3="grindable"
 3d_physics/layer_4="vert"
 3d_physics/layer_5="wallride"
+3d_physics/layer_6="interactable"
 3d_physics/layer_8="terrain"
 
 [physics]

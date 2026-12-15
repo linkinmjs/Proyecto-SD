@@ -71,8 +71,7 @@ func sm_process(_delta: float) -> void:
 		return
 
 	# Aterrizaje limpio
-	if player_owner.has_method("straighten_after_landing"):
-		player_owner.straighten_after_landing()
+	player_owner.straighten_after_landing()
 
 	# Volver a un estado coherente según si estaba en skate o a pie
 	if player_owner.on_board:

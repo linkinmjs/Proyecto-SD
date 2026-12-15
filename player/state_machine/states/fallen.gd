@@ -5,8 +5,6 @@ func sm_ready() -> void:
 	pass
 
 func sm_enter(msg: Dictionary) -> void:
-	print("FALLEN enter | on_board=", player_owner.on_board, " has_scene=", player_owner.skate_world_scene != null)
-
 	var dir := Vector3.ZERO
 	if msg.has("knockback"):
 		var raw: Vector3 = msg["knockback"]
@@ -25,8 +23,7 @@ func sm_process(delta: float) -> void:
 	# Estando caído, se "levanta"
 	if player_owner.is_on_floor() and player_owner.action_just_pressed("jump"):
 		# Cuando se levanta, enderezamos al player y la tabla
-		if player_owner.has_method("reset_air_rotation"):
-			player_owner.reset_air_rotation()
+		player_owner.reset_air_rotation()
 		player_owner.ignore_jump_once = true
 		state_machine.transition_to("Idle")
 
@@ -43,5 +40,4 @@ func sm_input(event: InputEvent) -> void:
 	pass
 
 func sm_exit() -> void:
-	# Podés resetear flags si hace falta
-	player_owner.player_fall_off = false
+	pass

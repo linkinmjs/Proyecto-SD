@@ -31,6 +31,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Axis bindings are turned into actions first, so they stay in step with the sticks
 	if event is InputEventJoypadMotion:
 		var controller_action: ControllerAction = null
 		for i in axis_bindings.size():
@@ -44,6 +45,9 @@ func _unhandled_input(event: InputEvent) -> void:
 					Input.parse_input_event(simulate_action_event(action, true))
 				elif Input.is_action_pressed(action) and (axis_value < bound_low or axis_value > bound_high):
 					Input.parse_input_event(simulate_action_event(action, false))
+	elif target.stowed:
+		# In the pilot's hands: it cannot be armed, recalled or change mode
+		return
 	elif Input.is_action_just_pressed("respawn"):
 		reset_requested.emit()
 	elif event.is_action_pressed("cycle_flight_modes"):
@@ -58,13 +62,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			arm_input.emit()
 		elif Input.is_action_just_released("arm"):
 			disarm_input.emit()
-	# TODO: Add other actions
-#	elif event.is_action("mode_angle"):
-#		if event.is_action_pressed("mode_angle"):
-#			print("Angle mode")
-#	elif event.is_action("mode_horizon"):
-#		if event.is_action_pressed("mode_horizon"):
-#			print("Horizon mode")
 
 
 func _physics_process(_delta: float) -> void:

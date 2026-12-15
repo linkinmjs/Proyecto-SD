@@ -165,6 +165,7 @@ HELP_PLAYER,"[b]A pie y en skate[/b] (teclado y mouse)
   •  En skate: W empuja, S frena, A y D giran y Shift empuja más rápido
   •  En skate, mantené Espacio para cargar el salto y soltalo para saltar
   •  E levanta la patineta del piso después de una caída
+  •  E agarra el dron cuando lo tenés cerca y desarmado; con el dron encima, E lo deja en el piso delante tuyo
 La sensibilidad del mouse se ajusta en Opciones > Juego y HUD.","[b]On foot and on the skateboard[/b] (keyboard and mouse)
   •  W A S D to move and the mouse to look around
   •  Space jumps, Shift runs and Ctrl crouches
@@ -172,6 +173,7 @@ La sensibilidad del mouse se ajusta en Opciones > Juego y HUD.","[b]On foot and 
   •  On the board: W pushes, S brakes, A and D turn and Shift pushes faster
   •  On the board, hold Space to charge the jump and release it to jump
   •  E picks the skateboard up from the ground after a fall
+  •  E picks the drone up when it is close and disarmed; while you carry it, E sets it down in front of you
 Mouse sensitivity is set in Options > Game and HUD."
 HELP_TITLE,Ayuda,Help
 HELP_VIEWS,"[b]Dos vistas[/b]
@@ -243,6 +245,9 @@ OPT_GAME,Juego y HUD,Game and HUD
 OPT_GRAPHICS,Gráficos,Graphics
 OPT_SUBTITLE,Personalizá el juego a tu gusto,Make the game yours
 OPT_TITLE,Opciones,Options
+PROMPT_BOARD_PICK_UP,[E] Levantar la patineta,[E] Pick up the skateboard
+PROMPT_DRONE_DISARM_FIRST,Desarmá el dron para agarrarlo,Disarm the drone to pick it up
+PROMPT_DRONE_PICK_UP,[E] Agarrar el dron,[E] Pick up the drone
 QUAD_ACRO_PLUS,Acro+,Acro+
 QUAD_BATTERY_WEIGHT,Peso de batería,Battery weight
 QUAD_CAMERA_ANGLE,Ángulo de cámara,Camera angle
@@ -343,7 +348,8 @@ QUAD_ROLL,Roll,Roll
 QUAD_TITLE,Ajustes del dron,Quad settings
 QUAD_YAW,Yaw,Yaw
 SANDBOX_HINT_DRONE,[C] Vista del jugador   [Enter] Armar   [M] Modo   [Retroceso] Traer dron   [Esc] Pausa,[C] Player view   [Enter] Arm   [M] Mode   [Backspace] Recall drone   [Esc] Pause
-SANDBOX_HINT_PLAYER,[C] Vista del dron   [X] Patineta   [Esc] Pausa,[C] Drone view   [X] Skateboard   [Esc] Pause
+SANDBOX_HINT_PLAYER,[C] Vista del dron   [E] Agarrar el dron   [X] Patineta   [Esc] Pausa,[C] Drone view   [E] Pick up drone   [X] Skateboard   [Esc] Pause
+SANDBOX_HINT_PLAYER_CARRYING,[E] Dejar el dron   [X] Patineta   [Esc] Pausa,[E] Set the drone down   [X] Skateboard   [Esc] Pause
 UI_BACK,Volver,Back
 UI_CANCEL,Cancelar,Cancel
 UI_CONFIRM,Confirmar,Confirm

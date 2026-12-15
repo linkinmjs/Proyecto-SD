@@ -22,15 +22,6 @@ const HUD_THEME := preload("res://hud/hud_theme.tres")
 const MENU_LAYER := 60
 const WARM_UP_STEPS := 8
 
-const TERRAIN_MASK := 1 << 7
-## A respawned drone lands this far in front of the player (closer if something is in the
-## way, but never on top of them), this high above the ground. It needs a clear ball of
-## DRONE_CLEARANCE radius all the way from the player to where it lands.
-const DRONE_RESPAWN_DISTANCE := 2.5
-const DRONE_RESPAWN_MIN_DISTANCE := 0.9
-const DRONE_RESPAWN_HEIGHT := 0.1
-const DRONE_CLEARANCE := 0.3
-
 var view := View.PLAYER
 
 var _pause_menu: PauseMenu = null
@@ -48,7 +39,9 @@ var _sky_choice := ""
 func _ready() -> void:
 	_apply_sky()
 	var _discard := GameSettings.game_settings_updated.connect(_on_game_settings_updated)
-	drone.respawn_provider = get_drone_respawn_transform
+	# The drone belongs to the player: they pick it up, and it comes back to them when recalled
+	drone.pilot = player
+	_discard = drone.stowed_changed.connect(_on_drone_stowed_changed)
 	_build_overlays()
 	set_view(View.PLAYER)
 	_apply_mouse_mode()
@@ -73,7 +66,14 @@ func _notification(what: int) -> void:
 # --- Views ---------------------------------------------------------------------------------
 
 func toggle_view() -> void:
+	# There is nothing to see through a drone that is put away
+	if view == View.PLAYER and drone.stowed:
+		return
 	set_view(View.DRONE if view == View.PLAYER else View.PLAYER)
+
+
+func _on_drone_stowed_changed(_stowed: bool) -> void:
+	_update_hint()
 
 
 ## Puts the screen on the player or on the drone. The other one keeps being simulated.
@@ -105,46 +105,6 @@ func _apply_sky() -> void:
 func _on_game_settings_updated() -> void:
 	if GameSettings.get_sky_choice() != _sky_choice:
 		_apply_sky()
-
-
-# --- Drone respawn -------------------------------------------------------------------------
-
-## Where the drone lands when it is called back: on the ground in front of the player, facing
-## the way the player looks, so it is in sight and ready to take off away from them.
-func get_drone_respawn_transform() -> Transform3D:
-	var forward := -player.head.global_basis.z
-	forward.y = 0.0
-	forward = forward.normalized() if forward.length_squared() > 0.0001 else Vector3.FORWARD
-	var right := forward.cross(Vector3.UP)
-	var chest := player.global_position + Vector3.UP * 1.0
-	var space := get_world_3d().direct_space_state
-
-	# A ball the size of the drone's clearance is swept from the chest of the player. In front
-	# if there is room; against a wall, to whichever side has the most room.
-	var probe := PhysicsShapeQueryParameters3D.new()
-	var ball := SphereShape3D.new()
-	ball.radius = DRONE_CLEARANCE
-	probe.shape = ball
-	probe.transform = Transform3D(Basis.IDENTITY, chest)
-	probe.collision_mask = TERRAIN_MASK
-	var offset := forward * DRONE_RESPAWN_MIN_DISTANCE
-	var best_room := -1.0
-	for direction: Vector3 in [forward, right, -right, -forward]:
-		probe.motion = direction * DRONE_RESPAWN_DISTANCE
-		var room := space.cast_motion(probe)[0] * DRONE_RESPAWN_DISTANCE
-		if room > best_room:
-			best_room = room
-			offset = direction * maxf(room, DRONE_RESPAWN_MIN_DISTANCE)
-		if room >= DRONE_RESPAWN_MIN_DISTANCE:
-			break
-
-	var above := chest + offset
-	var ground := space.intersect_ray(
-			PhysicsRayQueryParameters3D.create(above, above + Vector3.DOWN * 100.0, TERRAIN_MASK))
-	var landing: Vector3 = ground["position"] if not ground.is_empty() \
-			else player.global_position + offset
-	return Transform3D(Basis.looking_at(forward, Vector3.UP),
-			landing + Vector3.UP * DRONE_RESPAWN_HEIGHT)
 
 
 # --- Pause ---------------------------------------------------------------------------------
@@ -250,5 +210,11 @@ func _build_overlays() -> void:
 
 
 func _update_hint() -> void:
-	if _hint:
-		_hint.text = tr("SANDBOX_HINT_DRONE" if view == View.DRONE else "SANDBOX_HINT_PLAYER")
+	if _hint == null:
+		return
+	var key := "SANDBOX_HINT_PLAYER"
+	if view == View.DRONE:
+		key = "SANDBOX_HINT_DRONE"
+	elif drone.stowed:
+		key = "SANDBOX_HINT_PLAYER_CARRYING"
+	_hint.text = tr(key)

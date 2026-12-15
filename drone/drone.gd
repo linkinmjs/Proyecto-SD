@@ -3,11 +3,27 @@ extends RigidBody3D
 
 
 signal respawned
+## Emitted when the pilot puts the drone away (true) or sets it down again (false)
+signal stowed_changed(stowed: bool)
 
+
+const HUD_SCENE := preload("res://hud/hud.tscn")
+## A drone called back with `respawn` lands this far in front of its pilot
+const RECALL_DISTANCE := 2.5
+## Radius of the area the pilot has to reach to pick the drone up
+const PICK_UP_RADIUS := 0.3
 
 var motors: Array[Motor] = []
 @onready var flight_controller := $FlightController as FlightController
-var hud := preload("res://hud/hud.tscn").instantiate() as HUD
+var hud: HUD = null
+
+## The player this drone belongs to: the only one who can pick it up, and where it lands
+## when it is called back. Set by whoever pairs them (the level, for now). Without a pilot
+## anybody can pick it up and it respawns where it started.
+var pilot: Player = null
+## True while the pilot carries it: hidden, out of the physics world, unable to arm.
+var stowed := false
+var interactable: Interactable = null
 
 var drone_transform := Transform3D.IDENTITY
 var drone_pos := Vector3.ZERO
@@ -16,17 +32,12 @@ var drone_basis := Basis.IDENTITY
 @export var projected_area := Vector3(0.1, 0.1, 0.1)
 @export var cd := Vector3(0.3, 1.3, 0.3)
 
-## Returns the Transform3D where the drone goes on a reset. The level sets it (the sandbox
-## drops the drone in front of the player); without it the drone goes back to where it started.
-var respawn_provider := Callable()
 var _start_transform := Transform3D.IDENTITY
 
 ## The motors are heard at full volume up to this distance (m) from the camera on screen.
 ## Beyond it the sound fades with the inverse of the distance (-6 dB every time it doubles),
 ## which is what makes the drone sound far away when it is watched from the ground.
 const SOUND_FULL_VOLUME_DISTANCE := 2.0
-
-var b_debug := false
 
 
 func _ready() -> void:
@@ -36,10 +47,6 @@ func _ready() -> void:
 		add_child(shape)
 	motors = [$Motor1 as Motor, $Motor2 as Motor, $Motor3 as Motor, $Motor4 as Motor]
 	flight_controller.set_motors(motors)
-#	var prop := motors[0].propeller
-#	var hover_rpm := sqrt(mass / 4 * 9.81 * 1000 / prop.LIFT_RATIO / pow(PI / 30.0, 2) / pow(prop.radius, 2))
-#	flight_controller.set_hover_rpm(hover_rpm)
-	flight_controller.set_hover_thrust(mass / 4 * 9.81)
 
 	# Ground effect parameters
 	var rad := motors[0].propeller.diameter * 0.0254 * 0.5 as float
@@ -51,53 +58,25 @@ func _ready() -> void:
 		# The ground effect ray must see what the drone collides with (the terrain layer)
 		motor.propeller.ray.collision_mask = collision_mask
 
+	_build_interactable()
+
+	# Settings first: the HUD applies them as soon as it becomes ready
+	QuadSettings.load_quad_settings()
+	GameSettings.load_hud_config()
+
+	hud = HUD_SCENE.instantiate() as HUD
 	add_child(hud)
 	var _discard := flight_controller.armed.connect(hud.status._on_armed)
 	_discard = flight_controller.disarmed.connect(hud.status._on_disarmed)
 	_discard = flight_controller.flight_mode_changed.connect(hud.status._on_mode_changed)
 	_discard = flight_controller.arm_failed.connect(hud.status._on_arm_failed)
 
-	QuadSettings.load_quad_settings()
 	_discard = QuadSettings.settings_updated.connect(_on_quad_settings_updated)
 	_on_quad_settings_updated()
-
-	GameSettings.load_hud_config()
-	_discard = GameSettings.hud_config_updated.connect(_on_hud_config_updated)
-	_on_hud_config_updated()
 
 
 func _process(delta: float) -> void:
 	update_hud_data(delta)
-
-	if b_debug:
-		for motor in motors:
-			var prop := motor.propeller
-			var vec_force := prop.global_transform.basis.y * (prop.forces[0] as Vector3).length()
-			DebugGeometry.draw_debug_arrow(0.0, prop.global_transform.origin, vec_force,
-					vec_force.length() / 50, Color(5, 1, 0))
-
-		var global_xform := global_transform
-		var global_bas := global_xform.basis
-		DebugGeometry.draw_debug_grid(0.0, global_xform * Vector3(0, 0, 0), 1.5, 1.5, 1, 1,
-				Vector3.UP, global_bas * Vector3.RIGHT)
-		DebugGeometry.draw_debug_arrow(0.0, global_xform * Vector3.UP,
-				linear_velocity, linear_velocity.length() / 10)
-		DebugGeometry.draw_debug_arrow(0.0, global_xform * Vector3.UP,
-				Vector3.RIGHT, linear_velocity.x / 10, Color(10, 0, 0))
-		DebugGeometry.draw_debug_arrow(0.0, global_xform * Vector3.UP,
-				Vector3.UP, linear_velocity.y / 10, Color(0, 10, 0))
-		DebugGeometry.draw_debug_arrow(0.0, global_xform * Vector3.UP,
-				Vector3.BACK, linear_velocity.z / 10, Color(0, 0, 10))
-
-		DebugGeometry.draw_debug_arrow(0.0, global_xform * Vector3(0.2, 0, 0.5),
-				global_bas * Vector3.RIGHT, (linear_velocity * global_bas).x / 10,
-				Color(10, 0, 0))
-		DebugGeometry.draw_debug_arrow(0.0, global_xform * Vector3(-0.2, 0, 0.5),
-				global_bas * Vector3.UP, linear_velocity.y / 10,
-				Color(0, 10, 0))
-		DebugGeometry.draw_debug_arrow(0.0, global_xform * Vector3(0.2, 0, 0.5),
-				global_bas * Vector3.DOWN, (linear_velocity * global_bas).z / 10,
-				Color(0, 0, 10))
 
 
 func _physics_process(_delta: float) -> void:
@@ -105,11 +84,6 @@ func _physics_process(_delta: float) -> void:
 	drone_pos = drone_transform.origin
 	drone_basis = drone_transform.basis
 	_update_sound_distance()
-
-	if b_debug:
-		var drag := get_drag(linear_velocity, angular_velocity, drone_basis)[0]
-		# Note: calling DebugGeometry from _physics_process produces duplicates
-		DebugGeometry.draw_debug_arrow(0.0, drone_pos, drag.normalized(), drag.length() / 10)
 
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
@@ -143,15 +117,6 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 			if motor.rpm < 0:
 				prop_thrust = -prop_thrust / 2
 			var prop_drag := bas * prop_forces[1]
-			if b_debug and i == 0 and prop.name == "Propeller1":
-				print("V: %5.2f, T: %5.2f, D: %5.2f" % [prop.velocity.y, prop_forces[0].length(),
-						prop_forces[1].length()])
-				# Draw debug arrows relative to FPV camera
-				# Note: calling DebugGeometry from _physics_process produces duplicates
-				DebugGeometry.draw_debug_arrow(0.0, xform * Vector3(0, 1, -2),
-						prop_thrust.normalized(), prop_thrust.length() / 10.0, Color(1, 0, 0))
-				DebugGeometry.draw_debug_arrow(0.0, xform * Vector3(0, 1, -2),
-						prop_drag.normalized(), prop_drag.length() / 5.0, Color(0, 1, 0))
 			vec_force += prop_thrust + prop_drag
 			vec_torque += motor.torque * bas.y
 			vec_torque -= prop_thrust.cross(bas * prop_xform.origin)
@@ -201,22 +166,77 @@ func update_hud_data(delta: float) -> void:
 	hud.update_data(delta, pos, angles, velocity, left_stick, right_stick, rpm)
 
 
-func reset() -> void:
-	_on_reset()
-
-
+## Calls the drone back: it lands in front of its pilot (where it started, without one),
+## disarmed. A stowed drone is already with the pilot, so nothing happens.
 func _on_reset() -> void:
+	if stowed:
+		return
 	var respawn_transform := _start_transform
-	if respawn_provider.is_valid():
-		respawn_transform = respawn_provider.call()
+	if is_instance_valid(pilot):
+		respawn_transform = pilot.get_drop_transform(RECALL_DISTANCE)
 
 	await get_tree().physics_frame
+	_place(respawn_transform)
+	respawned.emit()
+
+
+# --- Carried by the pilot -------------------------------------------------------------------
+
+## Puts the drone away: it leaves the world until `deploy()`. Only a disarmed drone can be
+## stowed. Returns false if it could not.
+func stow() -> bool:
+	if stowed or flight_controller.state_armed:
+		return false
+	stowed = true
+	visible = false
+	# With the default `disable_mode` (remove) a disabled body also leaves the physics world:
+	# no collisions, no forces, and the pick up area disappears with it
+	process_mode = Node.PROCESS_MODE_DISABLED
+	stowed_changed.emit(true)
+	return true
+
+
+## Sets a stowed drone down at `at`, at rest and disarmed.
+func deploy(at: Transform3D) -> void:
+	if not stowed:
+		return
+	stowed = false
+	process_mode = Node.PROCESS_MODE_INHERIT
+	visible = true
+	_place(at)
+	stowed_changed.emit(false)
+
+
+func _place(at: Transform3D) -> void:
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
-	global_transform = respawn_transform
+	global_transform = at
+	drone_transform = at
+	drone_pos = at.origin
+	drone_basis = at.basis
+	reset_physics_interpolation()
 	flight_controller.reset()
 
-	respawned.emit()
+
+func _build_interactable() -> void:
+	var ball := SphereShape3D.new()
+	ball.radius = PICK_UP_RADIUS
+	var shape := CollisionShape3D.new()
+	shape.shape = ball
+	interactable = Interactable.new()
+	interactable.name = "Interactable"
+	interactable.prompt_key = &"PROMPT_DRONE_PICK_UP"
+	interactable.blocked_prompt_key = &"PROMPT_DRONE_DISARM_FIRST"
+	interactable.filter = func(by: Node3D) -> bool: return pilot == null or by == pilot
+	interactable.condition = func(_by: Node3D) -> bool: return not flight_controller.state_armed
+	interactable.add_child(shape)
+	add_child(interactable)
+	var _discard := interactable.interacted.connect(_on_interacted)
+
+
+func _on_interacted(by: Node3D) -> void:
+	if by is Player:
+		var _picked := (by as Player).pick_up_drone(self)
 
 
 func get_drag(lin_vel: Vector3, ang_vel: Vector3, orientation: Basis) -> Array[Vector3]:
@@ -259,15 +279,3 @@ func _on_quad_settings_updated() -> void:
 	($FPVCamera as FPVCamera).transform.basis = Basis.IDENTITY.rotated(
 			Vector3.RIGHT, deg_to_rad(QuadSettings.angle))
 	flight_controller.set_control_profile(QuadSettings.control_profile)
-
-
-func _on_hud_config_updated() -> void:
-	hud.hud_timer = 1.0 / GameSettings.hud_config["fps"]
-	hud.show_component(HUD.Component.CROSSHAIR, GameSettings.hud_config["crosshair"])
-	hud.show_component(HUD.Component.HORIZON, GameSettings.hud_config["horizon"])
-	hud.show_component(HUD.Component.LADDER, GameSettings.hud_config["ladder"])
-	hud.show_component(HUD.Component.SPEED, GameSettings.hud_config["speed"])
-	hud.show_component(HUD.Component.ALTITUDE, GameSettings.hud_config["altitude"])
-	hud.show_component(HUD.Component.HEADING, GameSettings.hud_config["heading"])
-	hud.show_component(HUD.Component.STICKS, GameSettings.hud_config["sticks"])
-	hud.show_component(HUD.Component.RPM, GameSettings.hud_config["rpm"])

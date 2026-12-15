@@ -2,8 +2,8 @@
 # Correr con: tests/run_headless.sh tests/suite.gd (ver tests/README.md)
 extends Node
 
-const AUTOLOADS := ["Global", "Audio", "Controls", "GameSettings", "Graphics", "QuadSettings", "DebugGeometry",
-		"UI", "StickNavigation", "SceneTransition", "GameManager", "DebugTools"]
+const AUTOLOADS := ["Global", "Audio", "Controls", "GameSettings", "Graphics", "QuadSettings",
+		"UI", "StickNavigation", "SceneTransition", "DebugTools"]
 
 var fails := 0
 
@@ -61,9 +61,8 @@ func _ready() -> void:
 	check(player() != null, "player en grupo 'player'")
 	check(DebugTools._has_player(), "DebugTools encontró al player")
 	check(get_tree().get_nodes_in_group("debug_spawn").size() == 9, "9 puntos de spawn")
-	for n in ["GameManager", "DebugTools"]:
-		check(get_tree().root.has_node(n), "autoload " + n)
-	for n in ["DayCycleManager", "DeliveryManager"]:
+	check(get_tree().root.has_node("DebugTools"), "autoload DebugTools")
+	for n in ["DayCycleManager", "DeliveryManager", "GameManager", "DebugGeometry"]:
 		check(not get_tree().root.has_node(n), "sin autoload " + n)
 
 	print("== Entorno del juego nuevo (dron, autoloads, vista)")

@@ -13,6 +13,7 @@
 [ext_resource type="AudioStream" uid="uid://j5wpe1f3rxwf" path="res://assets/audio/skate/rotate.mp3" id="11_i1nod"]
 [ext_resource type="PackedScene" uid="uid://bectmn5k03nf" path="res://player/state_machine/player_state_machine.tscn" id="12_jevs6"]
 [ext_resource type="Theme" uid="uid://cf465axlen6ii" path="res://hud/hud_theme.tres" id="20_hudtheme"]
+[ext_resource type="Script" path="res://core/interaction/interactor.gd" id="21_interactor"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_ev8tb"]
 radius = 0.2
@@ -30,12 +31,15 @@ height = 1.8
 [sub_resource type="SphereShape3D" id="SphereShape3D_grind"]
 radius = 0.5
 
+[sub_resource type="SphereShape3D" id="SphereShape3D_reach"]
+radius = 2.5
+
 [sub_resource type="FastNoiseLite" id="FastNoiseLite_wwjds"]
 noise_type = 3
 frequency = 0.5
 
 [node name="Player" type="CharacterBody3D" unique_id=2028835754 node_paths=PackedStringArray("speed_lbl", "player_state_machine")]
-collision_mask = 2147483776
+collision_mask = 128
 script = ExtResource("1_s8bfl")
 speed_lbl = NodePath("CanvasLayer/Debug/VBoxContainer/SpeedLabel")
 player_state_machine = NodePath("PlayerStateMachine")
@@ -70,6 +74,16 @@ monitorable = false
 
 [node name="Shape" type="CollisionShape3D" parent="GrindSensor"]
 shape = SubResource("SphereShape3D_grind")
+
+[node name="Interactor" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+collision_layer = 0
+collision_mask = 32
+monitorable = false
+script = ExtResource("21_interactor")
+
+[node name="Shape" type="CollisionShape3D" parent="Interactor"]
+shape = SubResource("SphereShape3D_reach")
 
 [node name="Skate" type="Node3D" parent="." unique_id=1586377753]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.13574854, 0)
@@ -174,6 +188,22 @@ layout_mode = 2
 mouse_filter = 2
 max_value = 16.0
 show_percentage = false
+
+[node name="InteractPrompt" type="Label" parent="CanvasLayer/HUD"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -300.0
+offset_top = 40.0
+offset_right = 300.0
+offset_bottom = 70.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 1
 
 [node name="BoardStatus" type="Label" parent="CanvasLayer/HUD" unique_id=1049497386]
 layout_mode = 1

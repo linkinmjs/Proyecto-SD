@@ -11,9 +11,6 @@ var intensity_tween: Tween
 var time_since_ready: float = 0.0
 @export var frequency: float = 10.0
 
-func _ready() -> void:
-	GameManager.player_fall_off.connect(func(): self.shake(shake_time_duration))
-
 func _process(delta: float) -> void:
 	time_since_ready += delta
 	var noise_value_x = noise.get_noise_1d(time_since_ready * frequency)

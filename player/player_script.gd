@@ -4,7 +4,6 @@ extends CharacterBody3D
 # =========================
 # Core State / Flags
 # =========================
-var player_fall_off: bool = false
 var player_is_tricking: bool = false
 
 var input_direction: Vector3 = Vector3.ZERO
@@ -28,8 +27,8 @@ var surface_normal_smoothed: Vector3 = Vector3.UP
 # 1 mientras se está en contacto con geometría marcada (capa "vert", o "wallride" con el ride activo)
 var vert_flag_weight: float = 0.0
 var on_vert_surface: bool = false
-const VERT_LAYER_BIT := 1 << 3      # capa 4 "vert": transiciones, se patinan desde el piso
-const WALLRIDE_LAYER_BIT := 1 << 4  # capa 5 "wallride": muros, solo desde el aire
+const VERT_LAYER_BIT := Layers.VERT          # transiciones, se patinan desde el piso
+const WALLRIDE_LAYER_BIT := Layers.WALLRIDE  # muros, solo desde el aire
 const VERT_PROBE_LENGTH := 1.0      # desde el centro de la cápsula (0.91) hasta 9 cm bajo los pies
 var skate_physics: SkateGroundPhysics
 const FLOOR_SNAP_LENGTH := 0.4      # probar 0.2–0.8
@@ -52,11 +51,6 @@ const FLOOR_SNAP_LENGTH := 0.4      # probar 0.2–0.8
 ## Los estados usan `foot_friction(delta)`, que da el mismo frenado a cualquier tick de física.
 const FRICTION := 0.1
 @export var GRAVITY: float = 10.0
-
-# Bob variables
-const BOB_FREQ := 2.0
-const BOB_AMP := 0.08
-var t_bob: float = 0.0
 
 # Fov variables
 const BASE_FOV := 75.0
@@ -100,13 +94,13 @@ var _crouch_tween: Tween
 @onready var camera: Camera3D = $Tilt/Head/Camera3D # pitch del mouse
 @onready var skate_pivot: Node3D = $Skate
 @onready var skate_visual: Node3D = $Skate/Skateboard
-@onready var mesh: MeshInstance3D = $MeshInstance3D
 @onready var shaker: Node3D = $Tilt/Head/Shaker
 @onready var mesh_instance: MeshInstance3D = $MeshInstance3D
 @onready var collision_shape: CollisionShape3D = $CollisionShape3D
 @onready var head_check: ShapeCast3D = $HeadCheck
 @onready var vert_probe: RayCast3D = $VertProbe
 @onready var grind_sensor: Area3D = $GrindSensor
+@onready var interactor: Interactor = $Interactor
 
 # Audios
 @onready var skating: AudioStreamPlayer3D = $Sfx/Skating
@@ -121,26 +115,23 @@ var _crouch_tween: Tween
 @onready var hud_speed_label: Label = $CanvasLayer/HUD/SpeedContainer/SpeedHudLabel
 @onready var hud_speed_bar: ProgressBar = $CanvasLayer/HUD/SpeedContainer/SpeedBar
 @onready var hud_board_status: Label = $CanvasLayer/HUD/BoardStatus
+@onready var hud_interact_prompt: Label = $CanvasLayer/HUD/InteractPrompt
 
 # =========================
 # Exports
 # =========================
 @export var speed_lbl: Label
 @export var player_state_machine: StateMachinePlayer
-# Shake tuning
-@export var fall_off_shake_intensity: float = 3.0
-@export var fall_off_shake_duration: float = 1.5
 @export var SKATE_CAP_CHANGE_RATE: float = 4.0 #probar 6..14
 
 
 # Skateboarding variables
 var skate_max_speed_current: float = 10.0
 var on_board: bool = false
-const WALK_SPEED_BOARDING := 5.0
-const SPRINT_SPEED_BOARDING := 12.0
 var has_board_equipped: bool = true
 var ignore_jump_once: bool = false
 
+const SKATE_ALIGN_SPEED := 12.0   # qué tan rápido la tabla sigue al piso / a la velocidad en el aire
 var _skate_pivot_rest: Transform3D
 var _skate_visual_rest: Transform3D
 var _skate_visual_rest_scale: Vector3
@@ -255,8 +246,24 @@ var _charge_flash: ColorRect
 signal jump_charge_full
 
 
-# Scene instanced when falling
+# Escena de la tabla suelta que aparece al caerse
 @export var skate_world_scene: PackedScene
+# La tabla de este jugador tirada en el mundo (null mientras la tiene encima)
+var _world_board: WorldBoard = null
+
+# -------------------------
+# Interacción y objetos que lleva encima
+# -------------------------
+## Cambió lo que el jugador lleva encima (hoy, el dron)
+signal carried_changed
+# Para apoyar algo en el piso frente al jugador (ver get_drop_transform)
+const DROP_MIN_DISTANCE := 0.9     # nunca más cerca que esto: no se le apoya encima
+const DROP_HEIGHT := 0.1           # sobre el piso
+const DROP_CLEARANCE := 0.3        # radio libre que necesita lo que se apoya
+const DRONE_DEPLOY_DISTANCE := 1.5 # a cuánto queda el dron al sacarlo
+## El dron que lleva encima, o null si está en el mundo. Cuando exista el inventario pasa a
+## ser uno de sus slots.
+var carried_drone: Drone = null
 
 
 # =========================
@@ -265,14 +272,12 @@ signal jump_charge_full
 func _ready() -> void:
 	add_to_group("player")
 	respawn_transform = global_transform
+	interactor.setup(self, camera)
 	skate_physics = SkateGroundPhysics.new(self)
 	floor_snap_length = FLOOR_SNAP_LENGTH
 	safe_margin = 0.02            # probar 0.01–0.05
 	skate_max_speed_current = SKATE_MAX_FLAT_SPEED
 
-	if skate_world_scene == null:
-		push_warning("Player: skate_world_scene no está asignada. No se podrá spawnear la tabla al caer.")
-		
 	_skate_pivot_rest = skate_pivot.transform
 	_skate_visual_rest = skate_visual.transform
 	_skate_visual_rest_scale = skate_visual.scale
@@ -354,14 +359,10 @@ func _physics_process(delta: float) -> void:
 
 	_update_input_direction()
 	_update_jump_charge(delta)
+	_update_interaction()
 
 	_update_speed_label()
-	
-	## TODO: fix 
-	# Head Bob
-	#t_bob += delta * velocity.length() * float(is_on_floor())
-	#camera.transform.origin = _headbob(t_bob)
-	
+
 	# FOV
 	var velocity_clamped = clamp(velocity.length(), 0.5, SPRINT_SPEED * 2)
 	var target_fov = BASE_FOV + FOV_CHANGE * velocity_clamped
@@ -663,6 +664,8 @@ func _update_speed_label() -> void:
 
 
 func _update_hud() -> void:
+	# El Label traduce la clave; vacío = nada para usar
+	hud_interact_prompt.text = String(interactor.get_prompt())
 	var speed := get_ground_speed()
 	hud_speed_label.text = "%.1f m/s" % speed
 	hud_speed_bar.max_value = SKATE_MAX_SPRINT_SPEED
@@ -733,8 +736,7 @@ func update_skate_surface_alignment(delta: float) -> void:
 	var target_basis := Basis(x, up, z)
 
 	# Suavizado por slerp (evita snaps en superficies curvas)
-	const ALIGN_SPEED: float = 12.0
-	var t: float = clampf(ALIGN_SPEED * delta, 0.0, 1.0)
+	var t: float = clampf(SKATE_ALIGN_SPEED * delta, 0.0, 1.0)
 
 	# aplicar kick de aterrizaje en suelo y decaerlo
 	_pitch_kick_rad = move_toward(_pitch_kick_rad, 0.0, PITCH_KICK_DECAY * delta)
@@ -752,12 +754,6 @@ func update_skate_surface_alignment(delta: float) -> void:
 # =========================
 # Board management
 # =========================
-func equip_board() -> void:
-	has_board_equipped = true
-
-func unequip_board() -> void:
-	has_board_equipped = false
-
 func skate_kick_takeoff() -> void:
 	# opcional: ayuda a que se note incluso con vy bajo
 	_pitch_kick_rad = deg_to_rad(-AIR_NOSE_UP_DEG) * 0.35
@@ -812,8 +808,7 @@ func update_skate_air_alignment(delta: float) -> void:
 	target_basis = target_basis * Basis(Vector3.RIGHT, pitch_total)
 
 	# Slerp suave
-	const ALIGN_SPEED: float = 12.0
-	var t: float = clampf(ALIGN_SPEED * delta, 0.0, 1.0)
+	var t: float = clampf(SKATE_ALIGN_SPEED * delta, 0.0, 1.0)
 
 	var current_q: Quaternion = skate_pivot.global_transform.basis.get_rotation_quaternion()
 	var target_q: Quaternion = target_basis.get_rotation_quaternion()
@@ -824,44 +819,118 @@ func update_skate_air_alignment(delta: float) -> void:
 	skate_pivot.global_transform = gt
 
 
-func _update_skate_visual() -> void:
-	# Por ahora: el estado es el que decide visible true/false.
-	# Esto solo asegura ocultar cuando no corresponde.
-	skate_pivot.visible = false
-
-
+## Deja la tabla suelta en el mundo, lanzada hacia launch_dir. Queda a nombre de este
+## jugador: solo él la levanta y, si no va a buscarla, vuelve sola.
 func spawn_world_board(launch_dir: Vector3 = Vector3.ZERO) -> void:
 	if skate_world_scene == null:
+		push_warning("Player: skate_world_scene no está asignada, la tabla no aparece al caer.")
 		return
+	_discard_world_board()
 
-	var board_instance := skate_world_scene.instantiate()
-	print("board_instance type=", board_instance.get_class())
-	get_tree().current_scene.add_child(board_instance)
-	board_instance.global_transform = global_transform
-
-	if board_instance is RigidBody3D:
-		var dir := launch_dir if not launch_dir.is_zero_approx() else get_flat_forward()
-		# Offset para que no spawne dentro del muro, más pequeño kick hacia arriba
-		board_instance.global_position += dir * 0.8 + Vector3.UP * 0.3
-		board_instance.linear_velocity = dir * 6.0 + Vector3.UP * 2.0
+	_world_board = skate_world_scene.instantiate() as WorldBoard
+	_world_board.board_owner = self
+	# Hermana del jugador: vive en el nivel, no cuelga de él
+	get_parent().add_child(_world_board)
+	var dir := launch_dir if not launch_dir.is_zero_approx() else get_flat_forward()
+	# Offset para que no aparezca dentro del muro, más un pequeño kick hacia arriba
+	_world_board.global_transform = global_transform.translated(dir * 0.8 + Vector3.UP * 0.3)
+	_world_board.linear_velocity = dir * 6.0 + Vector3.UP * 2.0
 
 
 func fall_from_board(launch_dir: Vector3 = Vector3.ZERO) -> void:
-	print("fall_from_board called | on_board=", on_board)
-
 	if not on_board:
 		return
 
 	on_board = false
 	has_board_equipped = false
-	_update_skate_visual()
+	skate_pivot.visible = false
 	spawn_world_board(launch_dir)
 
 
+## El jugador recupera su tabla (la levantó o volvió sola).
 func obtain_world_board() -> void:
+	_discard_world_board()
 	has_board_equipped = true
-	print("Patineta recogida. has_board_equipped = ", has_board_equipped)
 	reset_skate_pose()
+
+
+func _discard_world_board() -> void:
+	if is_instance_valid(_world_board):
+		_world_board.queue_free()
+	_world_board = null
+
+
+# =========================
+# Interacción
+# =========================
+## `interact` usa lo que el Interactor tiene enfocado (el dron, la tabla). Sin nada
+## enfocado, apoya en el piso el dron que lleva encima.
+func _update_interaction() -> void:
+	if not action_just_pressed("interact"):
+		return
+	if not interactor.interact():
+		deploy_drone()
+
+
+## Guarda el dron (tiene que estar desarmado). Devuelve false si no se pudo.
+func pick_up_drone(drone: Drone) -> bool:
+	if carried_drone != null or not drone.stow():
+		return false
+	carried_drone = drone
+	# El dron manda: si vuelve al mundo por otro camino, el jugador deja de llevarlo
+	drone.stowed_changed.connect(_on_carried_drone_stowed_changed)
+	carried_changed.emit()
+	return true
+
+
+## Apoya en el piso, frente al jugador, el dron que lleva encima.
+func deploy_drone() -> bool:
+	if carried_drone == null:
+		return false
+	carried_drone.deploy(get_drop_transform(DRONE_DEPLOY_DISTANCE))
+	return true
+
+
+func _on_carried_drone_stowed_changed(stowed: bool) -> void:
+	if stowed or carried_drone == null:
+		return
+	carried_drone.stowed_changed.disconnect(_on_carried_drone_stowed_changed)
+	carried_drone = null
+	carried_changed.emit()
+
+
+## Dónde apoyar algo en el piso frente al jugador, mirando hacia donde mira él: a
+## `distance` metros si hay lugar; contra una pared, hacia el costado que tenga más lugar.
+## Necesita una bola libre de DROP_CLEARANCE de radio desde el pecho hasta donde apoya.
+func get_drop_transform(distance: float = 2.5) -> Transform3D:
+	var forward := get_flat_forward()
+	var right := forward.cross(Vector3.UP)
+	var chest := global_position + Vector3.UP * 1.0
+	var space := get_world_3d().direct_space_state
+
+	var probe := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = DROP_CLEARANCE
+	probe.shape = ball
+	probe.transform = Transform3D(Basis.IDENTITY, chest)
+	probe.collision_mask = Layers.TERRAIN
+	var min_distance := minf(DROP_MIN_DISTANCE, distance)
+	var offset := forward * min_distance
+	var best_room := -1.0
+	for direction: Vector3 in [forward, right, -right, -forward]:
+		probe.motion = direction * distance
+		var room := space.cast_motion(probe)[0] * distance
+		if room > best_room:
+			best_room = room
+			offset = direction * maxf(room, min_distance)
+		if room >= min_distance:
+			break
+
+	var above := chest + offset
+	var ground := space.intersect_ray(PhysicsRayQueryParameters3D.create(
+			above, above + Vector3.DOWN * 100.0, Layers.TERRAIN))
+	var landing: Vector3 = ground["position"] if not ground.is_empty() else global_position + offset
+	return Transform3D(Basis.looking_at(forward, Vector3.UP), landing + Vector3.UP * DROP_HEIGHT)
 
 # =========================
 # Slope helpers
@@ -1031,70 +1100,27 @@ func update_skate_grind_alignment(tangent: Vector3, delta: float) -> void:
 
 
 # =========================
-# Air rotation helpers (quedan por compatibilidad)
+# Enderezar después de un truco
 # =========================
+## Al levantarse de una caída: todo derecho, también la tabla y el giro de la cámara.
 func reset_air_rotation() -> void:
-	var body_rot := rotation_degrees
-	body_rot.x = 0.0
-	body_rot.z = 0.0
-	rotation_degrees = body_rot
-
-	if mesh:
-		mesh.rotation_degrees = Vector3.ZERO
-	if head:
-		# Solo x/z: el yaw de la cabeza es hacia donde mira el jugador
-		var hrot := head.rotation_degrees
-		hrot.x = 0.0
-		hrot.z = 0.0
-		head.rotation_degrees = hrot
-	if skate_pivot:
-		skate_pivot.rotation_degrees = Vector3.ZERO
-
-	if camera:
-		var cam_rot := camera.rotation_degrees
-		cam_rot.y = 0.0
-		cam_rot.z = 0.0
-		camera.rotation_degrees = cam_rot
+	straighten_after_landing()
+	mesh_instance.rotation.y = 0.0
+	skate_pivot.rotation.y = 0.0
+	camera.rotation.y = 0.0
 
 
+## Al aterrizar: saca la inclinación (x/z) que dejó el truco. El yaw se conserva: el de la
+## cabeza es hacia donde mira el jugador.
 func straighten_after_landing() -> void:
-	var body_rot := rotation_degrees
-	body_rot.x = 0.0
-	body_rot.z = 0.0
-	rotation_degrees = body_rot
-
-	if mesh:
-		var mrot := mesh.rotation_degrees
-		mrot.x = 0.0
-		mrot.z = 0.0
-		mesh.rotation_degrees = mrot
-
-	if head:
-		var hrot := head.rotation_degrees
-		hrot.x = 0.0
-		hrot.z = 0.0
-		head.rotation_degrees = hrot
-
-	if skate_pivot:
-		var srot := skate_pivot.rotation_degrees
-		srot.x = 0.0
-		srot.z = 0.0
-		skate_pivot.rotation_degrees = srot
-
-	if camera:
-		var cam_rot := camera.rotation_degrees
-		cam_rot.z = 0.0
-		camera.rotation_degrees = cam_rot
+	for node: Node3D in [self, mesh_instance, head, skate_pivot]:
+		node.rotation.x = 0.0
+		node.rotation.z = 0.0
+	camera.rotation.z = 0.0
 
 # =========================
 # Misc
 # =========================
-func _headbob(time: float) -> Vector3:
-	var pos := Vector3.ZERO
-	pos.y = sin(time * BOB_FREQ) * BOB_AMP
-	pos.x = cos(time * BOB_FREQ / 2.0) * BOB_AMP
-	return pos
-
 func reset_skate_pose() -> void:
 	player_is_tricking = false
 	_pitch_kick_rad = 0.0
@@ -1160,18 +1186,14 @@ func stop_rolling_sound() -> void:
 		skating.stop()
 
 
-func on_fall_off() -> void:
-	pass
-
-
 # =========================
 # Debug helpers
 # =========================
 ## Devuelve al jugador a respawn_transform: sin velocidad, con la patineta recuperada
 ## y, si mount_board es true, arriba de la patineta.
 func respawn(mount_board: bool = true) -> void:
-	# Las tablas tiradas en el mundo se descartan: el jugador vuelve con la suya
-	get_tree().call_group("world_board", "queue_free")
+	# Su tabla tirada en el mundo se descarta: el jugador vuelve con ella
+	_discard_world_board()
 	has_board_equipped = true
 	jump_velocity = 0.0
 	_trick_boost = 0.0

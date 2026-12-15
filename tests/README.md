@@ -5,7 +5,7 @@ Probes que corren el juego sin ventana (`godot --headless`) sobre una copia temp
 ```bash
 # desde la raíz del proyecto (GODOT_BIN apunta al ejecutable de consola de Godot 4.7)
 GODOT_BIN="C:/Users/Mauri/Godot/Godot_4.7/Godot_v4.7-stable_win64_console.exe" \
-  tests/run_headless.sh tests/suite.gd tests/halfpipe.gd tests/grind.gd tests/wallride.gd tests/landing.gd tests/camera.gd tests/regressions.gd tests/slopes.gd
+  tests/run_headless.sh tests/suite.gd tests/halfpipe.gd tests/grind.gd tests/wallride.gd tests/landing.gd tests/camera.gd tests/regressions.gd tests/slopes.gd tests/interaction.gd
 ```
 
 | Probe | Qué verifica |
@@ -18,13 +18,14 @@ GODOT_BIN="C:/Users/Mauri/Godot/Godot_4.7/Godot_v4.7-stable_win64_console.exe" \
 | `camera.gd` | Nodo `Tilt`: el input direccional no cambia, inclinación entre 20° y 45° en la pared, vuelve a nivel en 1 s, el yaw sigue funcionando. |
 | `regressions.gd` | Bugs arreglados (cámara bajo techo, reinicio agachado, yaw tras caída, dirección de F1, agachado cayendo pasa por InAir, caerse de la tabla en el aire termina en el piso). |
 | `slopes.gd` | Pendientes sin marcar contra la tabla de `docs/pendientes.md`: a pie (sin dificultad, con dificultad, no se sube), skate parado subiendo y bajando, parado sin input y agachado, en las cuatro rampas del sandbox (9°, 24°, 39°, 65°) y dos que arma el probe (55°, 80°). Imprime las velocidades medidas. |
+| `interaction.gd` | Acción `interact` (E): el dron se enfoca de frente y cerca, se guarda y se deja en el piso delante del jugador (hacia un costado si hay una pared), guardado no se arma ni se puede ver por su cámara, armado no se agarra, no se agarra de espaldas ni a través de una pared, "traer el dron" lo apoya a 2,5 m, y la patineta caída la levanta solo su dueño. |
 | `speed_trace.gd` | Escribe la velocidad por tick en escenarios fijos (`trace_out.txt` en la copia; el runner imprime la ruta). Guardar la salida antes de un cambio de física y compararla después: en plano debe ser idéntica tick a tick. |
 
 Cada probe termina con `RESULTADO ... (N fallas)` y el proceso sale con ese código. La carpeta tiene `.gdignore`: Godot no la importa; el runner copia el probe a la raíz de la copia temporal y lo registra como autoload después de `DebugTools`.
 
 ## Cómo corre
 
-- La copia va a `${TMPDIR:-/tmp}/proyecto-sd-headless-tests/project` (sin `.godot` ni `tests`); se importa una vez y después corre cada probe.
+- La copia va a `${TMPDIR:-/tmp}/proyecto-sd-headless-tests/project` (sin `.godot`, `.git`, `.claude` ni `tests`); se importa una vez y después corre cada probe.
 - La escena principal es la placa de arranque, así que el runner pasa el sandbox por línea de comandos: `godot --headless --path <copia> res://levels/sandbox/sandbox.tscn`. No pasa por el menú ni por `Global.load_startup_settings()`.
 - `user://` (ajustes, logs) y los datos del editor van a `.../proyecto-sd-headless-tests/userdata` (`APPDATA` en Windows, `XDG_DATA_HOME` en Linux): no se tocan los del juego real y los probes arrancan con los ajustes por defecto.
 - En pantalla solo salen los checks, los resultados y los errores de script; la salida completa de cada probe queda en `.../proyecto-sd-headless-tests/logs/<probe>.log` (la importación en `_import.log`).

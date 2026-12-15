@@ -25,3 +25,4 @@ Thumbs.db
 *~
 .vscode/
 .claude/settings.local.json
+.claude/worktrees/

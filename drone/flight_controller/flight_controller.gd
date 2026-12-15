@@ -36,7 +36,6 @@ var basis_prev := basis_curr
 var flight_state := FlightState.new()
 
 var motors: Array[Motor] = []
-var hover_thrust := 0.0
 var input := FlightCommand.new()
 
 var control_profile: ControlProfile = null
@@ -298,10 +297,6 @@ func set_motors(motor_array: Array) -> void:
 	motors = motor_array
 	for motor in motors:
 		var _discard := armed.connect(motor._on_armed)
-
-
-func set_hover_thrust(t: float) -> void:
-	hover_thrust = t
 
 
 func update_control(delta: float) -> void:
