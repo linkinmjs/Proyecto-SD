@@ -3,9 +3,17 @@ extends RefCounted
 ## Física de la patineta en piso, compartida por SkateBoarding, SkateBoardingSprint y Crouch.
 ##
 ## Trabaja con la velocidad TANGENCIAL 3D (velocity proyectada al plano del piso): en plano es
-## exactamente la horizontal de siempre; en una pared curva sigue la superficie. El peso `w`
-## (0 en plano, 1 en "vert") mezcla el modelo de pendientes del spec (cap de velocidad, sin
-## gravedad parado) con gravedad tangencial real por encima de Player.VERT_ANGLE_DEG.
+## exactamente la horizontal de siempre; en una pared curva sigue la superficie.
+##
+## Pendientes en terreno sin marcar (ver docs/pendientes.md): la pendiente empuja cuesta abajo con
+## GRAVITY * sin(ángulo) * `Params.slope_gravity`. Parado se siente solo una parte: subir cuesta
+## (menos empuje y menos velocidad máxima) y bajar suma velocidad por encima del máximo en plano;
+## sin tocar nada, la fricción de rodadura gana y la tabla se queda. Agachado se siente entera y
+## casi sin fricción: siempre se baja, y cada vez más rápido.
+##
+## El peso `w` (0 en plano, 1 en "vert") pasa de ese modelo a gravedad tangencial real, sin
+## empuje ni freno: en las superficies marcadas "vert" en casi todo su arco, y en el resto solo
+## al acercarse a Player.VERT_ANGLE_DEG (rampas rectas que ya son casi una pared).
 
 
 ## Parámetros que cambian según el estado. Los estados los rellenan en cada tick.
@@ -16,13 +24,16 @@ class Params:
 	var reverse_max_speed: float = 3.0
 	var friction: float = 4.0
 	var friction_always: bool = false   # crouch: fricción aunque haya steer
+	var slope_friction: float = -1.0    # fricción en pendiente (reemplaza a `friction`); < 0 = la misma
 	var lateral_factor: float = 1.0     # % del techo blando como lateral máximo
 	var lateral_accel: float = 0.0
-	var push_max_slope_deg: float = 90.0
-	var use_slope_cap: bool = true      # modelo del spec: parado, la pendiente reduce el máximo
-	var flat_slope_accel: float = 0.0   # crouch: gravedad arcade en pendientes suaves
-	var pump_impulse: float = 0.0       # gancho para el pump (sin uso todavía)
+	var slope_gravity: float = 0.5      # fracción de la gravedad tangencial que empuja en pendiente
+	var uphill_scale: float = 1.0       # 1 = subir cuesta (Player.SKATE_UPHILL_DIFFICULTY); 0 = no se penaliza
 
+
+## Entre estos ángulos la fricción pasa de `Params.friction` a `Params.slope_friction`
+const SLOPE_FRICTION_START_DEG := 2.0
+const SLOPE_FRICTION_FULL_DEG := 8.0
 
 var player: Player
 
@@ -81,24 +92,31 @@ func step(delta: float, p: Params) -> Dictionary:
 	var throttle := pl.input_axis("down", "up")
 	var steer := pl.input_axis("left", "right")
 
-	# --- 0. Techo del modelo plano: parado, la pendiente reduce el máximo salvo yendo cuesta abajo ---
-	var effective_max: float = p.base_max
-	if p.use_slope_cap and on_floor and angle > 1.0 and downhill != Vector3.ZERO:
-		var going_downhill := false
-		if speed_pre > 0.1:
-			going_downhill = v_t.normalized().dot(downhill) > 0.3
-		if not going_downhill:
-			effective_max = lerpf(p.base_max, pl.SKATE_MIN_UPHILL_SPEED, clampf(angle / 20.0, 0.0, 1.0))
-	# En vert no hay cap de pendiente: manda VERT_MAX_SPEED
-	var cap_soft := lerpf(effective_max, pl.VERT_MAX_SPEED, w)
-	var cap_hard := lerpf(p.base_max, pl.VERT_MAX_SPEED, w)
+	# --- 0. Pendiente: subir baja el techo y el empuje; bajar sube el techo ---
+	var slope_sin := sin(deg_to_rad(angle)) if downhill != Vector3.ZERO else 0.0
+	# 1 en terreno sin marcar, 0 en superficies "vert" (ahí manda la gravedad real, sin bonus)
+	var plain := 1.0 - pl.vert_flag_weight
+	# Hacia dónde se rueda: -1 derecho cuesta arriba, +1 derecho cuesta abajo, 0 quieto o de costado
+	var travel := v_t.normalized().dot(downhill) if speed_pre > 0.1 else 0.0
+	# 1 en plano; cae con (1 - cos ángulo): casi nada en pendientes suaves, mucho en las empinadas
+	var up_factor := clampf(1.0 - pl.SKATE_UPHILL_DIFFICULTY * p.uphill_scale * (1.0 - n.dot(Vector3.UP)), 0.0, 1.0)
+	# Hasta dónde empuja la pierna, y el techo: cuesta abajo la pendiente suma por encima del máximo
+	var push_max := p.base_max * lerpf(1.0, up_factor, clampf(-travel, 0.0, 1.0))
+	var effective_max := push_max + p.base_max * pl.SKATE_DOWNHILL_SPEED_GAIN * slope_sin * clampf(travel, 0.0, 1.0) * plain
+	# En vert no hay techo de pendiente: manda VERT_MAX_SPEED (en terreno sin marcar nunca lo baja)
+	var vert_cap := lerpf(maxf(pl.VERT_MAX_SPEED, effective_max), pl.VERT_MAX_SPEED, pl.vert_flag_weight)
+	var cap_soft := lerpf(effective_max, vert_cap, w)
+	var cap_push := lerpf(push_max, vert_cap, w)
+	var cap_hard := maxf(lerpf(p.base_max, pl.VERT_MAX_SPEED, w), cap_soft)
 
 	# --- 1. Input: push y freno se apagan en vert; el steer se reduce ---
 	var input_scale := 1.0 - w
 	var forward_speed := v_t.dot(fwd)
 	if throttle > 0.01:
-		if angle <= p.push_max_slope_deg and forward_speed < cap_soft:
-			v_t += fwd * p.accel * input_scale * delta
+		if forward_speed < cap_push:
+			# Empujar cuesta arriba rinde menos cuanto más empinado
+			var climbing := clampf(-fwd.dot(downhill), 0.0, 1.0)
+			v_t += fwd * p.accel * lerpf(1.0, up_factor, climbing) * input_scale * delta
 	elif throttle < -0.01:
 		if forward_speed > 0.0:
 			v_t -= fwd * p.brake * input_scale * delta
@@ -120,6 +138,7 @@ func step(delta: float, p: Params) -> Dictionary:
 		v_t = v_t.limit_length(maxf(cap_soft, speed_pre))
 
 	# --- 2. Gravedad ---
+	var slope_accel := 0.0
 	if on_floor:
 		# Superficies marcadas "vert": gravedad real 3D. La componente normal la cancela el piso,
 		# pero en un borde convexo (labio del deck) tira al jugador contra la pared: drop-in.
@@ -128,23 +147,30 @@ func step(delta: float, p: Params) -> Dictionary:
 			# En wallride la gravedad baja para poder sostener el ride
 			var g_scale := pl.VERT_GRAVITY_SCALE * lerpf(1.0, pl.WALLRIDE_GRAVITY_SCALE, wr)
 			v_t += Vector3.DOWN * pl.GRAVITY * g_scale * g_full * delta
-		# Resto de superficies: solo la componente tangencial, con peso w (vert por ángulo)
-		# o siempre en crouch (gravedad arcade del downhill mode)
-		var tan_weight := maxf(w, 1.0 if p.flat_slope_accel > 0.0 else 0.0) * (1.0 - g_full)
-		if tan_weight > 0.0 and downhill != Vector3.ZERO:
-			var slope_accel := lerpf(p.flat_slope_accel, pl.GRAVITY * pl.VERT_GRAVITY_SCALE, w)
-			v_t += downhill * slope_accel * sin(deg_to_rad(angle)) * tan_weight * delta
+		# Resto de superficies: solo la componente tangencial, en la fracción que da la postura
+		# (parado, una parte; agachado, entera) y completa al acercarse al ángulo vert
+		if plain > 0.0 and downhill != Vector3.ZERO:
+			slope_accel = pl.GRAVITY * lerpf(p.slope_gravity, pl.VERT_GRAVITY_SCALE, w) * slope_sin * plain
+			v_t += downhill * slope_accel * delta
 
 	# --- 3. Fricción de rodadura (reducida en vert y en toda superficie marcada, fondo y deck incluidos) ---
 	var has_input := absf(throttle) > 0.01 or absf(steer) > 0.01
-	if (p.friction_always or not has_input) and v_t.length() > 0.01:
+	if p.friction_always or not has_input:
 		var marked_factor := lerpf(pl.VERT_FRICTION_FACTOR, pl.WALLRIDE_FRICTION_FACTOR, wr)
-		var friction := p.friction * lerpf(1.0, marked_factor, maxf(w, pl.vert_flag_weight))
+		var base_friction := p.friction
+		if p.slope_friction >= 0.0:
+			var on_slope := smoothstep(SLOPE_FRICTION_START_DEG, SLOPE_FRICTION_FULL_DEG, angle) * plain
+			base_friction = lerpf(p.friction, p.slope_friction, on_slope)
+		var friction := base_friction * lerpf(1.0, marked_factor, maxf(w, pl.vert_flag_weight))
+		# Quieto sobre una pendiente, si la fricción le gana a la gravedad la tabla no se mueve
 		v_t = v_t.move_toward(Vector3.ZERO, friction * delta)
 
 	# --- 4. Techos: freno gradual hacia el blando (en vert tiende a la fricción base) y techo duro ---
 	if v_t.length() > cap_soft:
-		var brake_step := maxf(pl.SKATE_SLOPE_ACCEL * sin(deg_to_rad(angle)) * (1.0 - w), pl.SKATE_ROLL_FRICTION) * delta
+		# El freno compensa lo que empuja la pendiente y suma la fricción base: por encima del
+		# techo siempre se pierde velocidad, al mismo ritmo en plano que cuesta abajo
+		var slope_push := maxf(slope_accel * v_t.normalized().dot(downhill), 0.0)
+		var brake_step := (pl.SKATE_ROLL_FRICTION + slope_push) * delta
 		v_t = v_t.normalized() * maxf(v_t.length() - brake_step, cap_soft)
 	# Nunca clipear el momentum que ya se traía: el exceso lo consume el freno gradual
 	v_t = v_t.limit_length(maxf(cap_hard, speed_pre))
@@ -176,6 +202,14 @@ func step(delta: float, p: Params) -> Dictionary:
 			var pre_speed := pre_vel.length()
 			if v2.length() > 0.01 and v2.length() >= pre_speed * 0.8:
 				pl.velocity = v2.normalized() * lerpf(v2.length(), pre_speed, w * pl.VERT_ENERGY_KEEP)
+		# Pie de una rampa (quiebre cóncavo entre dos pisos, terreno sin marcar): las ruedas siguen
+		# rodando y la velocidad se conserva, igual que al entrar a la rampa desde el plano. Sin esto
+		# al llegar abajo se perdía (1 - cos ángulo) y, en las rampas más empinadas, contaba como choque.
+		if on_floor and plain > 0.0 and not pl.is_on_wall() and not pl.is_on_ceiling():
+			var kink_pre := pre_vel.length()
+			var kink_post := pl.velocity.slide(n_post)
+			if pre_vel.dot(n_post) < -0.02 * kink_pre and kink_post.length() > 0.01 and kink_post.length() < kink_pre:
+				pl.velocity = kink_post.normalized() * lerpf(kink_post.length(), kink_pre, pl.SKATE_KINK_KEEP * plain)
 
 	var fall := pl.check_collision_fall(pre_vel)
 	if not fall["fell"]:

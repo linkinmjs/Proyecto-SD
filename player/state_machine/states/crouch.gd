@@ -39,25 +39,28 @@ func sm_physics_process(delta: float) -> void:
 func _process_foot_physics(delta: float) -> void:
 	# Movimiento lento y controlado (tu lógica original)
 	# Usamos un factor bajo (0.4) de WALK_SPEED
-	var target_x := player_owner.WALK_SPEED * 0.4 * player_owner.input_direction.x
-	var target_z := player_owner.WALK_SPEED * 0.4 * player_owner.input_direction.z
+	var speed := player_owner.WALK_SPEED * 0.4 * player_owner.foot_slope_factor()
+	var target_x := speed * player_owner.input_direction.x
+	var target_z := speed * player_owner.input_direction.z
 
 	player_owner.velocity.x = lerp(player_owner.velocity.x, target_x, player_owner.foot_friction(delta))
 	player_owner.velocity.z = lerp(player_owner.velocity.z, target_z, player_owner.foot_friction(delta))
 
 
 func _process_skate_physics(delta: float) -> void:
-	# DOWNHILL MODE: sin push ni freno, gravedad de pendiente siempre, steer limitado, cap alto
+	# DOWNHILL MODE: sin push ni freno, steer limitado, cap alto. La pendiente empuja con toda la
+	# gravedad y casi sin fricción: agachado siempre se baja, y subir no se penaliza (se llega
+	# hasta donde alcance el impulso)
 	_params.base_max = player_owner.SKATE_DOWNHILL_MAX_SPEED
 	_params.accel = 0.0
 	_params.brake = 0.0
 	_params.friction = player_owner.SKATE_ROLL_FRICTION
 	_params.friction_always = true
+	_params.slope_friction = player_owner.SKATE_CROUCH_SLOPE_FRICTION
 	_params.lateral_factor = player_owner.DOWNHILL_LATERAL_FACTOR
 	_params.lateral_accel = player_owner.DOWNHILL_LATERAL_ACCEL
-	_params.push_max_slope_deg = 90.0
-	_params.use_slope_cap = false
-	_params.flat_slope_accel = player_owner.SKATE_SLOPE_ACCEL
+	_params.slope_gravity = player_owner.SKATE_CROUCH_SLOPE_GRAVITY
+	_params.uphill_scale = 0.0
 
 	var fall := player_owner.skate_physics.step(delta, _params)
 	if fall["fell"]:

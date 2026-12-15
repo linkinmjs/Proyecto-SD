@@ -69,9 +69,7 @@ func sm_physics_process(delta: float) -> void:
 	_params.friction_always = false
 	_params.lateral_factor = 1.15
 	_params.lateral_accel = accel * 1.8
-	_params.push_max_slope_deg = 90.0
-	_params.use_slope_cap = true
-	_params.flat_slope_accel = 0.0
+	_params.slope_gravity = player_owner.SKATE_STAND_SLOPE_GRAVITY
 
 	var fall := player_owner.skate_physics.step(delta, _params)
 	if fall["fell"]:

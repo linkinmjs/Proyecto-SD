@@ -34,6 +34,9 @@ func sm_physics_process(delta: float) -> void:
 	# Se desliza un poco y frena
 	player_owner.velocity.x = lerp(player_owner.velocity.x, 0.0, player_owner.foot_friction(delta))
 	player_owner.velocity.z = lerp(player_owner.velocity.z, 0.0, player_owner.foot_friction(delta))
+	# Si se cayó sin piso debajo (choque en el aire, rampa demasiado empinada para estar de pie), cae
+	if not player_owner.is_on_floor():
+		player_owner.velocity.y -= player_owner.GRAVITY * delta
 	player_owner.move_and_slide()
 
 func sm_input(event: InputEvent) -> void:

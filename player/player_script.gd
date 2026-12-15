@@ -33,7 +33,6 @@ const WALLRIDE_LAYER_BIT := 1 << 4  # capa 5 "wallride": muros, solo desde el ai
 const VERT_PROBE_LENGTH := 1.0      # desde el centro de la cápsula (0.91) hasta 9 cm bajo los pies
 var skate_physics: SkateGroundPhysics
 const FLOOR_SNAP_LENGTH := 0.4      # probar 0.2–0.8
-const FOOT_FLOOR_MAX_ANGLE_DEG := 45.0
 
 # =========================
 # Tuneables (editables en vivo desde DebugTools)
@@ -41,6 +40,10 @@ const FOOT_FLOOR_MAX_ANGLE_DEG := 45.0
 @export var WALK_SPEED: float = 3.0
 @export var SPRINT_SPEED: float = 8.0
 @export var FOOT_JUMP_FORCE: float = 5.0  # TODO: probar 3.5–5.5 según feeling
+# Pendientes a pie (ver docs/pendientes.md)
+@export var FOOT_FLOOR_MAX_ANGLE_DEG: float = 60.0  # más empinado que esto es una pared: no se sube
+@export var FOOT_SLOPE_EASY_DEG: float = 30.0       # hasta acá se sube sin perder velocidad
+@export var FOOT_STEEP_SPEED_FACTOR: float = 0.4    # fracción de la velocidad al subir una pendiente en el límite
 
 @export var MOUSE_SENSITIVITY: float = 0.08
 @export var CAMERA_SURFACE_FOLLOW: float = 0.5      # 0 = horizonte fijo, 1 = la vista sigue la normal entera
@@ -146,11 +149,14 @@ var _skate_visual_rest_scale: Vector3
 @export var SKATE_MAX_SPRINT_SPEED: float = 16.0
 @export var SKATE_PUSH_ACCEL: float = 22.0
 @export var SKATE_ROLL_FRICTION: float = 4.0
-@export var SKATE_SLOPE_ACCEL: float = 30.0
-@export var SKATE_MAX_PUSH_SLOPE_DEG: float = 20.0
 
-# Pendientes (skate parado/sprint)
-@export var SKATE_MIN_UPHILL_SPEED: float = 3.0     # piso de velocidad en pendiente
+# Pendientes en skate, terreno sin marcar (ver docs/pendientes.md y SkateGroundPhysics)
+@export var SKATE_STAND_SLOPE_GRAVITY: float = 0.5   # parado: fracción de la gravedad tangencial que se siente
+@export var SKATE_CROUCH_SLOPE_GRAVITY: float = 1.0  # agachado: entera
+@export var SKATE_CROUCH_SLOPE_FRICTION: float = 0.5 # agachado: fricción de rodadura en pendiente (en plano, la base)
+@export var SKATE_UPHILL_DIFFICULTY: float = 1.2     # parado: cuánto bajan empuje y máximo al subir (× (1 - cos ángulo))
+@export var SKATE_DOWNHILL_SPEED_GAIN: float = 0.6   # cuánto sube el máximo al bajar (× sin ángulo)
+@export var SKATE_KINK_KEEP: float = 1.0             # velocidad que se conserva al pie de una rampa (0 = se pierde 1 - cos)
 
 # Downhill mode (crouch en skate)
 @export var SKATE_DOWNHILL_MAX_SPEED: float = 18.0
@@ -160,8 +166,8 @@ var _skate_visual_rest_scale: Vector3
 # =========================
 # Vert (transiciones curvas: half-pipe, quarters, bowls)
 # =========================
-@export var VERT_ANGLE_DEG: float = 35.0            # en superficies sin marcar: ángulo donde manda la gravedad tangencial
-@export var VERT_BLEND_DEG: float = 10.0            # ancho del blend con el modelo plano
+@export var VERT_ANGLE_DEG: float = 62.0            # en superficies sin marcar: ángulo donde manda la gravedad tangencial
+@export var VERT_BLEND_DEG: float = 8.0             # ancho del blend con el modelo de pendientes
 @export var VERT_FLAG_MIN_ANGLE_DEG: float = 4.0    # en superficies "vert": por debajo de este ángulo (deck, pie) modelo plano
 @export var VERT_GRAVITY_SCALE: float = 1.0
 @export var VERT_MAX_SPEED: float = 18.0
@@ -477,7 +483,7 @@ func _update_wallride_sound() -> void:
 			slide_end.play()
 
 
-## A pie: piso clásico (45°, UP). En skate sobre superficie "vert": el piso es cualquier cosa
+## A pie: piso hasta FOOT_FLOOR_MAX_ANGLE_DEG contra UP. En skate sobre superficie "vert": el piso es cualquier cosa
 ## hasta VERT_FLOOR_MAX_ANGLE_DEG contra la normal suavizada (sigue paredes curvas). En el resto
 ## del terreno en skate: contra UP hasta SKATE_FLOOR_MAX_ANGLE_DEG (rampas empinadas sí, paredes no).
 func _apply_floor_profile() -> void:
@@ -515,14 +521,31 @@ func mark_jumped() -> void:
 # =========================
 # Input / Movement helpers
 # =========================
-## Lectura de acciones del jugador. Todo el código del jugador pasa por acá (y no por Input
-## directo) para que la entrada se pueda apagar mientras la vista está en el dron.
 ## Peso del `lerp` de la velocidad a pie para un tick de `delta` segundos. A 60 Hz vale
 ## FRICTION; a otro tick de física se ajusta para que acelerar y frenar tarden lo mismo.
 func foot_friction(delta: float) -> float:
 	return 1.0 - pow(1.0 - FRICTION, delta * 60.0)
 
 
+## Factor de la velocidad a pie según la pendiente: 1 en plano, de costado, bajando y subiendo
+## hasta FOOT_SLOPE_EASY_DEG; subiendo algo más empinado baja hasta FOOT_STEEP_SPEED_FACTOR en
+## el límite caminable (más allá es una pared y directamente no se sube).
+func foot_slope_factor() -> float:
+	if not is_on_floor() or input_direction.is_zero_approx():
+		return 1.0
+	var n := get_floor_normal()
+	var angle := rad_to_deg(acos(clampf(n.dot(Vector3.UP), -1.0, 1.0)))
+	if angle <= FOOT_SLOPE_EASY_DEG:
+		return 1.0
+	# La normal se inclina hacia abajo de la pendiente: cuesta arriba es su horizontal invertida
+	var uphill := Vector3(-n.x, 0.0, -n.z).normalized()
+	var climbing := clampf(input_direction.dot(uphill), 0.0, 1.0)
+	var steep := clampf(inverse_lerp(FOOT_SLOPE_EASY_DEG, FOOT_FLOOR_MAX_ANGLE_DEG, angle), 0.0, 1.0)
+	return lerpf(1.0, FOOT_STEEP_SPEED_FACTOR, steep * climbing)
+
+
+## Lectura de acciones del jugador. Todo el código del jugador pasa por acá (y no por Input
+## directo) para que la entrada se pueda apagar mientras la vista está en el dron.
 func action_pressed(action: StringName) -> bool:
 	return input_enabled and Input.is_action_pressed(action)
 

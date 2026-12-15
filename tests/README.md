@@ -5,7 +5,7 @@ Probes que corren el juego sin ventana (`godot --headless`) sobre una copia temp
 ```bash
 # desde la raíz del proyecto (GODOT_BIN apunta al ejecutable de consola de Godot 4.7)
 GODOT_BIN="C:/Users/Mauri/Godot/Godot_4.7/Godot_v4.7-stable_win64_console.exe" \
-  tests/run_headless.sh tests/suite.gd tests/halfpipe.gd tests/grind.gd tests/wallride.gd tests/landing.gd tests/camera.gd tests/regressions.gd
+  tests/run_headless.sh tests/suite.gd tests/halfpipe.gd tests/grind.gd tests/wallride.gd tests/landing.gd tests/camera.gd tests/regressions.gd tests/slopes.gd
 ```
 
 | Probe | Qué verifica |
@@ -16,7 +16,8 @@ GODOT_BIN="C:/Users/Mauri/Godot/Godot_4.7/Godot_v4.7-stable_win64_console.exe" \
 | `landing.gd` | Aterrizar conserva la velocidad tangencial (pared del tubo y plano), dip y shake de cámara, a pie sin frenar. |
 | `wallride.gd` | Muro marcado vs sin marcar: enganche de costado desde el aire con gravedad reducida, de frente tumba, salto desde la pared, desde el piso es pared común, llegar abajo apaga el ride. |
 | `camera.gd` | Nodo `Tilt`: el input direccional no cambia, inclinación entre 20° y 45° en la pared, vuelve a nivel en 1 s, el yaw sigue funcionando. |
-| `regressions.gd` | Bugs arreglados en tomy (cámara bajo techo, reinicio agachado, yaw tras caída, dirección de F1, agachado cayendo pasa por InAir). |
+| `regressions.gd` | Bugs arreglados (cámara bajo techo, reinicio agachado, yaw tras caída, dirección de F1, agachado cayendo pasa por InAir, caerse de la tabla en el aire termina en el piso). |
+| `slopes.gd` | Pendientes sin marcar contra la tabla de `docs/pendientes.md`: a pie (sin dificultad, con dificultad, no se sube), skate parado subiendo y bajando, parado sin input y agachado, en las cuatro rampas del sandbox (9°, 24°, 39°, 65°) y dos que arma el probe (55°, 80°). Imprime las velocidades medidas. |
 | `speed_trace.gd` | Escribe la velocidad por tick en escenarios fijos (`trace_out.txt` en la copia; el runner imprime la ruta). Guardar la salida antes de un cambio de física y compararla después: en plano debe ser idéntica tick a tick. |
 
 Cada probe termina con `RESULTADO ... (N fallas)` y el proceso sale con ese código. La carpeta tiene `.gdignore`: Godot no la importa; el runner copia el probe a la raíz de la copia temporal y lo registra como autoload después de `DebugTools`.

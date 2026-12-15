@@ -37,7 +37,7 @@ func sm_input(_event: InputEvent) -> void:
 		state_machine.transition_to("Crouch")
 
 func sm_physics_process(delta: float) -> void:
-	# Push completo, freno fuerte, menos control lateral, menos fricción; no se pushea en pendientes >20°
+	# Push completo, freno fuerte, menos control lateral, menos fricción
 	var accel := player_owner.SKATE_PUSH_ACCEL
 	_params.base_max = player_owner.SKATE_MAX_SPRINT_SPEED + player_owner._trick_boost
 	_params.accel = accel
@@ -46,9 +46,7 @@ func sm_physics_process(delta: float) -> void:
 	_params.friction_always = false
 	_params.lateral_factor = 0.8
 	_params.lateral_accel = accel * 0.9
-	_params.push_max_slope_deg = player_owner.SKATE_MAX_PUSH_SLOPE_DEG
-	_params.use_slope_cap = true
-	_params.flat_slope_accel = 0.0
+	_params.slope_gravity = player_owner.SKATE_STAND_SLOPE_GRAVITY
 
 	var fall := player_owner.skate_physics.step(delta, _params)
 	if fall["fell"]:

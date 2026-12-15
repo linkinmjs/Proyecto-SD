@@ -92,6 +92,14 @@ func _ready() -> void:
 		seen[st()] = true
 	key("crouch", false)
 	check(seen.has("InAir"), "estados vistos: %s" % [seen.keys()])
+
+	print("== 6. Caerse de la tabla en el aire: el jugador cae hasta el piso")
+	p().respawn_transform = Transform3D(Basis.IDENTITY, Vector3(-25, 6.0, 30))
+	p().respawn(true)
+	await frames(3)
+	p().player_state_machine.transition_to("Fallen", {"knockback": Vector3.FORWARD})
+	await frames(120)
+	check(st() == "Fallen" and p().is_on_floor() and p().global_position.y < 1.0, "caído y en el piso (estado=%s piso=%s y=%.2f)" % [st(), p().is_on_floor(), p().global_position.y])
 	print("
 RESULTADO regresiones: %d fallas" % fails)
 	get_tree().quit(fails)

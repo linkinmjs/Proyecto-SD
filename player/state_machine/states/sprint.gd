@@ -13,8 +13,9 @@ func sm_process(delta: float) -> void:
 		state_machine.transition_to("Walk")
 
 func sm_physics_process(delta: float) -> void:
-	player_owner.velocity.x = lerp(player_owner.velocity.x, player_owner.SPRINT_SPEED * player_owner.input_direction.x, player_owner.foot_friction(delta))
-	player_owner.velocity.z = lerp(player_owner.velocity.z, player_owner.SPRINT_SPEED * player_owner.input_direction.z, player_owner.foot_friction(delta))
+	var speed := player_owner.SPRINT_SPEED * player_owner.foot_slope_factor()
+	player_owner.velocity.x = lerp(player_owner.velocity.x, speed * player_owner.input_direction.x, player_owner.foot_friction(delta))
+	player_owner.velocity.z = lerp(player_owner.velocity.z, speed * player_owner.input_direction.z, player_owner.foot_friction(delta))
 	player_owner.move_and_slide()
 
 func sm_input(event: InputEvent) -> void:

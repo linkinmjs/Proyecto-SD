@@ -137,7 +137,9 @@ func _ready() -> void:
 	await frames(10)
 	r = await run_ticks(180, ["up"])
 	print("  max_y=%.2f estados=%s" % [r.max_y, r.states.keys()])
-	check(r.max_y < 1.5, "a pie no pasa de y=1.5 (max_y=%.2f)" % r.max_y)
+	# A pie la transición se camina hasta FOOT_FLOOR_MAX_ANGLE_DEG (radio 3 m, fondo en y=0.52); el labio está en y=2.98
+	var foot_limit_y := 0.52 + 3.0 * (1.0 - cos(deg_to_rad(pl.FOOT_FLOOR_MAX_ANGLE_DEG)))
+	check(r.max_y < foot_limit_y + 0.1 and r.max_y < 2.7, "a pie no pasa del límite caminable y=%.2f ni llega al labio (max_y=%.2f)" % [foot_limit_y, r.max_y])
 	check(not r.fell, "sin Fallen")
 
 	print("== T3.1 salida por el labio (v=10, h teórica 5 m)")
