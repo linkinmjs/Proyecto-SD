@@ -13,6 +13,8 @@
 [ext_resource type="PackedScene" path="res://game/pilot_rig.tscn" id="12_rig"]
 [ext_resource type="Material" path="res://levels/skies/clear_day_sky.tres" id="15_sky"]
 [ext_resource type="Material" uid="uid://7auec3ko8opy" path="res://assets/materials/grid_material.tres" id="16_grid"]
+[ext_resource type="PackedScene" path="res://levels/blocks/orbit_tower.tscn" id="17_tower"]
+[ext_resource type="PackedScene" path="res://levels/blocks/power_loop_arch.tscn" id="18_arch"]
 
 [sub_resource type="Sky" id="Sky_48ne7"]
 sky_material = ExtResource("15_sky")
@@ -288,6 +290,12 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 0.5, 10)
 
 [node name="WallrideWall" parent="TestBlocks" unique_id=679328035 instance=ExtResource("10_wallride")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 0.5, -36)
+
+[node name="OrbitTower" parent="TestBlocks" instance=ExtResource("17_tower")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -25, 0.48, -85)
+
+[node name="PowerLoopArch" parent="TestBlocks" instance=ExtResource("18_arch")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30, 0.48, -85)
 
 [node name="DebugSpawns" type="Node3D" parent="." unique_id=712136463]
 

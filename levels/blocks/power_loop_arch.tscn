@@ -1,0 +1,42 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/greybox_orange_grid.png" id="1_tex"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_arch"]
+albedo_texture = ExtResource("1_tex")
+uv1_scale = Vector3(0.25, 0.25, 0.25)
+uv1_triplanar = true
+uv1_world_triplanar = true
+
+[node name="PowerLoopArch" type="Node3D"]
+
+[node name="Arch" type="CSGCombiner3D" parent="."]
+use_collision = true
+collision_layer = 128
+collision_mask = 0
+
+[node name="Outer" type="CSGBox3D" parent="Arch"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.75, 0)
+size = Vector3(21, 14.5, 3)
+material = SubResource("StandardMaterial3D_arch")
+
+[node name="OuterTop" type="CSGCylinder3D" parent="Arch"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 14, 0)
+radius = 10.5
+height = 3.0
+sides = 64
+material = SubResource("StandardMaterial3D_arch")
+
+[node name="Opening" type="CSGBox3D" parent="Arch"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.5, 0)
+operation = 2
+size = Vector3(16, 15, 3.2)
+material = SubResource("StandardMaterial3D_arch")
+
+[node name="OpeningTop" type="CSGCylinder3D" parent="Arch"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 14, 0)
+operation = 2
+radius = 8.0
+height = 3.2
+sides = 64
+material = SubResource("StandardMaterial3D_arch")

@@ -10,7 +10,7 @@ GODOT_BIN="C:/Users/Mauri/Godot/Godot_4.7/Godot_v4.7-stable_win64_console.exe" \
 
 | Probe | Qué verifica |
 |---|---|
-| `suite.gd` | Escena (el sandbox, un `Level`), autoloads y su orden, participante local con su dron y su radio, vista en el jugador, suelo exterior, geometría de los bloques (raycasts), teleports a los `debug_spawn`, panel de debug (overrides que sobreviven a F2), respawn tras caer, barra baja (parado choca, agachado pasa). |
+| `suite.gd` | Escena (el sandbox, un `Level`), autoloads y su orden, participante local con su dron y su radio, vista en el jugador, suelo exterior, geometría de los bloques (raycasts, también la torre y el arco para el dron), teleports a los `debug_spawn`, panel de debug (overrides que sobreviven a F2), respawn tras caer, barra baja (parado choca, agachado pasa). |
 | `halfpipe.gd` | Conservación de energía en la transición, drop-in suave y empujado, salida por el labio y aterrizaje en la pared, salto en la pared. |
 | `grind.gd` | API de `GrindRail`, enganche desde el aire, recorrido exacto sobre la curva, salto con cooldown, no engancha desde el piso, riel inclinado. |
 | `landing.gd` | Aterrizar conserva la velocidad tangencial (pared del tubo y plano), dip y shake de cámara, a pie sin frenar. |

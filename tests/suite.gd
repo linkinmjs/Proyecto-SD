@@ -93,6 +93,11 @@ func _ready() -> void:
 	check(absf(ray_up(25, 0.6, -22) - 1.8) < 0.02, "barra con luz de 1.30 m")
 	check(absf(ray_down(-22, 5.5) - 1.04) < 0.03, "rail a ~0.54 m")
 	check(absf(ray_down(-28, 5.5) - 0.95) < 0.02, "ledge de 45 cm")
+	check(absf(ray_down(-25, -85, 60) - 40.48) < 0.02, "torre de órbita de 40 m (%.2f)" % ray_down(-25, -85, 60))
+	check(absf(ray_down(-21.8, -85, 60) - 0.48) < 0.02, "al lado de la torre (r = 3 m) está el suelo")
+	check(absf(ray_down(30, -85) - 24.98) < 0.02, "arco del power loop: tope a 24.5 m (%.2f)" % ray_down(30, -85))
+	check(absf(ray_up(30, 15, -85) - 22.48) < 0.02, "arco del power loop: luz de 22 m en el centro (%.2f)" % ray_up(30, 15, -85))
+	check(ray_up(30, 1, -85) == -999.0 and ray_up(22.2, 1, -85) == -999.0, "arco del power loop: el hueco de 16 m está libre")
 
 	print("== Teleports")
 	for m in get_tree().get_nodes_in_group("debug_spawn"):
