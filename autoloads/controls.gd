@@ -1,5 +1,19 @@
 extends Node
+## Active controller, bindable actions and the calibration of the four flight axes. Everything
+## is saved per controller (by GUID) in `InputMap.cfg`.
 
+
+## The four flight channels, in the order the calibration asks for them.
+const FLIGHT_CHANNELS: Array[StringName] = [&"throttle", &"yaw", &"pitch", &"roll"]
+## The two actions of each channel: first the one of the stick pushed up (throttle, pitch) or
+## right (yaw, roll), then the opposite one. The pitch stick pushed up is "pitch down": nose
+## down, fly forward.
+const CHANNEL_ACTIONS: Dictionary[StringName, Array] = {
+	&"throttle": [&"throttle_up", &"throttle_down"],
+	&"yaw": [&"yaw_right", &"yaw_left"],
+	&"pitch": [&"pitch_down", &"pitch_up"],
+	&"roll": [&"roll_right", &"roll_left"],
+}
 
 var input_map_path := "%s/InputMap.cfg" % [Global.config_dir]
 var active_controller_guid := ""
@@ -44,93 +58,144 @@ func update_default_device(device: int) -> int:
 	return err
 
 
+## Applies the calibration and the bindings saved for the active controller. With
+## `update_controller` it first picks the controller: the default one, else the last one used,
+## else the first one connected. Returns an error to show, or "" if all went well.
 func load_input_map(update_controller: bool = false) -> String:
 	var config := ConfigFile.new()
 	var err := config.load(input_map_path)
-	if err == OK:
-		var controller_list := get_joypad_guid_list()
-		active_controller_guid = config.get_value("controls", "active_controller_guid")
-		var active_device := controller_list.find(active_controller_guid)
-		if update_controller:
-			var default_device := -1
-			if config.has_section_key("controls", "default_controller"):
-				default_controller_guid = config.get_value("controls", "default_controller")
-				default_device = controller_list.find(default_controller_guid)
-			if default_device >= 0:
-				active_device = default_device
-				active_controller_guid = default_controller_guid
-				var _discard := update_active_device(active_device)
-			if default_device < 0 and !Input.get_connected_joypads().is_empty():
-				active_device = Input.get_connected_joypads()[0]
-				var _discard := update_active_device(active_device)
-		if active_device >= 0:
-			var section := "controls_%s" % [active_controller_guid]
-			var actions: PackedStringArray = []
-			if config.has_section(section):
-				actions = config.get_section_keys(section)
-			var event: InputEvent
-			var current_action := ""
-			var action_idx := -1
-			var binding_type := 0
-			for action in actions:
-				if action.begins_with("throttle") or action.begins_with("yaw") \
-						or action.begins_with("pitch") or action.begins_with("roll"):
-					if ["throttle_up", "yaw_left", "pitch_up", "roll_left"].has(action):
-						event = InputEventJoypadMotion.new()
-						event.axis = config.get_value(section, action)
-						event.axis_value = -1.0
-						current_action = action
-						continue
-					elif ["throttle_inverted", "yaw_inverted", "pitch_inverted", "roll_inverted"].has(action):
-						if config.get_value(section, action) == true:
-							event.axis_value = 1.0
-					event.device = active_device
-					InputMap.action_erase_events(current_action)
-					InputMap.action_add_event(current_action, event)
-					if current_action.ends_with("_up"):
-						current_action = current_action.replace("up", "down")
-						event = event.duplicate()
-					elif current_action.ends_with("_left"):
-						current_action = current_action.replace("left", "right")
-						event = event.duplicate()
-					event.axis_value = -event.axis_value
-					InputMap.action_erase_events(current_action)
-					InputMap.action_add_event(current_action, event)
-				else:
-					if InputMap.has_action(action):
-						current_action = action
-						InputMap.action_erase_events(current_action)
-						binding_type = config.get_value(section, action)
-						for i in action_list.size():
-							if action_list[i].action_name == action:
-								action_idx = i
-								action_list[action_idx].bound = true
-								action_list[action_idx].type = binding_type
-								break
-							action_idx = -1
-						continue
-					if binding_type == ControllerAction.Type.BUTTON:
-						if action == current_action + "_button":
-							action_list[action_idx].button = config.get_value(section, action)
-							event = InputEventJoypadButton.new()
-							event.device = active_device
-							event.button_index = action_list[action_idx].button
-							InputMap.action_add_event(current_action, event)
-					elif binding_type == ControllerAction.Type.AXIS:
-						if action == current_action + "_axis":
-							action_list[action_idx].axis = config.get_value(section, action)
-						elif action == current_action + "_min":
-							action_list[action_idx].axis_min = config.get_value(section, action)
-						elif action == current_action + "_max":
-							action_list[action_idx].axis_max = config.get_value(section, action)
-			restore_keyboard_shortcuts()
-		else:
-			var active_name: String = config.get_value("controls", "active_controller_name", "")
-			return tr("ERR_CONTROLLER_NOT_FOUND") % [active_name]
-	elif err != ERR_FILE_NOT_FOUND:
+	if err == ERR_FILE_NOT_FOUND:
+		return ""
+	if err != OK:
 		Global.log_error(err, "Could not open controls configuration file.")
 		return "ERR_CONTROLS_OPEN"
+	active_controller_guid = config.get_value("controls", "active_controller_guid", "")
+	var active_device := find_device(active_controller_guid)
+	if update_controller:
+		default_controller_guid = config.get_value("controls", "default_controller", "")
+		var default_device := find_device(default_controller_guid)
+		var joypads := Input.get_connected_joypads()
+		if default_device >= 0:
+			active_device = default_device
+		elif active_device < 0 and not joypads.is_empty():
+			active_device = joypads[0]
+		if active_device >= 0:
+			var _discard := update_active_device(active_device)
+	if active_device < 0:
+		var active_name: String = config.get_value("controls", "active_controller_name", "")
+		return tr("ERR_CONTROLLER_NOT_FOUND") % [active_name]
+	var section := "controls_%s" % [active_controller_guid]
+	apply_flight_channels(read_flight_channels(config, section), active_device)
+	_load_action_bindings(config, section, active_device)
+	restore_keyboard_shortcuts()
 	return ""
+
+
+## The connected controller with that GUID, or -1.
+func find_device(guid: String) -> int:
+	if guid.is_empty():
+		return -1
+	for device in Input.get_connected_joypads():
+		if Input.get_joy_guid(device) == guid:
+			return device
+	return -1
+
+
+# --- Flight axes ---------------------------------------------------------------------------
+# A channel's calibration is {"axis": int, "sign": int}: the joypad axis it reads and the sign
+# that axis takes with the stick up (throttle, pitch) or right (yaw, roll). In the file they are
+# the keys `<channel>_axis` and `<channel>_sign` of the controller's section.
+
+## Puts `channels` (channel -> calibration) on the flight actions, for `device` only. A channel
+## that is not in `channels` gets the events of the project settings back: Mode 2 on a standard
+## gamepad, for any device.
+func apply_flight_channels(channels: Dictionary, device: int) -> void:
+	for channel in FLIGHT_CHANNELS:
+		var actions: Array = CHANNEL_ACTIONS[channel]
+		for i in actions.size():
+			var action: StringName = actions[i]
+			InputMap.action_erase_events(action)
+			if not channels.has(channel):
+				for event in _project_events(action):
+					InputMap.action_add_event(action, event)
+				continue
+			var calibration: Dictionary = channels[channel]
+			var event := InputEventJoypadMotion.new()
+			event.device = device
+			event.axis = int(calibration["axis"]) as JoyAxis
+			# The first action is the one of the stick up or right
+			event.axis_value = float(calibration["sign"]) * (1.0 if i == 0 else -1.0)
+			InputMap.action_add_event(action, event)
+
+
+## The calibration saved in `section` of `config`. Channels never calibrated are left out.
+func read_flight_channels(config: ConfigFile, section: String) -> Dictionary:
+	var channels := {}
+	for channel in FLIGHT_CHANNELS:
+		var axis_key := "%s_axis" % [channel]
+		var sign_key := "%s_sign" % [channel]
+		if config.has_section_key(section, axis_key) and config.has_section_key(section, sign_key):
+			channels[channel] = {
+				"axis": int(config.get_value(section, axis_key)),
+				"sign": 1 if int(config.get_value(section, sign_key)) > 0 else -1,
+			}
+	return channels
+
+
+## Saves `channels` as the calibration of `device`, which becomes the active controller.
+func save_flight_channels(channels: Dictionary, device: int) -> Error:
+	var config := ConfigFile.new()
+	var err := config.load(input_map_path)
+	if err != OK and err != ERR_FILE_NOT_FOUND:
+		Global.log_error(err, "Could not save calibration data to file.")
+		return err
+	var connected := Input.get_connected_joypads().has(device)
+	active_controller_guid = Input.get_joy_guid(device) if connected else ""
+	config.set_value("controls", "active_controller_guid", active_controller_guid)
+	config.set_value("controls", "active_controller_name",
+			Input.get_joy_name(device) if connected else "")
+	var section := "controls_%s" % [active_controller_guid]
+	for channel: StringName in channels:
+		var calibration: Dictionary = channels[channel]
+		config.set_value(section, "%s_axis" % [channel], int(calibration["axis"]))
+		config.set_value(section, "%s_sign" % [channel], int(calibration["sign"]))
+	err = config.save(input_map_path)
+	if err != OK:
+		Global.log_error(err, "Could not save calibration data to file.")
+	return err
+
+
+func _project_events(action: StringName) -> Array[InputEvent]:
+	var events: Array[InputEvent] = []
+	var setting: Variant = ProjectSettings.get_setting("input/%s" % [action])
+	if setting is Dictionary:
+		for event: InputEvent in (setting as Dictionary).get("events", []):
+			events.append(event.duplicate())
+	return events
+
+
+# --- Bindable actions ----------------------------------------------------------------------
+
+func _load_action_bindings(config: ConfigFile, section: String, device: int) -> void:
+	for controller_action in action_list:
+		var action := controller_action.action_name
+		if not config.has_section_key(section, action) or not InputMap.has_action(action):
+			continue
+		InputMap.action_erase_events(action)
+		controller_action.bound = true
+		controller_action.type = config.get_value(section, action)
+		if controller_action.type == ControllerAction.Type.BUTTON:
+			controller_action.button = config.get_value(section, action + "_button", -1)
+			if controller_action.button >= 0:
+				var event := InputEventJoypadButton.new()
+				event.device = device
+				event.button_index = controller_action.button as JoyButton
+				InputMap.action_add_event(action, event)
+		elif controller_action.type == ControllerAction.Type.AXIS:
+			# Axis bindings have no event: RadioController turns the axis into the action
+			controller_action.axis = config.get_value(section, action + "_axis", -1)
+			controller_action.axis_min = config.get_value(section, action + "_min", 0.0)
+			controller_action.axis_max = config.get_value(section, action + "_max", 1.0)
 
 
 func create_action_list() -> void:
@@ -165,15 +230,6 @@ func reset_controller_bindings() -> void:
 	for action in action_list:
 		action.unbind()
 	restore_keyboard_shortcuts()
-
-
-func get_joypad_guid_list() -> Array[String]:
-	var controller_guids: Array[String] = []
-	var controller_ids := Input.get_connected_joypads()
-	for i in controller_ids.size():
-		controller_guids.append(Input.get_joy_guid(controller_ids[i]))
-
-	return controller_guids
 
 
 ## Loading the bindings of a controller erases every event of the bound actions. This puts

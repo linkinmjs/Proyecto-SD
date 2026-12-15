@@ -1,23 +1,63 @@
+class_name CalibrationMenu
 extends MenuScreen
+## Quick calibration of the four flight axes: one movement per axis, recognized on its own.
+##
+## Each step watches every axis of every controller and takes the one that makes the movement
+## it asks for: that axis is the channel, and the side it went to is its sign. How the
+## controller numbers its axes does not matter, so a gamepad and a radio with its channels in
+## AETR order (roll, pitch, throttle, yaw) are calibrated the same way.
+##
+## Then the sticks can be tried with the new calibration already applied (the transmitter of
+## the controls menu copies them), any axis can be inverted, and it is saved. Leaving without
+## saving puts the previous calibration back.
 
 
-signal calibration_step_changed
-signal calibration_done
+## The step being shown, or -1 when the calibration closes.
+signal calibration_step_changed(step: int)
 
+enum Step {THROTTLE, YAW, PITCH, ROLL, REVIEW}
+
+## How long the movement must be held before the step takes it.
+const HOLD_TIME := 0.4
+## How far the axis must be deflected, and how much it must have moved during the step. An
+## axis resting at an end (a switch, a trigger) never moves, so it is never taken.
+const TRAVEL := 0.6
+const STEP_TEXTS: Array[String] = ["CAL_STEP_THROTTLE", "CAL_STEP_YAW", "CAL_STEP_PITCH",
+		"CAL_STEP_ROLL"]
+const CHANNEL_NAMES: Array[String] = ["CAL_CHANNEL_THROTTLE", "CAL_CHANNEL_YAW",
+		"CAL_CHANNEL_PITCH", "CAL_CHANNEL_ROLL"]
+
+@onready var header := %Header as Control
 @onready var title := %Title as Label
-@onready var label_action := %LabelAction as Label
+@onready var step_count := %StepCount as Label
+@onready var instruction := %Instruction as Label
+@onready var hold_bar := %HoldBar as ProgressBar
+@onready var hint := %Hint as Label
+@onready var review := %Review as GridContainer
+@onready var button_retry := %ButtonRetry as Button
 @onready var button_cancel := %ButtonCancel as Button
+@onready var button_save := %ButtonSave as Button
 
-var calibration_step := -1
-var device := 0
-var axes := []
-var throttle := []
-var yaw := []
-var pitch := []
-var roll := []
+var step: int = Step.THROTTLE
+## The controller being calibrated: the first one that makes a step's movement.
+var device := -1
+## What the steps found: channel -> {"axis", "sign"}, as in Controls.apply_flight_channels().
+var channels := {}
 
-var calibration_is_done := false
-var display_popup := false
+## Controllers seen: the connected ones and any other that sends axis events.
+var _devices: Array[int] = []
+## Lowest and highest value of each axis during the current step, per device.
+var _low := {}
+var _high := {}
+## The movement being held: device, axis and sign.
+var _candidate := Vector3i(-1, -1, 0)
+var _held := 0.0
+## Events of the flight actions before calibrating, to put back when leaving without saving.
+var _previous := {}
+var _saved := false
+var _axis_labels: Array[Label] = []
+var _bars: Array[GUIControllerAxis] = []
+var _inverts: Array[CheckButton] = []
 
 
 func _ready() -> void:
@@ -27,11 +67,15 @@ func _ready() -> void:
 	super()
 	# The sticks are what is being calibrated: they must not drive the menu meanwhile
 	StickNavigation.suspended = true
-	var _discard := button_cancel.pressed.connect(_on_cancel_pressed)
-	button_cancel.set_meta(&"ui_silent", true)
-	_discard = calibration_done.connect(_on_calibration_done)
-
-	reset_calibration()
+	for channel in Controls.FLIGHT_CHANNELS:
+		for action: StringName in Controls.CHANNEL_ACTIONS[channel]:
+			_previous[action] = InputMap.action_get_events(action)
+	bind_back_button(button_cancel)
+	var _discard := button_retry.pressed.connect(_on_retry_pressed)
+	_discard = button_save.pressed.connect(_on_save_pressed)
+	hold_bar.set_meta(&"ui_silent", true)
+	_build_review()
+	_start()
 
 
 func _exit_tree() -> void:
@@ -39,210 +83,185 @@ func _exit_tree() -> void:
 	super()
 
 
-func _process(_delta: float) -> void:
-	# Check the axes detected in the first step, not fixed indices 0..3: radios and
-	# gamepads often expose the sticks on other axes.
-	var next_step_ready := true
-	if calibration_step == 0 and axes.size() == 4:
-		for axis: int in axes:
-			if absf(Input.get_joy_axis(device, axis)) < 0.5:
-				next_step_ready = false
-				break
-	elif calibration_step == 1 and axes.size() == 4:
-		for axis: int in axes:
-			if absf(Input.get_joy_axis(device, axis)) > 0.2:
-				next_step_ready = false
-				break
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadMotion and not _devices.has(event.device):
+		_add_device(event.device)
+	super(event)
+
+
+func _process(delta: float) -> void:
+	if _closing:
+		return
+	if step == Step.REVIEW:
+		_update_review()
+		return
+	for joypad in Input.get_connected_joypads():
+		if not _devices.has(joypad):
+			_add_device(joypad)
+	hint.text = "CAL_HINT" if not _devices.is_empty() else "CAL_NO_CONTROLLER"
+	var found := _detect()
+	if found.x >= 0 and found == _candidate:
+		_held += delta
 	else:
-		next_step_ready = false
-	if next_step_ready:
-		go_to_next_step()
+		_candidate = found
+		_held = 0.0
+	hold_bar.value = minf(_held / HOLD_TIME, 1.0)
+	if found.x >= 0 and _held >= HOLD_TIME:
+		_take(found)
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventJoypadMotion:
-		if calibration_step == 0:
-			if absf(event.axis_value) > 0.9:
-				if axes.size() == 0:
-					device = event.device
-					title.text = tr("CAL_TITLE_DEVICE") % [Input.get_joy_name(device)]
-				elif event.device != device:
-					if not display_popup:
-						display_popup = true
-						await UI.alert(tr("CAL_WRONG_DEVICE") % [Input.get_joy_name(device)])
-						display_popup = false
-					return
-				if axes.find(event.axis) < 0 and axes.size() < 4:
-					axes.append(event.axis)
-		elif calibration_step == 2:
-			# Throttle axis
-			if axes.find(event.axis) >= 0 and absf(event.axis_value) > 0.9:
-				throttle.append(event.axis)
-				throttle.append(event)
-				go_to_next_step()
-		elif calibration_step == 3:
-			if event.axis == throttle[0]:
-				if absf(event.axis_value + throttle[1].axis_value) < 0.2:
-					throttle.append(event)
-					go_to_next_step()
-		elif calibration_step == 4:
-			if event.axis == throttle[0] and absf(event.axis_value) < 0.2:
-				go_to_next_step()
-		elif calibration_step == 5:
-			# Yaw axis
-			if axes.find(event.axis) >= 0 and absf(event.axis_value) > 0.9:
-				yaw.append(event.axis)
-				yaw.append(event)
-				go_to_next_step()
-		elif calibration_step == 6:
-			if event.axis == yaw[0]:
-				if absf(event.axis_value + yaw[1].axis_value) < 0.2:
-					yaw.append(event)
-					go_to_next_step()
-		elif calibration_step == 7:
-			if event.axis == yaw[0] and absf(event.axis_value) < 0.2:
-				go_to_next_step()
-		elif calibration_step == 8:
-			# Pitch axis
-			if axes.find(event.axis) >= 0 and absf(event.axis_value) > 0.9:
-				pitch.append(event.axis)
-				pitch.append(event)
-				go_to_next_step()
-		elif calibration_step == 9:
-			if event.axis == pitch[0]:
-				if absf(event.axis_value + pitch[1].axis_value) < 0.2:
-					pitch.append(event)
-					go_to_next_step()
-		elif calibration_step == 10:
-			if event.axis == pitch[0] and absf(event.axis_value) < 0.2:
-				go_to_next_step()
-		elif calibration_step == 11:
-			# Roll axis
-			if axes.find(event.axis) >= 0 and absf(event.axis_value) > 0.9:
-				roll.append(event.axis)
-				roll.append(event)
-				go_to_next_step()
-		elif calibration_step == 12:
-			if event.axis == roll[0]:
-				if absf(event.axis_value + roll[1].axis_value) < 0.2:
-					roll.append(event)
-					go_to_next_step()
-		elif calibration_step == 13:
-			if event.axis == roll[0] and absf(event.axis_value) < 0.2:
-				go_to_next_step()
+# --- Steps ---------------------------------------------------------------------------------
+
+func _start() -> void:
+	channels.clear()
+	device = -1
+	title.text = "CAL_TITLE"
+	_go_to(Step.THROTTLE)
 
 
-func go_to_next_step() -> void:
-	calibration_step += 1
-	calibration_step_changed.emit(calibration_step)
-
-	match calibration_step:
-		0:
-			label_action.text = "CAL_STEP_CORNERS"
-		1:
-			label_action.text = "CAL_STEP_CENTER"
-		2:
-			label_action.text = "CAL_STEP_THROTTLE_UP"
-		3:
-			label_action.text = "CAL_STEP_THROTTLE_DOWN"
-		4:
-			label_action.text = "CAL_STEP_THROTTLE_CENTER"
-		5:
-			label_action.text = "CAL_STEP_YAW_LEFT"
-		6:
-			label_action.text = "CAL_STEP_YAW_RIGHT"
-		7:
-			label_action.text = "CAL_STEP_YAW_CENTER"
-		8:
-			label_action.text = "CAL_STEP_PITCH_UP"
-		9:
-			label_action.text = "CAL_STEP_PITCH_DOWN"
-		10:
-			label_action.text = "CAL_STEP_PITCH_CENTER"
-		11:
-			label_action.text = "CAL_STEP_ROLL_LEFT"
-		12:
-			label_action.text = "CAL_STEP_ROLL_RIGHT"
-		13:
-			label_action.text = "CAL_STEP_ROLL_CENTER"
-		_:
-			label_action.text = "CAL_SUCCESS"
-			calibration_done.emit()
+func _go_to(new_step: int) -> void:
+	step = new_step
+	_candidate = Vector3i(-1, -1, 0)
+	_held = 0.0
+	hold_bar.value = 0.0
+	for d in _devices:
+		_reset_range(d)
+	var reviewing := step == Step.REVIEW
+	header.visible = not reviewing
+	hold_bar.visible = not reviewing
+	review.visible = reviewing
+	button_retry.visible = reviewing
+	button_save.visible = reviewing
+	if reviewing:
+		Controls.apply_flight_channels(channels, device)
+		for i in Controls.FLIGHT_CHANNELS.size():
+			var calibration: Dictionary = channels[Controls.FLIGHT_CHANNELS[i]]
+			_axis_labels[i].text = tr("CTRL_AXIS_N") % [calibration["axis"]]
+			_inverts[i].set_pressed_no_signal(false)
+		instruction.text = "CAL_REVIEW"
+		hint.text = "CAL_REVIEW_HINT"
+		initial_focus = button_save
+	else:
+		step_count.text = tr("CAL_STEP_COUNT") % [step + 1, Step.REVIEW]
+		instruction.text = STEP_TEXTS[step]
+		initial_focus = button_cancel
+	grab_initial_focus.call_deferred()
+	calibration_step_changed.emit(step)
 
 
-func _on_calibration_done() -> void:
-	calibration_is_done = true
-	InputMap.action_erase_events("throttle_up")
-	InputMap.action_erase_events("throttle_down")
-	InputMap.action_add_event("throttle_up", throttle[1])
-	InputMap.action_add_event("throttle_down", throttle[2])
-	InputMap.action_erase_events("yaw_left")
-	InputMap.action_erase_events("yaw_right")
-	InputMap.action_add_event("yaw_left", yaw[1])
-	InputMap.action_add_event("yaw_right", yaw[2])
-	InputMap.action_erase_events("pitch_down")
-	InputMap.action_erase_events("pitch_up")
-	InputMap.action_add_event("pitch_down", pitch[1])
-	InputMap.action_add_event("pitch_up", pitch[2])
-	InputMap.action_erase_events("roll_left")
-	InputMap.action_erase_events("roll_right")
-	InputMap.action_add_event("roll_left", roll[1])
-	InputMap.action_add_event("roll_right", roll[2])
-	var err := save_input_map()
-	if err != OK:
+## The movement the current step asks for, as device, axis and sign; device -1 if there is
+## none. Among the axes deflected on purpose it takes the one deflected the most.
+func _detect() -> Vector3i:
+	var best := Vector3i(-1, -1, 0)
+	var best_value := 0.0
+	for d in _devices:
+		if device >= 0 and d != device:
+			continue
+		var low: Array = _low[d]
+		var high: Array = _high[d]
+		for axis in JOY_AXIS_MAX:
+			var value := Input.get_joy_axis(d, axis as JoyAxis)
+			low[axis] = minf(low[axis], value)
+			high[axis] = maxf(high[axis], value)
+			if _is_taken(axis) or float(high[axis]) - float(low[axis]) < TRAVEL \
+					or absf(value) < TRAVEL:
+				continue
+			if absf(value) > best_value:
+				best_value = absf(value)
+				best = Vector3i(d, axis, 1 if value > 0.0 else -1)
+	return best
+
+
+func _take(found: Vector3i) -> void:
+	if device < 0:
+		device = found.x
+		title.text = tr("CAL_TITLE_DEVICE") % [Input.get_joy_name(device)] \
+				if Input.get_connected_joypads().has(device) else tr("CAL_TITLE")
+	channels[Controls.FLIGHT_CHANNELS[step]] = {"axis": found.y, "sign": found.z}
+	UI.play("click")
+	_go_to(step + 1)
+
+
+func _is_taken(axis: int) -> bool:
+	for channel: StringName in channels:
+		if channels[channel]["axis"] == axis:
+			return true
+	return false
+
+
+func _add_device(d: int) -> void:
+	_devices.append(d)
+	_reset_range(d)
+
+
+## The step measures how much each axis moves from now on.
+func _reset_range(d: int) -> void:
+	var values := []
+	for axis in JOY_AXIS_MAX:
+		values.append(Input.get_joy_axis(d, axis as JoyAxis))
+	_low[d] = values
+	_high[d] = values.duplicate()
+
+
+# --- Review --------------------------------------------------------------------------------
+
+## One row per channel: name, axis it got, a bar that follows it and its invert switch.
+func _build_review() -> void:
+	for i in Controls.FLIGHT_CHANNELS.size():
+		var name_label := Label.new()
+		name_label.text = CHANNEL_NAMES[i]
+		review.add_child(name_label)
+		var axis_label := Label.new()
+		axis_label.theme_type_variation = &"ValueLabel"
+		review.add_child(axis_label)
+		_axis_labels.append(axis_label)
+		var bar := GUIControllerAxis.new()
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		bar.set_meta(&"ui_silent", true)
+		review.add_child(bar)
+		_bars.append(bar)
+		var invert := CheckButton.new()
+		invert.text = "CAL_INVERT"
+		var _discard := invert.toggled.connect(_on_invert_toggled.bind(i))
+		review.add_child(invert)
+		_inverts.append(invert)
+
+
+## Each bar fills to the right with its stick up (throttle, pitch) or right (yaw, roll).
+func _update_review() -> void:
+	for i in Controls.FLIGHT_CHANNELS.size():
+		var actions: Array = Controls.CHANNEL_ACTIONS[Controls.FLIGHT_CHANNELS[i]]
+		_bars[i].value = Input.get_axis(actions[1], actions[0])
+
+
+func _on_invert_toggled(_pressed: bool, i: int) -> void:
+	var calibration: Dictionary = channels[Controls.FLIGHT_CHANNELS[i]]
+	calibration["sign"] = -int(calibration["sign"])
+	Controls.apply_flight_channels(channels, device)
+
+
+func _on_retry_pressed() -> void:
+	_restore_previous()
+	_start()
+
+
+func _on_save_pressed() -> void:
+	_saved = true
+	if Controls.save_flight_channels(channels, device) != OK:
+		# The calibration stays applied until the game closes
 		await UI.alert("CAL_SAVE_ERROR")
-
-	await get_tree().create_timer(2.0).timeout
 	request_back()
 
 
-func save_input_map() -> Error:
-	var config := ConfigFile.new()
-	var err := config.load(Controls.input_map_path)
-	if err == OK or err == ERR_FILE_NOT_FOUND:
-		var guid := Input.get_joy_guid(device)
-		config.set_value("controls", "active_controller_guid", guid)
-		config.set_value("controls", "active_controller_name", Input.get_joy_name(device))
-
-		config.set_value("controls_%s" % [guid], "throttle_up", throttle[1].axis)
-		var inverted := false
-		if sign(throttle[2].axis_value) < 0:
-			inverted = true
-		config.set_value("controls_%s" % [guid], "throttle_inverted", inverted)
-		config.set_value("controls_%s" % [guid], "yaw_left", yaw[1].axis)
-		inverted = false
-		if sign(yaw[2].axis_value) < 0:
-			inverted = true
-		config.set_value("controls_%s" % [guid], "yaw_inverted", inverted)
-		config.set_value("controls_%s" % [guid], "pitch_up", pitch[1].axis)
-		inverted = false
-		if sign(pitch[2].axis_value) > 0:
-			inverted = true
-		config.set_value("controls_%s" % [guid], "pitch_inverted", inverted)
-		config.set_value("controls_%s" % [guid], "roll_left", roll[1].axis)
-		inverted = false
-		if sign(roll[2].axis_value) < 0:
-			inverted = true
-		config.set_value("controls_%s" % [guid], "roll_inverted", inverted)
-		err = config.save(Controls.input_map_path)
-		if err != OK:
-			Global.log_error(err, "Could not save calibration data to file.")
-	else:
-		Global.log_error(err, "Could not save calibration data to file.")
-	return err
+func _before_back() -> void:
+	if not _saved:
+		_restore_previous()
+	calibration_step_changed.emit(-1)
 
 
-func reset_calibration() -> void:
-	calibration_is_done = false
-	calibration_step = -1
-	axes.clear()
-	throttle.clear()
-	yaw.clear()
-	pitch.clear()
-	roll.clear()
-	go_to_next_step()
-
-
-func _on_cancel_pressed() -> void:
-	reset_calibration()
-	request_back()
+func _restore_previous() -> void:
+	for action: StringName in _previous:
+		InputMap.action_erase_events(action)
+		for event: InputEvent in _previous[action]:
+			InputMap.action_add_event(action, event)

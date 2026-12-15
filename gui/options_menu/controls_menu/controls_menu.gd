@@ -134,17 +134,19 @@ func _input(event: InputEvent) -> void:
 func _on_calibrate_pressed() -> void:
 	if not packed_calibration_menu.can_instantiate():
 		return
-	var calibration_menu := packed_calibration_menu.instantiate()
+	var calibration_menu := packed_calibration_menu.instantiate() as CalibrationMenu
+	# Connected before it enters the tree, so the transmitter shows the first step too
+	var _discard := calibration_menu.calibration_step_changed.connect(
+			radio_transmitter.show_calibration_step)
 	add_child(calibration_menu)
-	var _discard := calibration_menu.connect("calibration_step_changed",
-			radio_transmitter._on_calibration_step_changed)
-	calibration_menu.calibration_step_changed.emit(calibration_menu.calibration_step)
 	menu_panel.visible = false
-	radio_transmitter.accept_input = false
 	await calibration_menu.back
-	radio_transmitter.accept_input = true
 	calibration_menu.queue_free()
 	menu_panel.visible = true
+	# A saved calibration makes its controller the active one
+	var device := Controls.find_device(Controls.active_controller_guid)
+	if device >= 0 and device != active_controller:
+		controller_list.get_popup().id_pressed.emit(connected_joypads.find(device))
 	await get_tree().process_frame
 	if not UI.is_using_mouse():
 		button_calibrate.grab_focus()

@@ -1,7 +1,11 @@
 extends WorldEnvironment
+## The transmitter of the controls menu. It copies the sticks through the flight actions, so
+## it shows the calibration in use; during a calibration step it shows instead the movement
+## that step asks for.
 
 
 enum Stick {RIGHT_VERTICAL = 1, RIGHT_HORIZONTAL, LEFT_VERTICAL, LEFT_HORIZONTAL}
+## Same order as Controls.FLIGHT_CHANNELS and the calibration steps.
 enum Axis {THROTTLE, YAW, PITCH, ROLL}
 enum Mode {MODE_1, MODE_2, MODE_3, MODE_4}
 
@@ -13,40 +17,58 @@ var mode: int = Mode.MODE_2
 
 @onready var skeleton := $RadioTransmitter/Armature/Skeleton3D as Skeleton3D
 var accept_input := true
+var _hint: Tween = null
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventJoypadMotion and accept_input:
-		var stick := -1
-		var axis := Vector3.ZERO
-		var value := 0.0
-		if event.is_action("throttle_up") or event.is_action("throttle_down"):
-			stick = get_stick(Axis.THROTTLE)
-			axis = Vector3.RIGHT
-			value = event.get_action_strength("throttle_down") - event.get_action_strength("throttle_up")
-		elif event.is_action("yaw_left") or event.is_action("yaw_right"):
-			stick = get_stick(Axis.YAW)
-			axis = Vector3.FORWARD
-			value = event.get_action_strength("yaw_right") - event.get_action_strength("yaw_left")
-		elif event.is_action("pitch_up") or event.is_action("pitch_down"):
-			stick = get_stick(Axis.PITCH)
-			axis = Vector3.RIGHT
-			value = event.get_action_strength("pitch_up") - event.get_action_strength("pitch_down")
-		elif event.is_action("roll_left") or event.is_action("roll_right"):
-			stick = get_stick(Axis.ROLL)
-			axis = Vector3.FORWARD
-			value = event.get_action_strength("roll_right") - event.get_action_strength("roll_left")
-		if stick > -1:
-			var angle := get_stick_angle(value)
-			skeleton.set_bone_global_pose_override(stick,
-					skeleton.get_bone_global_pose(skeleton.get_bone_parent(stick)) \
-					* skeleton.get_bone_rest(stick) \
-					* Transform3D.IDENTITY.rotated(axis, angle), 1.0, true)
-			skeleton.force_update_bone_child_transform(stick)
+	if not event is InputEventJoypadMotion or not accept_input:
+		return
+	# Vertical sticks: positive is down. Horizontal sticks: positive is right.
+	if event.is_action("throttle_up") or event.is_action("throttle_down"):
+		set_channel(Axis.THROTTLE,
+				event.get_action_strength("throttle_down") - event.get_action_strength("throttle_up"))
+	elif event.is_action("yaw_left") or event.is_action("yaw_right"):
+		set_channel(Axis.YAW,
+				event.get_action_strength("yaw_right") - event.get_action_strength("yaw_left"))
+	elif event.is_action("pitch_up") or event.is_action("pitch_down"):
+		set_channel(Axis.PITCH,
+				event.get_action_strength("pitch_up") - event.get_action_strength("pitch_down"))
+	elif event.is_action("roll_left") or event.is_action("roll_right"):
+		set_channel(Axis.ROLL,
+				event.get_action_strength("roll_right") - event.get_action_strength("roll_left"))
 
 
-func get_stick_angle(value: float) -> float:
-	return deg_to_rad(MAX_ANGLE * value)
+## Tilts the stick of `channel`: -1 to 1, positive down or right.
+func set_channel(channel: int, value: float) -> void:
+	var stick := get_stick(channel)
+	if stick < 0:
+		return
+	var vertical := stick == Stick.LEFT_VERTICAL or stick == Stick.RIGHT_VERTICAL
+	var axis := Vector3.RIGHT if vertical else Vector3.FORWARD
+	skeleton.set_bone_pose_rotation(stick, Quaternion(axis, deg_to_rad(MAX_ANGLE * value)))
+
+
+## Plays in a loop the movement of a calibration step (see CalibrationMenu.Step). Any other
+## step, the review or -1 (closed), goes back to copying the sticks.
+func show_calibration_step(step: int) -> void:
+	if _hint:
+		_hint.kill()
+		_hint = null
+	for channel in Axis.size():
+		set_channel(channel, 0.0)
+	accept_input = step < 0 or step >= Axis.size()
+	if accept_input:
+		return
+	# Throttle and pitch are asked up (negative), yaw and roll right (positive)
+	var target := -1.0 if step == Axis.THROTTLE or step == Axis.PITCH else 1.0
+	var move := func(value: float) -> void: set_channel(step, value)
+	_hint = create_tween().set_loops()
+	var _step1 := _hint.tween_interval(0.3)
+	var _step2 := _hint.tween_method(move, 0.0, target, 0.45) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var _step3 := _hint.tween_interval(0.6)
+	var _step4 := _hint.tween_method(move, target, 0.0, 0.35) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 
 
 func get_stick(axis: int) -> int:
@@ -92,155 +114,3 @@ func get_stick(axis: int) -> int:
 				Axis.ROLL:
 					return Stick.LEFT_HORIZONTAL
 	return -1
-
-
-func set_left_stick_horizontal(value: float) -> void:
-	var angle := get_stick_angle(value)
-	skeleton.set_bone_pose(Stick.LEFT_HORIZONTAL, Transform3D.IDENTITY.rotated(Vector3.FORWARD, angle))
-
-
-func set_left_stick_vertical(value: float) -> void:
-	var angle := get_stick_angle(value)
-	skeleton.set_bone_pose(Stick.LEFT_VERTICAL, Transform3D.IDENTITY.rotated(Vector3.RIGHT, angle))
-
-
-func set_right_stick_horizontal(value: float) -> void:
-	var angle := get_stick_angle(value)
-	skeleton.set_bone_pose(Stick.RIGHT_HORIZONTAL, Transform3D.IDENTITY.rotated(Vector3.FORWARD, angle))
-
-
-func set_right_stick_vertical(value: float) -> void:
-	var angle := get_stick_angle(value)
-	skeleton.set_bone_pose(Stick.RIGHT_VERTICAL, Transform3D.IDENTITY.rotated(Vector3.RIGHT, angle))
-
-
-func set_throttle_stick(value: float) -> void:
-	if mode == Mode.MODE_1 or mode == Mode.MODE_3:
-		set_right_stick_vertical(value)
-	else:
-		set_left_stick_vertical(value)
-
-
-func set_yaw_stick(value: float) -> void:
-	if mode == Mode.MODE_1 or mode == Mode.MODE_2:
-		set_left_stick_horizontal(value)
-	else:
-		set_right_stick_horizontal(value)
-
-
-func set_pitch_stick(value: float) -> void:
-	if mode == Mode.MODE_1 or mode == Mode.MODE_3:
-		set_left_stick_vertical(value)
-	else:
-		set_right_stick_vertical(value)
-
-
-func set_roll_stick(value: float) -> void:
-	if mode == Mode.MODE_1 or mode == Mode.MODE_2:
-		set_right_stick_horizontal(value)
-	else:
-		set_left_stick_horizontal(value)
-
-
-func play_animation(_calibration_step: int) -> void:
-	pass
-#	var tween := get_tree().create_tween()
-#	tween.set_loops(0)
-#	match calibration_step:
-#		0:
-#			tween.repeat = false
-#			tween.interpolate_method(self, "set_left_stick_horizontal", 0, -1,
-#					0.5, Tween.TRANS_CUBIC,Tween.EASE_IN_OUT)
-#			tween.interpolate_method(self, "set_left_stick_vertical", 0, -1,
-#					0.5, Tween.TRANS_CUBIC,Tween.EASE_IN_OUT)
-#			tween.interpolate_method(self, "set_right_stick_horizontal", 0, 1,
-#					0.5, Tween.TRANS_CUBIC,Tween.EASE_IN_OUT)
-#			tween.interpolate_method(self, "set_right_stick_vertical", 0, -1,
-#					0.5, Tween.TRANS_CUBIC,Tween.EASE_IN_OUT)
-#			var _discard = tween.tween_all_completed.connect(loop_stick_animation)
-#		1:
-#			tween.interpolate_method(self, "set_left_stick_horizontal", 0, 0,
-#					0.5, Tween.TRANS_CUBIC,Tween.EASE_IN_OUT)
-#			tween.interpolate_method(self, "set_left_stick_vertical", 0, 0,
-#					0.5, Tween.TRANS_CUBIC,Tween.EASE_IN_OUT)
-#			tween.interpolate_method(self, "set_right_stick_horizontal", 0, 0,
-#					0.5, Tween.TRANS_CUBIC,Tween.EASE_IN_OUT)
-#			tween.interpolate_method(self, "set_right_stick_vertical", 0, 0,
-#					0.5, Tween.TRANS_CUBIC,Tween.EASE_IN_OUT)
-#		2:
-#			tween.interpolate_method(self, "set_throttle_stick", 0, -1,
-#					0.5, Tween.TRANS_CUBIC,Tween.EASE_IN_OUT)
-#		3:
-#			tween.interpolate_method(self, "set_throttle_stick", -1, 1,
-#					0.5, Tween.TRANS_CUBIC,Tween.EASE_IN_OUT)
-#		4:
-#			tween.interpolate_method(self, "set_throttle_stick", 1, 0,
-#					0.5, Tween.TRANS_CUBIC,Tween.EASE_IN_OUT)
-#		5:
-#			set_throttle_stick(0)
-#			tween.interpolate_method(self, "set_yaw_stick", 0, -1,
-#					0.5, Tween.TRANS_CUBIC,Tween.EASE_IN_OUT)
-#		6:
-#			tween.interpolate_method(self, "set_yaw_stick", -1, 1,
-#					0.5, Tween.TRANS_CUBIC,Tween.EASE_IN_OUT)
-#		7:
-#			tween.interpolate_method(self, "set_yaw_stick", 1, 0,
-#					0.5, Tween.TRANS_CUBIC,Tween.EASE_IN_OUT)
-#		8:
-#			set_yaw_stick(0)
-#			tween.interpolate_method(self, "set_pitch_stick", 0, -1,
-#					0.5, Tween.TRANS_CUBIC,Tween.EASE_IN_OUT)
-#		9:
-#			tween.interpolate_method(self, "set_pitch_stick", -1, 1,
-#					0.5, Tween.TRANS_CUBIC,Tween.EASE_IN_OUT)
-#		10:
-#			tween.interpolate_method(self, "set_pitch_stick", 1, 0,
-#					0.5, Tween.TRANS_CUBIC,Tween.EASE_IN_OUT)
-#		11:
-#			set_pitch_stick(0)
-#			tween.interpolate_method(self, "set_roll_stick", 0, -1,
-#					0.5, Tween.TRANS_CUBIC,Tween.EASE_IN_OUT)
-#		12:
-#			tween.interpolate_method(self, "set_roll_stick", -1, 1,
-#					0.5, Tween.TRANS_CUBIC,Tween.EASE_IN_OUT)
-#		13:
-#			tween.interpolate_method(self, "set_roll_stick", 1, 0,
-#					0.5, Tween.TRANS_CUBIC,Tween.EASE_IN_OUT)
-#		_:
-#			set_roll_stick(0)
-#	tween.start()
-
-
-func loop_stick_animation() -> void:
-#	tween_loop += 1
-#	match tween_loop:
-#		1:
-#			tween.interpolate_method(self, "set_left_stick_horizontal", -1, 1,
-#					0.5, Tween.TRANS_CUBIC,Tween.EASE_IN_OUT)
-#			tween.interpolate_method(self, "set_right_stick_horizontal", 1, -1,
-#					0.5, Tween.TRANS_CUBIC,Tween.EASE_IN_OUT)
-#		2:
-#			tween.interpolate_method(self, "set_left_stick_vertical", -1, 1,
-#					0.5, Tween.TRANS_CUBIC,Tween.EASE_IN_OUT)
-#			tween.interpolate_method(self, "set_right_stick_vertical", -1, 1,
-#					0.5, Tween.TRANS_CUBIC,Tween.EASE_IN_OUT)
-#		3:
-#			tween.interpolate_method(self, "set_left_stick_horizontal", 1, -1,
-#					0.5, Tween.TRANS_CUBIC,Tween.EASE_IN_OUT)
-#			tween.interpolate_method(self, "set_right_stick_horizontal", -1, 1,
-#					0.5, Tween.TRANS_CUBIC,Tween.EASE_IN_OUT)
-#		4:
-#			tween.interpolate_method(self, "set_left_stick_vertical", 1, -1,
-#					0.5, Tween.TRANS_CUBIC,Tween.EASE_IN_OUT)
-#			tween.interpolate_method(self, "set_right_stick_vertical", 1, -1,
-#					0.5, Tween.TRANS_CUBIC,Tween.EASE_IN_OUT)
-#			tween_loop = 0
-#	tween.start()
-	pass
-
-
-func _on_calibration_step_changed(_step: int) -> void:
-#	if step == 1:
-#		tween.tween_all_completed.disconnect(loop_stick_animation)
-#	play_animation(step)
-	pass

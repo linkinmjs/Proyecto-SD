@@ -114,7 +114,8 @@ func _on_option_selected(_idx: int) -> void:
 
 
 func _on_range_changed(_value: float, range_control: Range) -> void:
-	if not range_control.is_visible_in_tree():
+	# Indicators (an axis bar, a hold progress) change by themselves: they are `ui_silent`
+	if not range_control.is_visible_in_tree() or range_control.has_meta(&"ui_silent"):
 		return
 	var hovered := range_control.get_global_rect().has_point(range_control.get_global_mouse_position())
 	if range_control.has_focus() or hovered or _focus_inside(range_control):

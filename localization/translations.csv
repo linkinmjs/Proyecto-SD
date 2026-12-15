@@ -6,25 +6,25 @@ AUD_SKATE,Patineta,Skateboard
 AUD_SUBTITLE,Volumen general y por grupo de sonidos,Overall and per group volume
 AUD_TITLE,Audio,Audio
 AUD_UI,Interfaz,Interface
+CAL_CHANNEL_PITCH,Pitch,Pitch
+CAL_CHANNEL_ROLL,Roll,Roll
+CAL_CHANNEL_THROTTLE,Acelerador,Throttle
+CAL_CHANNEL_YAW,Yaw,Yaw
+CAL_HINT,Mantené el stick ahí hasta que se llene la barra. El transmisor muestra cuál mover.,Hold the stick there until the bar fills up. The transmitter shows which one to move.
+CAL_INVERT,Invertir,Invert
+CAL_NO_CONTROLLER,Conectá un mando o una radio para calibrar.,Connect a gamepad or a radio to calibrate.
+CAL_RETRY,Repetir,Start over
+CAL_REVIEW,Probá los sticks,Try the sticks
+CAL_REVIEW_HINT,"Tienen que seguir a tus sticks. Si alguno va al revés, invertilo.","They should follow your sticks. If one goes the wrong way, invert it."
+CAL_SAVE,Guardar,Save
 CAL_SAVE_ERROR,No se pudo guardar la calibración en el archivo de configuración.,Could not save the calibration data to the configuration file.
-CAL_STEP_CENTER,Centrá los sticks,Center the sticks
-CAL_STEP_CORNERS,Llevá los sticks a las esquinas,Move the sticks to the corners
-CAL_STEP_PITCH_CENTER,Pitch al centro,Center pitch
-CAL_STEP_PITCH_DOWN,Pitch abajo,Pitch down
-CAL_STEP_PITCH_UP,Pitch arriba,Pitch up
-CAL_STEP_ROLL_CENTER,Roll al centro,Center roll
-CAL_STEP_ROLL_LEFT,Roll a la izquierda,Roll left
-CAL_STEP_ROLL_RIGHT,Roll a la derecha,Roll right
-CAL_STEP_THROTTLE_CENTER,Acelerador al centro,Center the throttle
-CAL_STEP_THROTTLE_DOWN,Acelerador abajo,Throttle down
-CAL_STEP_THROTTLE_UP,Acelerador arriba,Throttle up
-CAL_STEP_YAW_CENTER,Yaw al centro,Center yaw
-CAL_STEP_YAW_LEFT,Yaw a la izquierda,Yaw left
-CAL_STEP_YAW_RIGHT,Yaw a la derecha,Yaw right
-CAL_SUCCESS,Calibración completa,Calibration successful
+CAL_STEP_COUNT,Paso %d de %d,Step %d of %d
+CAL_STEP_PITCH,Pitch: empujá el stick derecho hacia arriba,Pitch: push the right stick up
+CAL_STEP_ROLL,Roll: llevá el stick derecho a la derecha,Roll: push the right stick to the right
+CAL_STEP_THROTTLE,Acelerador: subí el stick izquierdo del todo,Throttle: push the left stick all the way up
+CAL_STEP_YAW,Yaw: llevá el stick izquierdo a la derecha,Yaw: push the left stick to the right
 CAL_TITLE,Calibrando…,Calibrating…
 CAL_TITLE_DEVICE,Calibrando %s…,Calibrating %s…
-CAL_WRONG_DEVICE,Mové los ejes de %s.,Please move the axes of %s.
 CTRL_ACTION_ALTITUDE_HOLD,Mantener altura,Altitude hold
 CTRL_ACTION_ARM_HOLD,Armar (mantener),Arm (hold)
 CTRL_ACTION_ARM_TOGGLE,Armar (alternar),Arm (toggle)
