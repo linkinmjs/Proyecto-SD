@@ -1,0 +1,168 @@
+[gd_scene format=3 uid="uid://cdihf8jlkmulq"]
+
+[ext_resource type="Script" uid="uid://dkhe6pl6kwr6v" path="res://gui/options_menu/game_settings_menu.gd" id="2"]
+[ext_resource type="PackedScene" uid="uid://be6l02nphlj5e" path="res://gui/options_menu/hud_config.tscn" id="3"]
+
+[node name="GameSettingsMenu" type="MarginContainer"]
+process_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("2")
+
+[node name="PanelContainer" type="PanelContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_type_variation = &"Card"
+
+[node name="VBoxContainer" type="VBoxContainer" parent="PanelContainer"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="PanelContainer/VBoxContainer"]
+layout_mode = 2
+theme_type_variation = &"TitleLabel"
+text = "GAME_TITLE"
+
+[node name="TabContainer" type="TabContainer" parent="PanelContainer/VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+current_tab = 0
+
+[node name="Gameplay" type="VBoxContainer" parent="PanelContainer/VBoxContainer/TabContainer"]
+layout_mode = 2
+theme_override_constants/separation = 14
+metadata/_tab_index = 0
+
+[node name="SectionInterface" type="Label" parent="PanelContainer/VBoxContainer/TabContainer/Gameplay"]
+layout_mode = 2
+theme_type_variation = &"SectionLabel"
+text = "GAME_SECTION_INTERFACE"
+
+[node name="LanguageRow" type="HBoxContainer" parent="PanelContainer/VBoxContainer/TabContainer/Gameplay"]
+custom_minimum_size = Vector2(900, 0)
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_constants/separation = 24
+
+[node name="LanguageLabel" type="Label" parent="PanelContainer/VBoxContainer/TabContainer/Gameplay/LanguageRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "GAME_LANGUAGE"
+
+[node name="LanguageOptions" type="OptionButton" parent="PanelContainer/VBoxContainer/TabContainer/Gameplay/LanguageRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+
+[node name="NavRow" type="HBoxContainer" parent="PanelContainer/VBoxContainer/TabContainer/Gameplay"]
+custom_minimum_size = Vector2(900, 0)
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_constants/separation = 24
+
+[node name="NavLabel" type="Label" parent="PanelContainer/VBoxContainer/TabContainer/Gameplay/NavRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "GAME_STICK_NAVIGATION"
+
+[node name="NavOptions" type="OptionButton" parent="PanelContainer/VBoxContainer/TabContainer/Gameplay/NavRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+
+[node name="NavHelp" type="Label" parent="PanelContainer/VBoxContainer/TabContainer/Gameplay"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(900, 0)
+layout_mode = 2
+size_flags_horizontal = 0
+theme_type_variation = &"CaptionLabel"
+text = "GAME_STICK_NAVIGATION_HELP_BETAFLIGHT"
+autowrap_mode = 3
+
+[node name="SectionPlayer" type="Label" parent="PanelContainer/VBoxContainer/TabContainer/Gameplay"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_type_variation = &"SectionLabel"
+text = "GAME_SECTION_PLAYER"
+vertical_alignment = 2
+
+[node name="MouseRow" type="HBoxContainer" parent="PanelContainer/VBoxContainer/TabContainer/Gameplay"]
+custom_minimum_size = Vector2(900, 0)
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_constants/separation = 24
+
+[node name="MouseLabel" type="Label" parent="PanelContainer/VBoxContainer/TabContainer/Gameplay/MouseRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "GAME_MOUSE_SENSITIVITY"
+
+[node name="MouseValue" type="Label" parent="PanelContainer/VBoxContainer/TabContainer/Gameplay/MouseRow"]
+unique_name_in_owner = true
+auto_translate_mode = 2
+custom_minimum_size = Vector2(60, 0)
+layout_mode = 2
+text = "0.08"
+horizontal_alignment = 2
+
+[node name="MouseSlider" type="HSlider" parent="PanelContainer/VBoxContainer/TabContainer/Gameplay/MouseRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(276, 0)
+layout_mode = 2
+size_flags_vertical = 4
+
+[node name="SectionScenery" type="Label" parent="PanelContainer/VBoxContainer/TabContainer/Gameplay"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_type_variation = &"SectionLabel"
+text = "GAME_SECTION_SCENERY"
+vertical_alignment = 2
+
+[node name="SkyRow" type="HBoxContainer" parent="PanelContainer/VBoxContainer/TabContainer/Gameplay"]
+custom_minimum_size = Vector2(900, 0)
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_constants/separation = 24
+
+[node name="SkyLabel" type="Label" parent="PanelContainer/VBoxContainer/TabContainer/Gameplay/SkyRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "GAME_SKY"
+
+[node name="SkyOptions" type="OptionButton" parent="PanelContainer/VBoxContainer/TabContainer/Gameplay/SkyRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+
+[node name="SkyHelp" type="Label" parent="PanelContainer/VBoxContainer/TabContainer/Gameplay"]
+custom_minimum_size = Vector2(900, 0)
+layout_mode = 2
+size_flags_horizontal = 0
+theme_type_variation = &"CaptionLabel"
+text = "GAME_SKY_HELP"
+autowrap_mode = 3
+
+[node name="HUD" type="VBoxContainer" parent="PanelContainer/VBoxContainer/TabContainer"]
+visible = false
+layout_mode = 2
+metadata/_tab_index = 1
+
+[node name="HUDConfig" parent="PanelContainer/VBoxContainer/TabContainer/HUD" instance=ExtResource("3")]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Footer" type="HBoxContainer" parent="PanelContainer/VBoxContainer"]
+layout_mode = 2
+alignment = 2
+
+[node name="ButtonBack" type="Button" parent="PanelContainer/VBoxContainer/Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"GhostButton"
+text = "UI_BACK"

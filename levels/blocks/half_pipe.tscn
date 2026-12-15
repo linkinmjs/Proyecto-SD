@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://levels/blocks/half_pipe.gd" id="1_script"]
+[ext_resource type="Material" path="res://assets/materials/greybox_purple.tres" id="2_mat"]
+
+[node name="HalfPipe" type="CSGPolygon3D"]
+use_collision = true
+collision_layer = 136
+collision_mask = 0
+smooth_faces = true
+material = ExtResource("2_mat")
+script = ExtResource("1_script")
+segments = 32
+
+[node name="Sign" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6, -5)
+billboard = 1
+pixel_size = 0.01
+text = "HALF-PIPE"
+font_size = 96
+outline_size = 24

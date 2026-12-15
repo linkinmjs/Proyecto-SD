@@ -1,0 +1,1184 @@
+class_name Player
+extends CharacterBody3D
+
+# =========================
+# Core State / Flags
+# =========================
+var player_fall_off: bool = false
+var player_is_tricking: bool = false
+
+var input_direction: Vector3 = Vector3.ZERO
+var is_running: bool = false
+# Lo manejan Crouch.sm_enter/sm_exit: sigue en true aunque se suelte la tecla bajo un techo
+var is_crouching: bool = false
+
+# Debug: si está activo, ni los choques ni los trucos sin terminar tumban al jugador
+var debug_disable_falls: bool = false
+# Falso mientras la vista está en el dron (visor FPV puesto): el jugador no lee teclado ni mouse,
+# pero su física sigue corriendo. Lo maneja set_view_active().
+var input_enabled: bool = true
+# Punto al que vuelve el jugador con respawn() (se toma de la posición inicial)
+var respawn_transform: Transform3D
+
+# Superficie: los escribe SkateGroundPhysics en cada tick de piso
+var vert_weight: float = 0.0        # 0 = plano (modelo del spec), 1 = vert (gravedad tangencial)
+var surface_angle_deg: float = 0.0
+# Normal del piso suavizada: up_direction, snap y cámara. Las fuerzas usan la normal cruda.
+var surface_normal_smoothed: Vector3 = Vector3.UP
+# 1 mientras se está en contacto con geometría marcada (capa "vert", o "wallride" con el ride activo)
+var vert_flag_weight: float = 0.0
+var on_vert_surface: bool = false
+const VERT_LAYER_BIT := 1 << 3      # capa 4 "vert": transiciones, se patinan desde el piso
+const WALLRIDE_LAYER_BIT := 1 << 4  # capa 5 "wallride": muros, solo desde el aire
+const VERT_PROBE_LENGTH := 1.0      # desde el centro de la cápsula (0.91) hasta 9 cm bajo los pies
+var skate_physics: SkateGroundPhysics
+const FLOOR_SNAP_LENGTH := 0.4      # probar 0.2–0.8
+const FOOT_FLOOR_MAX_ANGLE_DEG := 45.0
+
+# =========================
+# Tuneables (editables en vivo desde DebugTools)
+# =========================
+@export var WALK_SPEED: float = 3.0
+@export var SPRINT_SPEED: float = 8.0
+@export var FOOT_JUMP_FORCE: float = 5.0  # TODO: probar 3.5–5.5 según feeling
+
+@export var MOUSE_SENSITIVITY: float = 0.08
+@export var CAMERA_SURFACE_FOLLOW: float = 0.5      # 0 = horizonte fijo, 1 = la vista sigue la normal entera
+@export var CAMERA_TILT_SMOOTH: float = 8.0
+## Fracción de la velocidad que se corrige en cada tick a pie, medida a 60 ticks por segundo.
+## Los estados usan `foot_friction(delta)`, que da el mismo frenado a cualquier tick de física.
+const FRICTION := 0.1
+@export var GRAVITY: float = 10.0
+
+# Bob variables
+const BOB_FREQ := 2.0
+const BOB_AMP := 0.08
+var t_bob: float = 0.0
+
+# Fov variables
+const BASE_FOV := 75.0
+const FOV_CHANGE := 1.5
+
+# =========================
+# Air control (movement)
+# =========================
+@export var AIR_ACCEL_FOOT: float = 18.0          # aceleración horizontal en aire (a pie)
+@export var AIR_ACCEL_SKATE: float = 12.0         # aceleración horizontal en aire (en skate)
+@export var AIR_CTRL_FACTOR_FOOT: float = 0.85    # % de (walk/sprint) que podés "recuperar" en aire
+@export var AIR_CTRL_FACTOR_SKATE: float = 0.35   # % de (SKATE_MAX_FLAT_SPEED) que podés "recuperar" en aire
+@export var AIR_DRAG_NO_INPUT: float = 0.0        # si querés que pierda velocidad sin input (0 = sin drag)
+
+# =========================
+# Skate air tilt (visual)
+# =========================
+@export var AIR_NOSE_UP_DEG: float = 50.0         # trompa arriba al subir
+@export var AIR_NOSE_DOWN_DEG: float = 80.0       # trompa abajo al caer
+@export var AIR_VY_REF_UP: float = 6.0            # referencia de vy para tilt (subida)
+@export var AIR_VY_REF_DOWN: float = 12.0         # referencia de vy para tilt (bajada)
+
+@export var LAND_TAIL_UP_KICK_DEG: float = 50.0   # "golpe" al tocar piso (cola arriba)
+@export var PITCH_KICK_DECAY: float = 14.0        # qué tan rápido vuelve a 0
+
+var _pitch_kick_rad: float = 0.0
+
+# =========================
+# Crouch Parameters
+# =========================
+const STAND_HEIGHT: float = 1.8
+const CROUCH_HEIGHT: float = 1.2 # Suficiente para pasar obstáculos bajos
+const TWEEN_CROUCH_TIME: float = 0.2
+var _crouch_tween: Tween
+
+# =========================
+# Nodes
+# =========================
+@onready var tilt: Node3D = $Tilt                   # inclinación parcial de la vista con la superficie
+@onready var head: Node3D = $Tilt/Head              # yaw del mouse
+@onready var camera: Camera3D = $Tilt/Head/Camera3D # pitch del mouse
+@onready var skate_pivot: Node3D = $Skate
+@onready var skate_visual: Node3D = $Skate/Skateboard
+@onready var mesh: MeshInstance3D = $MeshInstance3D
+@onready var shaker: Node3D = $Tilt/Head/Shaker
+@onready var mesh_instance: MeshInstance3D = $MeshInstance3D
+@onready var collision_shape: CollisionShape3D = $CollisionShape3D
+@onready var head_check: ShapeCast3D = $HeadCheck
+@onready var vert_probe: RayCast3D = $VertProbe
+@onready var grind_sensor: Area3D = $GrindSensor
+
+# Audios
+@onready var skating: AudioStreamPlayer3D = $Sfx/Skating
+@onready var skating_jump_start: AudioStreamPlayer3D = $Sfx/SkatingJumpStart
+@onready var skating_jump_end: AudioStreamPlayer3D = $Sfx/SkatingJumpEnd
+@onready var slide_start: AudioStreamPlayer3D = $Sfx/SlideStart
+@onready var slide_mid: AudioStreamPlayer3D = $Sfx/SlideMid
+@onready var slide_end: AudioStreamPlayer3D = $Sfx/SlideEnd
+@onready var rotate: AudioStreamPlayer3D = $Sfx/Rotate
+
+# HUD
+@onready var hud_speed_label: Label = $CanvasLayer/HUD/SpeedContainer/SpeedHudLabel
+@onready var hud_speed_bar: ProgressBar = $CanvasLayer/HUD/SpeedContainer/SpeedBar
+@onready var hud_board_status: Label = $CanvasLayer/HUD/BoardStatus
+
+# =========================
+# Exports
+# =========================
+@export var speed_lbl: Label
+@export var player_state_machine: StateMachinePlayer
+# Shake tuning
+@export var fall_off_shake_intensity: float = 3.0
+@export var fall_off_shake_duration: float = 1.5
+@export var SKATE_CAP_CHANGE_RATE: float = 4.0 #probar 6..14
+
+
+# Skateboarding variables
+var skate_max_speed_current: float = 10.0
+var on_board: bool = false
+const WALK_SPEED_BOARDING := 5.0
+const SPRINT_SPEED_BOARDING := 12.0
+var has_board_equipped: bool = true
+var ignore_jump_once: bool = false
+
+var _skate_pivot_rest: Transform3D
+var _skate_visual_rest: Transform3D
+var _skate_visual_rest_scale: Vector3
+
+@export var SKATE_MAX_FLAT_SPEED: float = 10.0
+@export var SKATE_MAX_SPRINT_SPEED: float = 16.0
+@export var SKATE_PUSH_ACCEL: float = 22.0
+@export var SKATE_ROLL_FRICTION: float = 4.0
+@export var SKATE_SLOPE_ACCEL: float = 30.0
+@export var SKATE_MAX_PUSH_SLOPE_DEG: float = 20.0
+
+# Pendientes (skate parado/sprint)
+@export var SKATE_MIN_UPHILL_SPEED: float = 3.0     # piso de velocidad en pendiente
+
+# Downhill mode (crouch en skate)
+@export var SKATE_DOWNHILL_MAX_SPEED: float = 18.0
+@export var DOWNHILL_LATERAL_FACTOR: float = 0.5   # % de vel. máx como lateral máx
+@export var DOWNHILL_LATERAL_ACCEL: float = 8.0     # aceleración lateral en downhill
+
+# =========================
+# Vert (transiciones curvas: half-pipe, quarters, bowls)
+# =========================
+@export var VERT_ANGLE_DEG: float = 35.0            # en superficies sin marcar: ángulo donde manda la gravedad tangencial
+@export var VERT_BLEND_DEG: float = 10.0            # ancho del blend con el modelo plano
+@export var VERT_FLAG_MIN_ANGLE_DEG: float = 4.0    # en superficies "vert": por debajo de este ángulo (deck, pie) modelo plano
+@export var VERT_GRAVITY_SCALE: float = 1.0
+@export var VERT_MAX_SPEED: float = 18.0
+@export var VERT_FRICTION_FACTOR: float = 0.25      # fricción de rodadura en superficies vert (× la base)
+@export var VERT_STEER_FACTOR: float = 0.5          # carving lateral en la pared (× el normal)
+@export var VERT_FLOOR_MAX_ANGLE_DEG: float = 85.0  # floor_max_angle en superficies "vert" (contra la normal suavizada)
+@export var SKATE_FLOOR_MAX_ANGLE_DEG: float = 70.0 # floor_max_angle en el resto del terreno en skate (contra UP: rampas sí, paredes no)
+@export var SURFACE_NORMAL_SMOOTH: float = 20.0     # suavizado de la normal para up_direction/cámara
+@export var AIR_UP_DECAY: float = 4.0               # cuánto tarda up_direction en volver a UP en el aire
+@export var VERT_LIP_RELEASE_VY: float = 2.0        # vy subiendo a partir de la cual no hay snap (salida por el labio)
+@export var VERT_ENERGY_KEEP: float = 1.0           # cuánta velocidad se devuelve tras cada cara del trimesh
+@export var VERT_JUMP_ALONG_NORMAL: float = 1.0     # 0 = salto vertical, 1 = salto a lo largo de la normal
+
+# =========================
+# Grind (rieles: estado Grind + GrindRail)
+# =========================
+@export var GRIND_SNAP_HEIGHT: float = 0.6          # pies hasta este alto por encima del riel
+@export var GRIND_SNAP_HEIGHT_BELOW: float = 0.15   # o hasta esto por debajo
+@export var GRIND_SNAP_RADIUS: float = 0.45         # distancia horizontal máxima al riel
+@export var GRIND_SNAP_MAX_VY: float = 0.5          # solo cayendo (o cerca del ápice)
+@export var GRIND_MIN_SPEED: float = 4.0
+@export var GRIND_FRICTION: float = 0.6
+@export var GRIND_GRAVITY_SCALE: float = 1.0        # rieles inclinados: bajar acelera, subir frena
+@export var GRIND_JUMP_UP: float = 5.0
+@export var GRIND_JUMP_FORWARD: float = 1.0
+@export var GRIND_EXIT_MIN_SPEED: float = 1.0
+@export var GRIND_REENTER_COOLDOWN: float = 0.25
+@export var GRIND_FEET_OFFSET: float = 0.02
+var grinding: bool = false
+var grind_cooldown: float = 0.0
+signal grind_started(rail: GrindRail)
+signal grind_ended
+
+# Jump charge variables (consumidas por InAir.sm_enter)
+@export var MAX_JUMP_VELOCITY: float = 6.5
+@export var MIN_JUMP_VELOCITY: float = 2.0
+var jump_velocity: float = 0.0
+@export var jump_charge_velocity: float = 13.0
+
+# Coyote time
+@export var COYOTE_TIME: float = 0.2
+var _coyote_timer: float = 0.0
+var _was_on_floor: bool = false
+var _jumped: bool = false  # para no activar coyote al saltar
+
+# Collision fall detection
+@export var COLLISION_FALL_SPEED: float = 8.0
+@export var COLLISION_FALL_RATIO: float = 0.5   # caída si la velocidad 3D queda por debajo de este % tras el choque
+
+# Trick impulse
+@export var TRICK_SPEED_BOOST: float = 1.5
+@export var TRICK_BOOST_DECAY: float = 0.5   # m/s² — a 1.5 boost dura ~3s
+var _trick_boost: float = 0.0
+
+# =========================
+# Wallride (muros de la capa 5; solo se engancha desde el aire)
+# =========================
+@export var WALLRIDE_GRAVITY_SCALE: float = 0.3     # gravedad mientras se patina de costado sobre una pared casi vertical
+@export var WALLRIDE_MIN_ANGLE_DEG: float = 60.0    # desde este ángulo de superficie empieza a contar como wallride
+@export var WALLRIDE_FULL_ANGLE_DEG: float = 80.0
+@export var WALLRIDE_MIN_LATERAL_SPEED: float = 3.0 # velocidad horizontal sobre la pared para el ride pleno
+@export var WALLRIDE_FRICTION_FACTOR: float = 0.25  # × la fricción base
+@export var WALLRIDE_JUMP_UP_MIX: float = 0.5       # 0 = saltar perpendicular a la pared, 1 = recto hacia arriba
+@export var WALLRIDE_CAMERA_FOLLOW: float = 0.3     # inclinación de la vista durante el ride
+@export var WALLRIDE_REENTER_COOLDOWN: float = 0.25
+var wallride_active: bool = false   # el muro tocado cuenta como piso hasta tocar piso común o saltar
+var wallride_weight: float = 0.0    # 0..1: de costado sobre pared marcada (lo escribe SkateGroundPhysics)
+var _wallride_cooldown: float = 0.0
+var _wallride_sound_on: bool = false
+
+# Aterrizaje: la velocidad tangencial se conserva; el peso se transmite con cámara
+@export var LANDING_SHAKE_PER_MS: float = 0.15     # shake por cada m/s de impacto contra la superficie
+@export var LANDING_DIP_PER_MS: float = 0.02       # metros que baja la cámara por cada m/s de impacto
+@export var LANDING_DIP_MAX: float = 0.25
+@export var LANDING_DIP_RECOVER: float = 1.0       # m/s con los que la cámara vuelve
+@export var LANDING_MIN_IMPACT: float = 2.0        # por debajo no hay feedback
+var _landing_dip: float = 0.0
+
+# Jump charge feedback
+@export var jump_charge_shake_intensity: float = 0.5
+@export var charge_flash_color: Color = Color(1.0, 1.0, 0.8, 0.12)
+@export var charge_crouch_dip: float = -0.15  # cuánto baja la cámara al cargar
+var jump_fully_charged: bool = false
+var _charge_flash: ColorRect
+signal jump_charge_full
+
+
+# Scene instanced when falling
+@export var skate_world_scene: PackedScene
+
+
+# =========================
+# Lifecycle
+# =========================
+func _ready() -> void:
+	add_to_group("player")
+	respawn_transform = global_transform
+	skate_physics = SkateGroundPhysics.new(self)
+	floor_snap_length = FLOOR_SNAP_LENGTH
+	safe_margin = 0.02            # probar 0.01–0.05
+	skate_max_speed_current = SKATE_MAX_FLAT_SPEED
+
+	if skate_world_scene == null:
+		push_warning("Player: skate_world_scene no está asignada. No se podrá spawnear la tabla al caer.")
+		
+	_skate_pivot_rest = skate_pivot.transform
+	_skate_visual_rest = skate_visual.transform
+	_skate_visual_rest_scale = skate_visual.scale
+	# El loop de deslizamiento (grind y wallride) tiene que repetirse
+	if slide_mid.stream is AudioStreamMP3:
+		(slide_mid.stream as AudioStreamMP3).loop = true
+	
+	skate_pivot.visible = false
+	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
+	# La sensibilidad del mouse es un ajuste del juego (Opciones > Juego)
+	_apply_game_settings()
+	GameSettings.game_settings_updated.connect(_apply_game_settings)
+
+	# Overlay de carga completa
+	_charge_flash = ColorRect.new()
+	_charge_flash.color = charge_flash_color
+	_charge_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_charge_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_charge_flash.visible = false
+	$CanvasLayer.add_child(_charge_flash)
+
+
+func _apply_game_settings() -> void:
+	MOUSE_SENSITIVITY = GameSettings.get_mouse_sensitivity()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	# Con el mouse libre (menú de debug abierto) o con la vista en el dron no se mueve la cámara
+	if event is InputEventMouseMotion and input_enabled and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		# Yaw SOLO en Head (no en el cuerpo)
+		head.rotate_y(deg_to_rad(-event.relative.x * MOUSE_SENSITIVITY))
+
+		# Pitch en cámara
+		camera.rotate_x(deg_to_rad(-event.relative.y * MOUSE_SENSITIVITY))
+		camera.rotation.x = clamp(camera.rotation.x, deg_to_rad(-60), deg_to_rad(60))
+
+
+func _process(delta: float) -> void:
+	_update_camera_tilt(delta)
+	_update_hud()
+	_update_charge_flash()
+
+
+## Inclina la vista una fracción del ángulo de la superficie (arco mínimo: sin yaw), suavizado.
+## El mouse sigue girando Head sobre la Y local del Tilt; el horizonte nunca se invierte.
+func _update_camera_tilt(delta: float) -> void:
+	var follow := lerpf(CAMERA_SURFACE_FOLLOW, WALLRIDE_CAMERA_FOLLOW, wallride_weight)
+	var n_cam := Vector3.UP.lerp(surface_normal_smoothed, follow).normalized()
+	var target := Quaternion(Vector3.UP, n_cam)
+	var t := 1.0 - exp(-CAMERA_TILT_SMOOTH * delta)
+	tilt.quaternion = tilt.quaternion.slerp(target, t)
+
+
+func _physics_process(delta: float) -> void:
+	# Antes que los estados (el padre procesa primero): normal suavizada y perfil de piso
+	_update_surface_frame(delta)
+
+	# Determinístico: no dependemos de eventos para sprint / input
+	var target_cap := SKATE_MAX_SPRINT_SPEED if (on_board and is_running) else SKATE_MAX_FLAT_SPEED
+	skate_max_speed_current = move_toward(skate_max_speed_current, target_cap, SKATE_CAP_CHANGE_RATE * delta)
+
+	is_running = action_pressed("sprint")
+
+	# Trick boost decay
+	_trick_boost = move_toward(_trick_boost, 0.0, TRICK_BOOST_DECAY * delta)
+	grind_cooldown = maxf(grind_cooldown - delta, 0.0)
+
+	# Coyote time tracking
+	var on_floor_now := is_on_floor()
+	if _was_on_floor and not on_floor_now and not _jumped:
+		_coyote_timer = COYOTE_TIME
+	if on_floor_now:
+		_coyote_timer = 0.0
+		_jumped = false
+	else:
+		_coyote_timer = maxf(_coyote_timer - delta, 0.0)
+	_was_on_floor = on_floor_now
+
+	_update_input_direction()
+	_update_jump_charge(delta)
+
+	_update_speed_label()
+	
+	## TODO: fix 
+	# Head Bob
+	#t_bob += delta * velocity.length() * float(is_on_floor())
+	#camera.transform.origin = _headbob(t_bob)
+	
+	# FOV
+	var velocity_clamped = clamp(velocity.length(), 0.5, SPRINT_SPEED * 2)
+	var target_fov = BASE_FOV + FOV_CHANGE * velocity_clamped
+	camera.fov = lerp(camera.fov, target_fov, delta * 8.0)
+
+
+# =========================
+# Marco de superficie (surface-following)
+# =========================
+func _update_surface_frame(delta: float) -> void:
+	var contact := _detect_marked_contact()
+	# El wallride termina al tocar piso común o al perder el contacto con el muro
+	if wallride_active and (contact["ground_plain"] or not (contact["wallride"] or contact["vert"])):
+		wallride_active = false
+	on_vert_surface = contact["vert"] or (contact["wallride"] and wallride_active)
+	# Sube al instante (para no frenar con el modelo plano justo tras aterrizar) y baja suave
+	vert_flag_weight = 1.0 if on_vert_surface else move_toward(vert_flag_weight, 0.0, delta * 10.0)
+	_wallride_cooldown = maxf(_wallride_cooldown - delta, 0.0)
+	if grinding or not (on_board and is_on_floor()):
+		wallride_weight = 0.0
+
+	var target := Vector3.UP
+	var in_contact := false
+	if grinding:
+		pass   # sin move_and_slide, el estado de piso es viejo: la vista vuelve a nivel
+	elif is_on_floor():
+		target = get_floor_normal()
+		in_contact = true
+	elif on_vert_surface and is_on_wall():
+		# Tocando una pared marcada desde el aire: apuntar up_direction hacia ella para que cuente como piso
+		target = get_wall_normal()
+		in_contact = true
+
+	if not on_board:
+		surface_normal_smoothed = Vector3.UP
+	else:
+		# En contacto sigue la normal rápido; en el aire vuelve a UP despacio
+		var rate := SURFACE_NORMAL_SMOOTH if in_contact else AIR_UP_DECAY
+		var t := 1.0 - exp(-rate * delta)
+		# nlerp: slerp tira un error con normales casi paralelas
+		surface_normal_smoothed = surface_normal_smoothed.lerp(target, t).normalized()
+	_apply_floor_profile()
+	_update_wallride_sound()
+
+
+## Contactos del último move_and_slide (+ el rayo bajo los pies si está en piso, para el contacto
+## que solo mantiene el snap): {"vert": bool, "wallride": bool, "ground_plain": bool}.
+## ground_plain = collider sin marcar con normal a menos de 45° de UP (piso común).
+func _detect_marked_contact() -> Dictionary:
+	var contact := {"vert": false, "wallride": false, "ground_plain": false}
+	if not on_board:
+		return contact
+	for i in get_slide_collision_count():
+		var col := get_slide_collision(i)
+		var layer := _collider_layer(col.get_collider())
+		if layer & VERT_LAYER_BIT:
+			contact["vert"] = true
+		elif layer & WALLRIDE_LAYER_BIT:
+			contact["wallride"] = true
+		elif col.get_normal().dot(Vector3.UP) > 0.7071:
+			contact["ground_plain"] = true
+	if is_on_floor() and not (contact["vert"] or contact["wallride"]):
+		vert_probe.target_position = -surface_normal_smoothed * VERT_PROBE_LENGTH
+		vert_probe.force_raycast_update()
+		if vert_probe.is_colliding():
+			var layer := _collider_layer(vert_probe.get_collider())
+			if layer & VERT_LAYER_BIT:
+				contact["vert"] = true
+			elif layer & WALLRIDE_LAYER_BIT:
+				contact["wallride"] = true
+	return contact
+
+
+static func _collider_layer(collider: Object) -> int:
+	if collider == null:
+		return 0
+	var layer = collider.get("collision_layer")
+	return int(layer) if layer != null else 0
+
+
+## Solo desde el aire (lo llama InAir tras move_and_slide, sin piso): si el cuerpo tocó un muro
+## de la capa "wallride", ese muro pasa a ser el piso: la normal suavizada salta a la del muro y
+## un snap lo pega. Devuelve true si quedó en piso.
+func try_attach_wallride() -> bool:
+	if not on_board or wallride_active or _wallride_cooldown > 0.0:
+		return false
+	for i in get_slide_collision_count():
+		var col := get_slide_collision(i)
+		if (_collider_layer(col.get_collider()) & WALLRIDE_LAYER_BIT) == 0:
+			continue
+		var n := col.get_normal()
+		if n.dot(Vector3.UP) > 0.7071:
+			continue   # es su cara de arriba, no la pared
+		surface_normal_smoothed = n
+		wallride_active = true
+		on_vert_surface = true
+		vert_flag_weight = 1.0
+		_apply_floor_profile()
+		floor_snap_length = FLOOR_SNAP_LENGTH
+		apply_floor_snap()
+		if is_on_floor():
+			return true
+		wallride_active = false
+		on_vert_surface = false
+		return false
+	return false
+
+
+func _update_wallride_sound() -> void:
+	var want := on_board and not grinding and wallride_weight > 0.5
+	if want and not _wallride_sound_on:
+		_wallride_sound_on = true
+		slide_start.play()
+		slide_mid.play()
+	elif not want and _wallride_sound_on:
+		_wallride_sound_on = false
+		if not grinding:
+			slide_mid.stop()
+			slide_end.play()
+
+
+## A pie: piso clásico (45°, UP). En skate sobre superficie "vert": el piso es cualquier cosa
+## hasta VERT_FLOOR_MAX_ANGLE_DEG contra la normal suavizada (sigue paredes curvas). En el resto
+## del terreno en skate: contra UP hasta SKATE_FLOOR_MAX_ANGLE_DEG (rampas empinadas sí, paredes no).
+func _apply_floor_profile() -> void:
+	if not on_board:
+		up_direction = Vector3.UP
+		floor_max_angle = deg_to_rad(FOOT_FLOOR_MAX_ANGLE_DEG)
+		floor_stop_on_slope = true
+	elif on_vert_surface:
+		up_direction = surface_normal_smoothed
+		floor_max_angle = deg_to_rad(VERT_FLOOR_MAX_ANGLE_DEG)
+		floor_stop_on_slope = false
+	else:
+		up_direction = Vector3.UP
+		floor_max_angle = deg_to_rad(SKATE_FLOOR_MAX_ANGLE_DEG)
+		# true: evita saltitos de un tick subiendo rampas con velocidad tangencial; no bloquea la
+		# gravedad tangencial (solo frena velocidades que apuntan recto hacia abajo)
+		floor_stop_on_slope = true
+
+
+# =========================
+# Coyote time
+# =========================
+func can_coyote_jump() -> bool:
+	return _coyote_timer > 0.0
+
+func consume_coyote_jump() -> void:
+	_coyote_timer = 0.0
+	_jumped = true
+
+func mark_jumped() -> void:
+	_jumped = true
+	_coyote_timer = 0.0
+
+
+# =========================
+# Input / Movement helpers
+# =========================
+## Lectura de acciones del jugador. Todo el código del jugador pasa por acá (y no por Input
+## directo) para que la entrada se pueda apagar mientras la vista está en el dron.
+## Peso del `lerp` de la velocidad a pie para un tick de `delta` segundos. A 60 Hz vale
+## FRICTION; a otro tick de física se ajusta para que acelerar y frenar tarden lo mismo.
+func foot_friction(delta: float) -> float:
+	return 1.0 - pow(1.0 - FRICTION, delta * 60.0)
+
+
+func action_pressed(action: StringName) -> bool:
+	return input_enabled and Input.is_action_pressed(action)
+
+
+func action_just_pressed(action: StringName) -> bool:
+	return input_enabled and Input.is_action_just_pressed(action)
+
+
+func action_just_released(action: StringName) -> bool:
+	return input_enabled and Input.is_action_just_released(action)
+
+
+func input_axis(negative: StringName, positive: StringName) -> float:
+	return Input.get_axis(negative, positive) if input_enabled else 0.0
+
+
+## Activa o desactiva la vista del jugador: su cámara, su HUD y la lectura de teclado y mouse.
+## Con la vista apagada (visor del dron puesto) el cuerpo sigue simulándose sin entrada:
+## rueda hasta frenar, cae si estaba en el aire, etc.
+func set_view_active(active: bool) -> void:
+	input_enabled = active
+	$CanvasLayer.visible = active
+	if active:
+		camera.make_current()
+	else:
+		# Una carga de salto a medias no debe dispararse al volver
+		jump_velocity = 0.0
+		jump_fully_charged = false
+
+
+## Hacia dónde mira el jugador en el plano horizontal. El cuerpo no rota: el yaw vive en Head.
+func get_flat_forward() -> Vector3:
+	var fwd := -head.global_transform.basis.z
+	fwd.y = 0.0
+	return fwd.normalized() if not fwd.is_zero_approx() else Vector3.FORWARD
+
+
+func _update_input_direction() -> void:
+	var x := input_axis("left", "right")
+	var z := input_axis("up", "down")
+	if x == 0.0 and z == 0.0:
+		input_direction = Vector3.ZERO
+		return
+	# Sobre el plano horizontal a partir del forward aplanado (con el Tilt inclinado, el Euler yaw no sirve)
+	var f := get_flat_forward()
+	var r := f.cross(Vector3.UP)
+	input_direction = (r * x - f * z).normalized()
+
+
+func _update_jump_charge(delta: float) -> void:
+	# Carga de salto determinística (con delta).
+	# Importante: NO reseteamos jump_velocity al soltar acá,
+	# porque el StateMachine (ej InAir.sm_enter) lo consume y lo pone en 0.
+	# Si NO está en skate (o está grindeando), no hay carga
+	if not on_board or grinding:
+		jump_velocity = 0.0
+		jump_fully_charged = false
+		return
+
+	# Solo en piso
+	if not is_on_floor():
+		jump_fully_charged = false
+		return
+
+	if ignore_jump_once and action_just_pressed("jump"):
+		ignore_jump_once = false
+		return
+
+	# arrancar carga en el mínimo cuando empieza a cargar
+	if action_just_pressed("jump"):
+		jump_velocity = max(jump_velocity, MIN_JUMP_VELOCITY)
+
+	# Solo carga si arrancó con un press en el piso: aterrizar con Space apretado
+	# (p. ej. tras saltar de un riel) no carga ni dispara un salto al soltar
+	if action_pressed("jump") and jump_velocity > 0.0:
+		jump_velocity = min(
+			jump_velocity + jump_charge_velocity * delta,
+			MAX_JUMP_VELOCITY
+		)
+		# Shake proporcional a la carga
+		var charge_ratio := (jump_velocity - MIN_JUMP_VELOCITY) / maxf(MAX_JUMP_VELOCITY - MIN_JUMP_VELOCITY, 0.001)
+		shaker.shake(0.05, charge_ratio * jump_charge_shake_intensity)
+		# Flag de carga completa
+		if not jump_fully_charged and jump_velocity >= MAX_JUMP_VELOCITY:
+			jump_fully_charged = true
+			jump_charge_full.emit()
+	else:
+		jump_fully_charged = false
+
+
+func _update_speed_label() -> void:
+	if speed_lbl == null:
+		return
+	var horiz := Vector3(velocity.x, 0.0, velocity.z)
+	var slope := get_slope_data()
+	var angle_deg: float = float(slope["angle_deg"])
+	var tangent: Vector3 = slope["tangent"]
+
+	# Descomponer velocidad en ejes de cámara
+	var cam_basis := head.global_transform.basis
+	var fwd := -cam_basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var rt := cam_basis.x
+	rt.y = 0.0
+	rt = rt.normalized()
+
+	var fwd_spd := horiz.dot(fwd)
+	var lat_spd := horiz.dot(rt)
+
+	speed_lbl.text = "Spd: %.1f  fwd: %.1f  lat: %.1f\nSlope: %.1f°  tan: %s" % [
+		get_ground_speed(), fwd_spd, lat_spd,
+		angle_deg, str(tangent.snapped(Vector3(0.01, 0.01, 0.01)))
+	]
+
+
+func _update_hud() -> void:
+	var speed := get_ground_speed()
+	hud_speed_label.text = "%.1f m/s" % speed
+	hud_speed_bar.max_value = SKATE_MAX_SPRINT_SPEED
+	hud_speed_bar.value = speed
+	if grinding:
+		hud_board_status.text = "GRIND"
+	elif wallride_weight > 0.5:
+		hud_board_status.text = "WALLRIDE"
+	else:
+		hud_board_status.text = "SKATE" if on_board else "A PIE"
+
+
+func _update_charge_flash() -> void:
+	var dt := get_process_delta_time()
+	var charge_ratio: float = 0.0
+	if on_board and is_on_floor() and jump_velocity > MIN_JUMP_VELOCITY:
+		charge_ratio = (jump_velocity - MIN_JUMP_VELOCITY) / maxf(MAX_JUMP_VELOCITY - MIN_JUMP_VELOCITY, 0.001)
+
+	# Flash overlay
+	var target_alpha := charge_flash_color.a * charge_ratio
+	_charge_flash.color.a = move_toward(_charge_flash.color.a, target_alpha, dt * 2.0)
+	_charge_flash.visible = _charge_flash.color.a > 0.001
+
+	# Camera dip (carga de salto + aterrizaje) — no pisar el offset de crouch
+	_landing_dip = move_toward(_landing_dip, 0.0, dt * LANDING_DIP_RECOVER)
+	if not is_crouching:
+		var target_y := charge_crouch_dip * charge_ratio - _landing_dip
+		# Baja rápido (golpe), vuelve despacio
+		var rate := 6.0 if target_y < camera.position.y else 1.5
+		camera.position.y = move_toward(camera.position.y, target_y, dt * rate)
+
+
+# =========================
+# Skate surface alignment
+# =========================
+func update_skate_surface_alignment(delta: float) -> void:
+	# Solo si estamos arriba y visible
+	if not on_board or not skate_pivot.visible:
+		return
+	# Si está trickeando, no interferimos
+	#if player_is_tricking:
+	#	return
+
+	# Up deseado: normal del piso (si estamos en suelo), sino UP
+	var up := Vector3.UP
+	if is_on_floor():
+		up = get_floor_normal().normalized()
+
+	# Forward deseado: dirección de movimiento sobre la superficie (si hay), sino forward de la cámara (head)
+	var move := velocity.slide(up)
+	var fwd := move
+	if fwd.length() < 0.05:
+		fwd = -head.global_transform.basis.z
+
+	# Proyectar forward sobre el plano del piso para evitar "clavarse" en la normal
+	var fwd_on_plane := fwd - up * fwd.dot(up)
+	if fwd_on_plane.length() < 0.001:
+		return
+	fwd_on_plane = fwd_on_plane.normalized()
+
+	# Construir una base ortonormal donde:
+	#  - Y = up (normal del piso)
+	#  - -Z = forward (Godot: -Z es "forward")
+	var z := -fwd_on_plane
+	var x := up.cross(z).normalized()
+	z = x.cross(up).normalized()
+
+	var target_basis := Basis(x, up, z)
+
+	# Suavizado por slerp (evita snaps en superficies curvas)
+	const ALIGN_SPEED: float = 12.0
+	var t: float = clampf(ALIGN_SPEED * delta, 0.0, 1.0)
+
+	# aplicar kick de aterrizaje en suelo y decaerlo
+	_pitch_kick_rad = move_toward(_pitch_kick_rad, 0.0, PITCH_KICK_DECAY * delta)
+	target_basis = target_basis * Basis(Vector3.RIGHT, _pitch_kick_rad)
+
+	var current_q: Quaternion = skate_pivot.global_transform.basis.get_rotation_quaternion()
+	var target_q: Quaternion = target_basis.get_rotation_quaternion()
+	var q: Quaternion = current_q.slerp(target_q, t)
+
+	var gt := skate_pivot.global_transform
+	gt.basis = Basis(q)
+	skate_pivot.global_transform = gt
+
+
+# =========================
+# Board management
+# =========================
+func equip_board() -> void:
+	has_board_equipped = true
+
+func unequip_board() -> void:
+	has_board_equipped = false
+
+func skate_kick_takeoff() -> void:
+	# opcional: ayuda a que se note incluso con vy bajo
+	_pitch_kick_rad = deg_to_rad(-AIR_NOSE_UP_DEG) * 0.35
+
+func skate_kick_landing() -> void:
+	# cola arriba = trompa abajo (pitch positivo en Godot)
+	_pitch_kick_rad = deg_to_rad(LAND_TAIL_UP_KICK_DEG)
+
+func update_skate_air_alignment(delta: float) -> void:
+	if not on_board or not skate_pivot.visible:
+		return
+#	if player_is_tricking:
+#		return
+
+	# Up fijo en aire
+	var up: Vector3 = Vector3.UP
+
+	# Forward deseado: velocidad horizontal (si hay), sino input/cámara
+	var move := Vector3(velocity.x, 0.0, velocity.z)
+	var fwd: Vector3 = move
+	if fwd.length() < 0.05:
+		fwd = input_direction
+		fwd.y = 0.0
+	if fwd.length() < 0.05:
+		fwd = -head.global_transform.basis.z
+		fwd.y = 0.0
+
+	if fwd.length() < 0.001:
+		return
+	fwd = fwd.normalized()
+
+	# Base mirando a fwd con up = UP
+	var z: Vector3 = -fwd
+	var x: Vector3 = up.cross(z).normalized()
+	z = x.cross(up).normalized()
+	var target_basis: Basis = Basis(x, up, z)
+
+	# Pitch dinámico por vy (subida = trompa arriba / bajada = trompa abajo)
+	var vy: float = velocity.y
+	var pitch_air: float = 0.0
+	if vy > 0.1:
+		var k_up: float = clampf(vy / AIR_VY_REF_UP, 0.0, 1.0)
+		pitch_air = lerpf(0.0, deg_to_rad(AIR_NOSE_UP_DEG), k_up)
+	elif vy < -0.1:
+		var k_down: float = clampf((-vy) / AIR_VY_REF_DOWN, 0.0, 1.0)
+		pitch_air = lerpf(0.0, deg_to_rad(-AIR_NOSE_DOWN_DEG), k_down)
+
+	# Sumar kick (takeoff/landing) y decaerlo suavemente
+	var pitch_total: float = pitch_air + _pitch_kick_rad
+	_pitch_kick_rad = move_toward(_pitch_kick_rad, 0.0, PITCH_KICK_DECAY * delta)
+
+	target_basis = target_basis * Basis(Vector3.RIGHT, pitch_total)
+
+	# Slerp suave
+	const ALIGN_SPEED: float = 12.0
+	var t: float = clampf(ALIGN_SPEED * delta, 0.0, 1.0)
+
+	var current_q: Quaternion = skate_pivot.global_transform.basis.get_rotation_quaternion()
+	var target_q: Quaternion = target_basis.get_rotation_quaternion()
+	var q: Quaternion = current_q.slerp(target_q, t)
+
+	var gt: Transform3D = skate_pivot.global_transform
+	gt.basis = Basis(q)
+	skate_pivot.global_transform = gt
+
+
+func _update_skate_visual() -> void:
+	# Por ahora: el estado es el que decide visible true/false.
+	# Esto solo asegura ocultar cuando no corresponde.
+	skate_pivot.visible = false
+
+
+func spawn_world_board(launch_dir: Vector3 = Vector3.ZERO) -> void:
+	if skate_world_scene == null:
+		return
+
+	var board_instance := skate_world_scene.instantiate()
+	print("board_instance type=", board_instance.get_class())
+	get_tree().current_scene.add_child(board_instance)
+	board_instance.global_transform = global_transform
+
+	if board_instance is RigidBody3D:
+		var dir := launch_dir if not launch_dir.is_zero_approx() else get_flat_forward()
+		# Offset para que no spawne dentro del muro, más pequeño kick hacia arriba
+		board_instance.global_position += dir * 0.8 + Vector3.UP * 0.3
+		board_instance.linear_velocity = dir * 6.0 + Vector3.UP * 2.0
+
+
+func fall_from_board(launch_dir: Vector3 = Vector3.ZERO) -> void:
+	print("fall_from_board called | on_board=", on_board)
+
+	if not on_board:
+		return
+
+	on_board = false
+	has_board_equipped = false
+	_update_skate_visual()
+	spawn_world_board(launch_dir)
+
+
+func obtain_world_board() -> void:
+	has_board_equipped = true
+	print("Patineta recogida. has_board_equipped = ", has_board_equipped)
+	reset_skate_pose()
+
+# =========================
+# Slope helpers
+# =========================
+func get_slope_data() -> Dictionary:
+	if not is_on_floor():
+		return {
+			"angle_deg": 0.0,
+			"normal": Vector3.UP,
+			"tangent": Vector3.ZERO
+		}
+
+	var n: Vector3 = get_floor_normal()
+	var dot_up: float = clamp(n.dot(Vector3.UP), -1.0, 1.0)
+	var angle_rad := acos(dot_up)
+	var angle_deg := rad_to_deg(angle_rad)
+
+	# proyectar la gravedad sobre el plano de la rampa
+	var gravity_vec := Vector3.DOWN * GRAVITY
+	var tangent := gravity_vec - n * gravity_vec.dot(n)
+	if not tangent.is_zero_approx():
+		tangent = tangent.normalized()
+
+	return {
+		"angle_deg": angle_deg,
+		"normal": n,
+		"tangent": tangent
+	}
+
+
+# =========================
+# Trick boost
+# =========================
+func apply_trick_boost() -> void:
+	_trick_boost = TRICK_SPEED_BOOST
+
+
+# =========================
+# Collision fall detection
+# =========================
+## Compara la velocidad 3D previa a move_and_slide con la posterior: si se perdió más de
+## (1 - COLLISION_FALL_RATIO) fue un choque. En 3D para que subir una pared (la horizontal
+## se vuelve vertical) no cuente como choque.
+func check_collision_fall(pre_vel: Vector3) -> Dictionary:
+	var pre_speed := pre_vel.length()
+	if debug_disable_falls or pre_speed < COLLISION_FALL_SPEED:
+		return {"fell": false, "knockback": Vector3.ZERO}
+	if velocity.length() < pre_speed * COLLISION_FALL_RATIO:
+		# Knockback negado: el jugador rebota HACIA ATRÁS, alejándose del muro
+		var knockback := -pre_vel.slide(Vector3.UP)
+		if knockback.length() < 0.5:
+			knockback = -pre_vel   # choque casi vertical: rebote hacia atrás en 3D
+		return {"fell": true, "knockback": knockback.normalized()}
+	return {"fell": false, "knockback": Vector3.ZERO}
+
+
+# =========================
+# Aterrizaje
+# =========================
+## Llamado por InAir en el tick en que toca piso, con la velocidad previa a move_and_slide.
+## En skate conserva toda la componente tangencial de llegada (lo que conservan las ruedas):
+## Godot ya la había aplanado contra up_direction, que en el aire es ≈ UP, y sobre una pared
+## eso borraba justo el movimiento a lo largo de la pared.
+func on_landed(pre_vel: Vector3) -> void:
+	var n := get_floor_normal()
+	var impact := maxf(-pre_vel.dot(n), 0.0)
+	if on_board:
+		var kept := pre_vel.slide(n)
+		if kept.length() > velocity.length():
+			velocity = kept
+	landing_feedback(impact)
+
+
+## El peso del aterrizaje va a la cámara, no a la velocidad.
+func landing_feedback(impact: float) -> void:
+	if impact < LANDING_MIN_IMPACT:
+		return
+	shaker.shake(0.3, impact * LANDING_SHAKE_PER_MS)
+	_landing_dip = minf(_landing_dip + impact * LANDING_DIP_PER_MS, LANDING_DIP_MAX)
+
+
+# =========================
+# Salto y velocidad sobre la superficie
+# =========================
+## Salto que respeta la superficie: en plano es `velocity.y = force`; en vert empuja a lo largo
+## de la normal conservando la velocidad tangencial (subiendo una pared no frena).
+func apply_jump(force: float) -> void:
+	var dir := Vector3.UP
+	if on_board and is_on_floor():
+		dir = Vector3.UP.lerp(get_floor_normal(), VERT_JUMP_ALONG_NORMAL * vert_weight).normalized()
+		# En wallride la normal es horizontal: mezclar hacia arriba para que el salto tenga altura
+		if wallride_weight > 0.0:
+			dir = dir.lerp(Vector3.UP, WALLRIDE_JUMP_UP_MIX * wallride_weight).normalized()
+	if wallride_active:
+		wallride_active = false
+		_wallride_cooldown = WALLRIDE_REENTER_COOLDOWN
+	velocity = velocity - dir * velocity.dot(dir) + dir * force
+
+
+## Velocidad sobre la superficie (3D tangencial en skate y piso; horizontal en el resto).
+func get_ground_speed() -> float:
+	if on_board and is_on_floor():
+		return velocity.slide(get_floor_normal()).length()
+	return Vector3(velocity.x, 0.0, velocity.z).length()
+
+
+## Sufijo para el label de estado del debug.
+func get_debug_suffix() -> String:
+	if grinding:
+		return " %.1f m/s" % velocity.length()
+	if wallride_weight > 0.0:
+		return " wallride %d%% %d°" % [int(wallride_weight * 100.0), int(surface_angle_deg)]
+	if vert_weight > 0.0:
+		return " vert %d°" % int(surface_angle_deg)
+	return ""
+
+
+# =========================
+# Grind
+# =========================
+## Riel al que engancharse, o {} si no hay. Solo desde el aire: lo llama InAir tras move_and_slide,
+## así el enganche gana sobre "aterricé en el tope del ledge".
+func find_grind_candidate() -> Dictionary:
+	if not on_board or player_is_tricking or grind_cooldown > 0.0 or velocity.y > GRIND_SNAP_MAX_VY:
+		return {}
+	var feet := global_position
+	for area in grind_sensor.get_overlapping_areas():
+		var rail := area.get_parent() as GrindRail
+		if rail == null:
+			continue
+		var off := rail.get_closest_offset(feet)
+		var s: Dictionary = rail.sample(off)
+		var rail_pos: Vector3 = s["position"]
+		var dy := feet.y - rail_pos.y
+		if dy < -GRIND_SNAP_HEIGHT_BELOW or dy > GRIND_SNAP_HEIGHT:
+			continue
+		if (feet - rail_pos).slide(Vector3.UP).length() > GRIND_SNAP_RADIUS:
+			continue
+		# Sentido: el de la velocidad horizontal (o el de la vista si llega casi vertical)
+		var tangent_h: Vector3 = (s["tangent"] as Vector3).slide(Vector3.UP).normalized()
+		var vel_h := velocity.slide(Vector3.UP)
+		var along := vel_h.normalized().dot(tangent_h) if vel_h.length() > 0.5 else get_flat_forward().dot(tangent_h)
+		var dir := 1.0 if along >= 0.0 else -1.0
+		# Entraría por un extremo saliendo del riel: ignorar
+		if rail.is_past_end(off + dir * 0.2, dir):
+			continue
+		return {"rail": rail, "offset": off, "dir": dir}
+	return {}
+
+
+## Tabla alineada al riel: Y = UP, -Z = tangente de avance.
+func update_skate_grind_alignment(tangent: Vector3, delta: float) -> void:
+	if not skate_pivot.visible:
+		return
+	var z := -tangent.normalized()
+	var x := Vector3.UP.cross(z)
+	if x.length() < 0.001:
+		return
+	x = x.normalized()
+	var y := z.cross(x).normalized()
+	var target_basis := Basis(x, y, z)
+	var t: float = clampf(12.0 * delta, 0.0, 1.0)
+	var q := skate_pivot.global_transform.basis.get_rotation_quaternion().slerp(target_basis.get_rotation_quaternion(), t)
+	var gt := skate_pivot.global_transform
+	gt.basis = Basis(q)
+	skate_pivot.global_transform = gt
+
+
+# =========================
+# Air rotation helpers (quedan por compatibilidad)
+# =========================
+func reset_air_rotation() -> void:
+	var body_rot := rotation_degrees
+	body_rot.x = 0.0
+	body_rot.z = 0.0
+	rotation_degrees = body_rot
+
+	if mesh:
+		mesh.rotation_degrees = Vector3.ZERO
+	if head:
+		# Solo x/z: el yaw de la cabeza es hacia donde mira el jugador
+		var hrot := head.rotation_degrees
+		hrot.x = 0.0
+		hrot.z = 0.0
+		head.rotation_degrees = hrot
+	if skate_pivot:
+		skate_pivot.rotation_degrees = Vector3.ZERO
+
+	if camera:
+		var cam_rot := camera.rotation_degrees
+		cam_rot.y = 0.0
+		cam_rot.z = 0.0
+		camera.rotation_degrees = cam_rot
+
+
+func straighten_after_landing() -> void:
+	var body_rot := rotation_degrees
+	body_rot.x = 0.0
+	body_rot.z = 0.0
+	rotation_degrees = body_rot
+
+	if mesh:
+		var mrot := mesh.rotation_degrees
+		mrot.x = 0.0
+		mrot.z = 0.0
+		mesh.rotation_degrees = mrot
+
+	if head:
+		var hrot := head.rotation_degrees
+		hrot.x = 0.0
+		hrot.z = 0.0
+		head.rotation_degrees = hrot
+
+	if skate_pivot:
+		var srot := skate_pivot.rotation_degrees
+		srot.x = 0.0
+		srot.z = 0.0
+		skate_pivot.rotation_degrees = srot
+
+	if camera:
+		var cam_rot := camera.rotation_degrees
+		cam_rot.z = 0.0
+		camera.rotation_degrees = cam_rot
+
+# =========================
+# Misc
+# =========================
+func _headbob(time: float) -> Vector3:
+	var pos := Vector3.ZERO
+	pos.y = sin(time * BOB_FREQ) * BOB_AMP
+	pos.x = cos(time * BOB_FREQ / 2.0) * BOB_AMP
+	return pos
+
+func reset_skate_pose() -> void:
+	player_is_tricking = false
+	_pitch_kick_rad = 0.0
+
+	# Restaurar pose local guardada
+	skate_pivot.transform = _skate_pivot_rest
+
+	# Importante: si el visual tiene escala (muy común), la restauramos también
+	skate_visual.transform = _skate_visual_rest
+	skate_visual.scale = _skate_visual_rest_scale
+
+
+# =========================
+# Crouch Helper
+# =========================
+func toggle_crouch_geometry(is_crouching: bool) -> void:
+	# Si ya existe un tween corriendo, lo matamos para empezar el nuevo
+	if _crouch_tween:
+		_crouch_tween.kill()
+	_crouch_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE)
+	
+	var target_h := CROUCH_HEIGHT if is_crouching else STAND_HEIGHT
+	
+	# Cálculo para mantener los pies en el suelo:
+	# En Godot, las cápsulas crecen desde el centro. 
+	# Si mides 2m, tu centro está a 1m. Si mides 1m, tu centro está a 0.5m.
+	# Por ende, la posición Y debe ser target_h / 2.
+	var target_y := target_h / 2.0
+
+	# 1. Animar Colisión
+	_crouch_tween.tween_property(collision_shape.shape, "height", target_h, TWEEN_CROUCH_TIME)
+	_crouch_tween.tween_property(collision_shape, "position:y", target_y, TWEEN_CROUCH_TIME)
+	
+	# 2. Animar Mesh (Visual)
+	# Asumiendo que tu Mesh también es una Cápsula o Cilindro
+	if mesh_instance.mesh is CapsuleMesh or mesh_instance.mesh is CylinderMesh:
+		_crouch_tween.tween_property(mesh_instance.mesh, "height", target_h, TWEEN_CROUCH_TIME)
+		_crouch_tween.tween_property(mesh_instance, "position:y", target_y, TWEEN_CROUCH_TIME)
+
+# =========================
+# Sound helpers
+# =========================
+func update_rolling_sound(delta: float) -> void:
+	# Solo reproducir si estamos en el suelo y hay velocidad real
+	var speed_sq := velocity.length_squared()
+	var is_moving := speed_sq > 0.25 # umbral aprox 0.5 m/s
+
+	if is_moving and is_on_floor():
+		if not skating.playing:
+			skating.play()
+		
+		# Pitch dinámico: 0.8 en baja velocidad, hasta 1.4 en sprint máximo
+		var current_speed := sqrt(speed_sq)
+		var pitch_target := remap(current_speed, 0.0, SKATE_MAX_SPRINT_SPEED, 0.8, 1.4)
+		skating.pitch_scale = lerpf(skating.pitch_scale, pitch_target, delta * 5.0)
+	else:
+		# Si paramos o casi paramos, cortamos el loop
+		if skating.playing:
+			skating.stop()
+
+func stop_rolling_sound() -> void:
+	if skating.playing:
+		skating.stop()
+
+
+func on_fall_off() -> void:
+	pass
+
+
+# =========================
+# Debug helpers
+# =========================
+## Devuelve al jugador a respawn_transform: sin velocidad, con la patineta recuperada
+## y, si mount_board es true, arriba de la patineta.
+func respawn(mount_board: bool = true) -> void:
+	# Las tablas tiradas en el mundo se descartan: el jugador vuelve con la suya
+	get_tree().call_group("world_board", "queue_free")
+	has_board_equipped = true
+	jump_velocity = 0.0
+	_trick_boost = 0.0
+	_coyote_timer = 0.0
+	grind_cooldown = 0.0
+	_landing_dip = 0.0
+	wallride_active = false
+	wallride_weight = 0.0
+	_wallride_cooldown = 0.0
+	velocity = Vector3.ZERO
+	vert_weight = 0.0
+	vert_flag_weight = 0.0
+	on_vert_surface = false
+	surface_angle_deg = 0.0
+	surface_normal_smoothed = Vector3.UP
+	up_direction = Vector3.UP
+	floor_snap_length = FLOOR_SNAP_LENGTH
+
+	# Primero salir del estado actual (Crouch restaura geometría, InAir corta trucos)
+	player_state_machine.transition_to("Idle")
+	on_board = false
+	skate_pivot.visible = false
+	reset_skate_pose()
+
+	global_position = respawn_transform.origin
+	rotation = Vector3.ZERO
+	tilt.quaternion = Quaternion.IDENTITY
+	head.rotation = Vector3(0.0, respawn_transform.basis.get_euler().y, 0.0)
+	camera.rotation = Vector3.ZERO
+	reset_physics_interpolation()
+
+	if mount_board:
+		player_state_machine.transition_to("SkateBoarding")

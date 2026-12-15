@@ -1,0 +1,154 @@
+[gd_scene format=3 uid="uid://bsa5oyivvnqp0"]
+
+[ext_resource type="Script" uid="uid://fm5t8hbpkkhh" path="res://gui/options_menu/audio_menu.gd" id="2"]
+
+[node name="AudioMenu" type="MarginContainer"]
+process_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("2")
+
+[node name="PanelContainer" type="PanelContainer" parent="."]
+custom_minimum_size = Vector2(880, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 4
+theme_type_variation = &"Card"
+
+[node name="VBoxContainer" type="VBoxContainer" parent="PanelContainer"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="PanelContainer/VBoxContainer"]
+layout_mode = 2
+theme_type_variation = &"TitleLabel"
+text = "AUD_TITLE"
+
+[node name="Subtitle" type="Label" parent="PanelContainer/VBoxContainer"]
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+text = "AUD_SUBTITLE"
+
+[node name="Spacer" type="Control" parent="PanelContainer/VBoxContainer"]
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+
+[node name="Grid" type="GridContainer" parent="PanelContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/h_separation = 28
+theme_override_constants/v_separation = 22
+columns = 3
+
+[node name="MasterLabel" type="Label" parent="PanelContainer/VBoxContainer/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "AUD_MASTER"
+
+[node name="MasterSlider" type="HSlider" parent="PanelContainer/VBoxContainer/Grid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(380, 0)
+layout_mode = 2
+size_flags_vertical = 4
+step = 5.0
+value = 100.0
+rounded = true
+
+[node name="MasterValue" type="Label" parent="PanelContainer/VBoxContainer/Grid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 0)
+layout_mode = 2
+theme_type_variation = &"ValueLabel"
+text = "100%"
+horizontal_alignment = 2
+
+[node name="MotorsLabel" type="Label" parent="PanelContainer/VBoxContainer/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "AUD_MOTORS"
+
+[node name="MotorsSlider" type="HSlider" parent="PanelContainer/VBoxContainer/Grid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(380, 0)
+layout_mode = 2
+size_flags_vertical = 4
+step = 5.0
+value = 100.0
+rounded = true
+
+[node name="MotorsValue" type="Label" parent="PanelContainer/VBoxContainer/Grid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 0)
+layout_mode = 2
+theme_type_variation = &"ValueLabel"
+text = "100%"
+horizontal_alignment = 2
+
+[node name="SkateLabel" type="Label" parent="PanelContainer/VBoxContainer/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "AUD_SKATE"
+
+[node name="SkateSlider" type="HSlider" parent="PanelContainer/VBoxContainer/Grid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(380, 0)
+layout_mode = 2
+size_flags_vertical = 4
+step = 5.0
+value = 100.0
+rounded = true
+
+[node name="SkateValue" type="Label" parent="PanelContainer/VBoxContainer/Grid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 0)
+layout_mode = 2
+theme_type_variation = &"ValueLabel"
+text = "100%"
+horizontal_alignment = 2
+
+[node name="UILabel" type="Label" parent="PanelContainer/VBoxContainer/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "AUD_UI"
+
+[node name="UISlider" type="HSlider" parent="PanelContainer/VBoxContainer/Grid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(380, 0)
+layout_mode = 2
+size_flags_vertical = 4
+step = 5.0
+value = 80.0
+rounded = true
+
+[node name="UIValue" type="Label" parent="PanelContainer/VBoxContainer/Grid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 0)
+layout_mode = 2
+theme_type_variation = &"ValueLabel"
+text = "80%"
+horizontal_alignment = 2
+
+[node name="MuteLabel" type="Label" parent="PanelContainer/VBoxContainer/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "AUD_MUTE"
+
+[node name="MuteCheck" type="CheckButton" parent="PanelContainer/VBoxContainer/Grid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 0
+
+[node name="MuteSpacer" type="Control" parent="PanelContainer/VBoxContainer/Grid"]
+layout_mode = 2
+
+[node name="Footer" type="HBoxContainer" parent="PanelContainer/VBoxContainer"]
+layout_mode = 2
+alignment = 2
+
+[node name="ButtonBack" type="Button" parent="PanelContainer/VBoxContainer/Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"GhostButton"
+text = "UI_BACK"

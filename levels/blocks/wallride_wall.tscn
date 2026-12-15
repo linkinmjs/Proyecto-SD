@@ -1,0 +1,38 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://assets/materials/greybox_red.tres" id="1_red"]
+[ext_resource type="Material" path="res://assets/materials/greybox_light.tres" id="2_light"]
+
+[node name="WallrideWall" type="Node3D"]
+
+[node name="Wall" type="CSGBox3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+use_collision = true
+collision_layer = 144
+collision_mask = 0
+size = Vector3(0.3, 3, 8)
+material = ExtResource("1_red")
+
+[node name="Sign" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.8, 0)
+billboard = 1
+pixel_size = 0.01
+text = "WALLRIDE"
+font_size = 96
+outline_size = 24
+
+[node name="WallPlain" type="CSGBox3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 1.5, 0)
+use_collision = true
+collision_layer = 128
+collision_mask = 0
+size = Vector3(0.3, 3, 8)
+material = ExtResource("2_light")
+
+[node name="SignPlain" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 3.8, 0)
+billboard = 1
+pixel_size = 0.01
+text = "PARED (sin marcar)"
+font_size = 96
+outline_size = 24

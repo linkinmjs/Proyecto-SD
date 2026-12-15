@@ -1,0 +1,237 @@
+[gd_scene format=3 uid="uid://kbqgtghw287w"]
+
+[ext_resource type="Script" uid="uid://bmm3emwlidm38" path="res://player/player_script.gd" id="1_s8bfl"]
+[ext_resource type="PackedScene" uid="uid://cvtq1rxes8lml" path="res://player/skateboard/skateboard.tscn" id="2_5edqu"]
+[ext_resource type="PackedScene" uid="uid://bpeslegxhadca" path="res://player/skateboard/skate_world.tscn" id="2_ev8tb"]
+[ext_resource type="Script" uid="uid://cl21pvh73p43q" path="res://player/shaker.gd" id="3_wwjds"]
+[ext_resource type="AudioStream" uid="uid://dv7yhpe71eria" path="res://assets/audio/skate/moving.mp3" id="5_qd3e3"]
+[ext_resource type="AudioStream" uid="uid://by06cds0mqw2w" path="res://assets/audio/skate/jump-start.mp3" id="6_djydg"]
+[ext_resource type="AudioStream" uid="uid://c33pgana4eslg" path="res://assets/audio/skate/jump-end.mp3" id="7_bsn6e"]
+[ext_resource type="AudioStream" uid="uid://ckme4w23rhagu" path="res://assets/audio/skate/slide-start.mp3" id="8_blysn"]
+[ext_resource type="AudioStream" uid="uid://cm02egefe4dhv" path="res://assets/audio/skate/slide-mid.mp3" id="9_hv5x3"]
+[ext_resource type="AudioStream" uid="uid://3kb2m1yllbnc" path="res://assets/audio/skate/slide-end.mp3" id="10_ykrpk"]
+[ext_resource type="AudioStream" uid="uid://j5wpe1f3rxwf" path="res://assets/audio/skate/rotate.mp3" id="11_i1nod"]
+[ext_resource type="PackedScene" uid="uid://bectmn5k03nf" path="res://player/state_machine/player_state_machine.tscn" id="12_jevs6"]
+[ext_resource type="Theme" uid="uid://cf465axlen6ii" path="res://hud/hud_theme.tres" id="20_hudtheme"]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_ev8tb"]
+radius = 0.2
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_spoc0"]
+resource_local_to_scene = true
+radius = 0.2
+height = 1.8
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_ev8tb"]
+resource_local_to_scene = true
+radius = 0.3
+height = 1.8
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_grind"]
+radius = 0.5
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_wwjds"]
+noise_type = 3
+frequency = 0.5
+
+[node name="Player" type="CharacterBody3D" unique_id=2028835754 node_paths=PackedStringArray("speed_lbl", "player_state_machine")]
+collision_mask = 2147483776
+script = ExtResource("1_s8bfl")
+speed_lbl = NodePath("CanvasLayer/Debug/VBoxContainer/SpeedLabel")
+player_state_machine = NodePath("PlayerStateMachine")
+skate_world_scene = ExtResource("2_ev8tb")
+
+[node name="HeadCheck" type="ShapeCast3D" parent="." unique_id=2053407199]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6115948, 0)
+shape = SubResource("SphereShape3D_ev8tb")
+target_position = Vector3(0, 0, 0)
+collision_mask = 128
+debug_shape_custom_color = Color(0, 0, 5.0150647, 1)
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=652266562]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.91, 0)
+layers = 2
+mesh = SubResource("CapsuleMesh_spoc0")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1144642843]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.91, 0)
+shape = SubResource("CapsuleShape3D_ev8tb")
+
+[node name="VertProbe" type="RayCast3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.91, 0)
+target_position = Vector3(0, -1.0, 0)
+collision_mask = 24
+
+[node name="GrindSensor" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 0)
+collision_layer = 0
+collision_mask = 4
+monitorable = false
+
+[node name="Shape" type="CollisionShape3D" parent="GrindSensor"]
+shape = SubResource("SphereShape3D_grind")
+
+[node name="Skate" type="Node3D" parent="." unique_id=1586377753]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.13574854, 0)
+
+[node name="Skateboard" parent="Skate" unique_id=1946575920 instance=ExtResource("2_5edqu")]
+
+[node name="Tilt" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5054641, 0)
+
+[node name="Head" type="Node3D" parent="Tilt" unique_id=844426995]
+
+[node name="Camera3D" type="Camera3D" parent="Tilt/Head" unique_id=1804789345]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25125957, 0)
+cull_mask = 1047549
+
+[node name="Shaker" type="Node3D" parent="Tilt/Head" unique_id=1502597570 node_paths=PackedStringArray("camera")]
+script = ExtResource("3_wwjds")
+camera = NodePath("../Camera3D")
+noise = SubResource("FastNoiseLite_wwjds")
+intensity = 1.0
+max_intensity = 500.0
+frequency = 5.0
+
+[node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=1726317000]
+
+[node name="Debug" type="Control" parent="CanvasLayer" unique_id=609522476]
+layout_mode = 3
+anchors_preset = 0
+offset_left = 12.0
+offset_top = 8.0
+offset_right = 52.0
+offset_bottom = 48.0
+mouse_filter = 2
+theme = ExtResource("20_hudtheme")
+
+[node name="VBoxContainer" type="VBoxContainer" parent="CanvasLayer/Debug" unique_id=99538835]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="StateLabel" type="Label" parent="CanvasLayer/Debug/VBoxContainer" unique_id=1767096183]
+layout_mode = 2
+size_flags_horizontal = 0
+size_flags_vertical = 0
+theme_override_font_sizes/font_size = 26
+text = "state"
+
+[node name="SpeedLabel" type="Label" parent="CanvasLayer/Debug/VBoxContainer" unique_id=587957330]
+layout_mode = 2
+text = "speed"
+
+[node name="HUD" type="Control" parent="CanvasLayer" unique_id=53735481]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("20_hudtheme")
+
+[node name="CrosshairDot" type="ColorRect" parent="CanvasLayer/HUD" unique_id=1782684338]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -3.0
+offset_top = -3.0
+offset_right = 3.0
+offset_bottom = 3.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 1, 1, 0.8)
+
+[node name="SpeedContainer" type="VBoxContainer" parent="CanvasLayer/HUD" unique_id=1595307714]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -75.0
+offset_top = -80.0
+offset_right = 75.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="SpeedHudLabel" type="Label" parent="CanvasLayer/HUD/SpeedContainer" unique_id=1710465948]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "0.0 m/s"
+horizontal_alignment = 1
+
+[node name="SpeedBar" type="ProgressBar" parent="CanvasLayer/HUD/SpeedContainer" unique_id=119638070]
+custom_minimum_size = Vector2(150, 10)
+layout_mode = 2
+mouse_filter = 2
+max_value = 16.0
+show_percentage = false
+
+[node name="BoardStatus" type="Label" parent="CanvasLayer/HUD" unique_id=1049497386]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -120.0
+offset_top = -40.0
+offset_right = -10.0
+offset_bottom = -10.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_font_sizes/font_size = 16
+text = "A PIE"
+horizontal_alignment = 2
+
+[node name="Sfx" type="Node3D" parent="." unique_id=1189050575]
+
+[node name="Skating" type="AudioStreamPlayer3D" parent="Sfx" unique_id=854686971]
+stream = ExtResource("5_qd3e3")
+panning_strength = 0.0
+bus = &"Skate"
+
+[node name="SkatingJumpStart" type="AudioStreamPlayer3D" parent="Sfx" unique_id=437658006]
+stream = ExtResource("6_djydg")
+panning_strength = 0.0
+bus = &"Skate"
+
+[node name="SkatingJumpEnd" type="AudioStreamPlayer3D" parent="Sfx" unique_id=1590914549]
+stream = ExtResource("7_bsn6e")
+panning_strength = 0.0
+bus = &"Skate"
+
+[node name="SlideStart" type="AudioStreamPlayer3D" parent="Sfx" unique_id=485645629]
+stream = ExtResource("8_blysn")
+panning_strength = 0.0
+bus = &"Skate"
+
+[node name="SlideMid" type="AudioStreamPlayer3D" parent="Sfx" unique_id=547208465]
+stream = ExtResource("9_hv5x3")
+panning_strength = 0.0
+bus = &"Skate"
+
+[node name="SlideEnd" type="AudioStreamPlayer3D" parent="Sfx" unique_id=561322330]
+stream = ExtResource("10_ykrpk")
+panning_strength = 0.0
+bus = &"Skate"
+
+[node name="Rotate" type="AudioStreamPlayer3D" parent="Sfx" unique_id=2024794183]
+stream = ExtResource("11_i1nod")
+panning_strength = 0.0
+bus = &"Skate"
+
+[node name="PlayerStateMachine" parent="." unique_id=1529005435 node_paths=PackedStringArray("player", "camera_3d", "label_state") instance=ExtResource("12_jevs6")]
+player = NodePath("..")
+camera_3d = NodePath("../Tilt/Head/Camera3D")
+label_state = NodePath("../CanvasLayer/Debug/VBoxContainer/StateLabel")
+
+[editable path="PlayerStateMachine"]

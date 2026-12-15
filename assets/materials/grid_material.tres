@@ -1,0 +1,13 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://7auec3ko8opy"]
+
+[ext_resource type="Texture2D" uid="uid://dem5fonoln70q" path="res://assets/textures/grid_texture.png" id="1_grid"]
+
+[resource]
+albedo_color = Color(0.4, 0.4, 0.4, 1)
+albedo_texture = ExtResource("1_grid")
+metallic_specular = 0.2
+roughness = 1.0
+uv1_scale = Vector3(0.25, 0.25, 0.25)
+uv1_triplanar = true
+uv1_world_triplanar = true
+texture_filter = 5

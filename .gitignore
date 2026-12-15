@@ -1,0 +1,27 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# Traducciones importadas (se regeneran desde localization/translations.csv)
+*.translation
+
+# Exportaciones y credenciales
+export_credentials.cfg
+/build/
+/export/
+*.pck
+*.exe
+*.apk
+*.aab
+
+# Salidas de los probes headless
+trace_out.txt
+_probe.gd
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+*.tmp
+*~
+.vscode/
+.claude/settings.local.json

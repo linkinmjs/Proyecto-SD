@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://levels/props/grind_rail/grind_rail.tscn" id="1_rail"]
+[ext_resource type="Material" path="res://assets/materials/greybox_teal.tres" id="2_mat"]
+
+[node name="GrindLedge" instance=ExtResource("1_rail")]
+auto_visual = false
+
+[node name="Start" parent="." index="0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, -0.5)
+
+[node name="End" parent="." index="1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, -8.5)
+
+[node name="Sign" type="Label3D" parent="Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.9, -4.5)
+billboard = 1
+pixel_size = 0.006
+text = "LEDGE"
+font_size = 96
+outline_size = 24
+
+[node name="Ledge" type="CSGBox3D" parent="Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.225, -4.5)
+use_collision = true
+collision_layer = 128
+collision_mask = 0
+size = Vector3(0.6, 0.45, 8)
+material = ExtResource("2_mat")

@@ -1,0 +1,38 @@
+# Tests headless
+
+Probes que corren el juego sin ventana (`godot --headless`) sobre una copia temporal del proyecto y miden posición, velocidad y estado del jugador en el sandbox. Sirven para verificar cambios de física sin abrir el editor. Son el port de los probes de `tomy` (el juego de skate original).
+
+```bash
+# desde la raíz del proyecto (GODOT_BIN apunta al ejecutable de consola de Godot 4.7)
+GODOT_BIN="C:/Users/Mauri/Godot/Godot_4.7/Godot_v4.7-stable_win64_console.exe" \
+  tests/run_headless.sh tests/suite.gd tests/halfpipe.gd tests/grind.gd tests/wallride.gd tests/landing.gd tests/camera.gd tests/regressions.gd
+```
+
+| Probe | Qué verifica |
+|---|---|
+| `suite.gd` | Escena (`Sandbox`), autoloads y su orden, dron y vista en el jugador, suelo exterior, geometría de los bloques (raycasts), teleports a los `debug_spawn`, panel de debug (overrides que sobreviven a F2), respawn tras caer, barra baja (parado choca, agachado pasa). |
+| `halfpipe.gd` | Conservación de energía en la transición, drop-in suave y empujado, salida por el labio y aterrizaje en la pared, salto en la pared. |
+| `grind.gd` | API de `GrindRail`, enganche desde el aire, recorrido exacto sobre la curva, salto con cooldown, no engancha desde el piso, riel inclinado. |
+| `landing.gd` | Aterrizar conserva la velocidad tangencial (pared del tubo y plano), dip y shake de cámara, a pie sin frenar. |
+| `wallride.gd` | Muro marcado vs sin marcar: enganche de costado desde el aire con gravedad reducida, de frente tumba, salto desde la pared, desde el piso es pared común, llegar abajo apaga el ride. |
+| `camera.gd` | Nodo `Tilt`: el input direccional no cambia, inclinación entre 20° y 45° en la pared, vuelve a nivel en 1 s, el yaw sigue funcionando. |
+| `regressions.gd` | Bugs arreglados en tomy (cámara bajo techo, reinicio agachado, yaw tras caída, dirección de F1, agachado cayendo pasa por InAir). |
+| `speed_trace.gd` | Escribe la velocidad por tick en escenarios fijos (`trace_out.txt` en la copia; el runner imprime la ruta). Guardar la salida antes de un cambio de física y compararla después: en plano debe ser idéntica tick a tick. |
+
+Cada probe termina con `RESULTADO ... (N fallas)` y el proceso sale con ese código. La carpeta tiene `.gdignore`: Godot no la importa; el runner copia el probe a la raíz de la copia temporal y lo registra como autoload después de `DebugTools`.
+
+## Cómo corre
+
+- La copia va a `${TMPDIR:-/tmp}/proyecto-sd-headless-tests/project` (sin `.godot` ni `tests`); se importa una vez y después corre cada probe.
+- La escena principal es la placa de arranque, así que el runner pasa el sandbox por línea de comandos: `godot --headless --path <copia> res://levels/sandbox/sandbox.tscn`. No pasa por el menú ni por `Global.load_startup_settings()`.
+- `user://` (ajustes, logs) y los datos del editor van a `.../proyecto-sd-headless-tests/userdata` (`APPDATA` en Windows, `XDG_DATA_HOME` en Linux): no se tocan los del juego real y los probes arrancan con los ajustes por defecto.
+- En pantalla solo salen los checks, los resultados y los errores de script; la salida completa de cada probe queda en `.../proyecto-sd-headless-tests/logs/<probe>.log` (la importación en `_import.log`).
+- Para aislar si una diferencia viene del motor o del tick rate, el runner acepta overrides que solo cambian la copia: `PHYSICS_ENGINE="GodotPhysics3D"` (o `"Jolt Physics"`) y `PHYSICS_TICKS=60`. Por ejemplo `PHYSICS_TICKS=60 tests/run_headless.sh tests/wallride.gd` corre con el tick de tomy.
+
+## Tick rate
+
+El proyecto corre a **120 ticks/s con GodotPhysics3D**; los probes vienen de tomy (60 ticks/s). Todas las duraciones se escribieron en ticks de 60 Hz y se convierten por tiempo con `ticks(n) = ceil(n * Engine.physics_ticks_per_second / 60)`: `frames(20)` espera 40 ticks, una ventana de "15 ticks" son 30, etc. No se convierte lo que es por tick: los pulsos de input de un tick (press en un tick y release en el siguiente), "el tick siguiente al aterrizaje", la velocidad del tick anterior y las esperas en process frames (`pf()`). `speed_trace.gd` anota un valor por tick real (120 por segundo); para compararla con una traza de tomy, tomar cada 2 valores de acá por cada 1 de allá.
+
+**Por qué no Jolt:** con Jolt, `move_and_slide` no reporta colisiones de deslizamiento cuando el jugador se mueve tangente a una superficie, y `Player._detect_marked_contact()` pierde el muro: `wallride.gd` falla 5 checks (W1 y W4) tanto a 60 como a 100 ticks/s. Para volver a probarlo: `PHYSICS_ENGINE="Jolt Physics" tests/run_headless.sh tests/wallride.gd`.
+
+Para escribir uno nuevo: `extends Node`, esperar `get_tree().physics_frame` (contar en ticks reales o usar `ticks(n)`), usar `DebugTools.teleport_player(marker)` o `Player.respawn()`, simular input con `Input.parse_input_event(InputEventAction)` (genera evento para los estados; el jugador lo lee mientras `Player.input_enabled` esté en true, o sea con la vista en el jugador) y leer `player.player_state_machine.state.name`, `velocity`, `global_position`, `vert_weight`.

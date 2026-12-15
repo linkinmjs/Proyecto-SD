@@ -1,0 +1,162 @@
+class_name FPVCamera
+extends Camera3D
+
+
+@export_range (90, 180) var fov_h := 150.0 :
+	set(angle):
+		fov_h = angle
+		mat.set_shader_parameter("hfov", fov_h)
+@export_range (0.001, 1) var clip_near := 0.005
+@export_range (10, 10000) var clip_far := 1000.0
+
+var viewports: Array[SubViewport] = []
+var cameras: Array[Camera3D] = []
+var camera_layer := 11
+var num_cameras := 5
+
+@onready var render_quad: MeshInstance3D = null
+var mat: ShaderMaterial = load("res://drone/fpv_camera/fpv_camera.tres")
+
+
+func _ready() -> void:
+	var _discard := Graphics.fisheye_resolution_changed.connect(_on_fisheye_resolution_changed)
+	_discard = Graphics.fisheye_msaa_changed.connect(_on_fisheye_msaa_changed)
+	_discard = QuadSettings.settings_updated.connect(_apply_quad_fov)
+
+	# The level WorldEnvironment enables auto exposure. The fisheye sub-cameras already
+	# render without it, so applying it again on the composited view makes the image
+	# pulse (very visible lying on the ground after a crash). Use neutral attributes.
+	attributes = CameraAttributesPractical.new()
+
+	var fisheye_mode: int = Graphics.graphics_settings["fisheye_mode"]
+	if fisheye_mode == Graphics.FisheyeMode.OFF:
+		near = clip_near
+		far = clip_far
+		# Deferred: the drone loads the quad settings after its children are ready
+		_apply_quad_fov.call_deferred()
+		return
+	elif fisheye_mode == Graphics.FisheyeMode.FAST:
+		num_cameras = 2
+		mat.shader = load("res://drone/fpv_camera/fpv_camera_fast.gdshader")
+	cull_mask = int(pow(2, camera_layer - 1))
+	render_quad = MeshInstance3D.new()
+	add_child(render_quad)
+	render_quad.translate_object_local(Vector3.FORWARD * (near + 0.1))
+	render_quad.mesh = QuadMesh.new()
+	render_quad.mesh.size = Vector2(2, 2)
+	render_quad.layers = int(pow(2, camera_layer - 1))
+	render_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	render_quad.mesh.material = mat
+	render_quad.visible = false
+
+	mat.set_shader_parameter("hfov", fov_h)
+	_apply_quad_fov.call_deferred()
+
+	var root_viewport := get_tree().root as Viewport
+	for i in num_cameras:
+		var viewport := SubViewport.new()
+		add_child(viewport)
+		viewport.size = Graphics.fisheye_resolution * Vector2.ONE
+		viewport.positional_shadow_atlas_size = root_viewport.positional_shadow_atlas_size
+		if Graphics.graphics_settings["fisheye_msaa"] == Graphics.FisheyeMSAA.SAME_AS_GAME:
+			viewport.msaa_3d = root_viewport.msaa_3d
+		else:
+			viewport.msaa_3d = Graphics.graphics_settings["fisheye_msaa"]
+		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		viewports.append(viewport)
+
+		var camera := Camera3D.new()
+		viewport.add_child(camera)
+		camera.fov = 100
+		if fisheye_mode == Graphics.FisheyeMode.FAST and i == 1:
+			camera.fov = 160
+		camera.near = clip_near
+		camera.far = clip_far
+		camera.cull_mask -= int(pow(2, camera_layer - 1))
+		cameras.append(camera)
+
+		camera.attributes = CameraAttributesPractical.new()
+
+	update_viewport_textures.call_deferred()
+
+
+func _process(_delta: float) -> void:
+	var fisheye_mode: int = Graphics.graphics_settings["fisheye_mode"]
+	if fisheye_mode != Graphics.FisheyeMode.OFF:
+		for camera in cameras:
+			camera.global_transform = global_transform
+		if fisheye_mode == Graphics.FisheyeMode.FULL:
+			cameras[1].rotate_object_local(Vector3.UP, PI/2)
+			cameras[2].rotate_object_local(Vector3.UP, -PI/2)
+			cameras[3].rotate_object_local(Vector3.RIGHT, -PI/2)
+			cameras[4].rotate_object_local(Vector3.RIGHT, PI/2)
+
+
+func show_fisheye(fisheye: bool) -> void:
+	render_quad.visible = fisheye
+
+
+## Makes this the camera on screen, or parks it. While parked the fisheye sub-cameras stop
+## rendering (they are several full views of the level) and the composited quad is hidden,
+## so the other camera of the level does not see it floating in front of the drone.
+func set_active(active: bool) -> void:
+	if active:
+		make_current()
+	else:
+		clear_current(false)
+	if render_quad:
+		render_quad.visible = active
+	var update_mode := SubViewport.UPDATE_ALWAYS if active else SubViewport.UPDATE_DISABLED
+	for viewport in viewports:
+		viewport.render_target_update_mode = update_mode
+
+
+func _on_fisheye_resolution_changed() -> void:
+	for viewport in viewports:
+		viewport.size = Graphics.fisheye_resolution * Vector2.ONE
+
+
+func _on_fisheye_msaa_changed() -> void:
+	for viewport in viewports:
+		if Graphics.graphics_settings["fisheye_msaa"] == Graphics.FisheyeMSAA.SAME_AS_GAME:
+			viewport.msaa_3d = Graphics.graphics_settings["msaa"]
+		else:
+			viewport.msaa_3d = Graphics.graphics_settings["fisheye_msaa"]
+
+
+func update_viewport_textures() -> void:
+	await RenderingServer.frame_post_draw
+	for i in num_cameras:
+		var viewport := viewports[i] as SubViewport
+		var viewport_texture := viewport.get_texture()
+		mat.set_shader_parameter("Texture%d" % [i], viewport_texture)
+
+
+## Field of view chosen in Quad Settings. With the fisheye it drives the shader; without it
+## the regular camera only changes if the player moved the value away from the default, so
+## the classic view stays exactly as it was.
+func _apply_quad_fov() -> void:
+	if Graphics.graphics_settings["fisheye_mode"] != Graphics.FisheyeMode.OFF:
+		fov_h = QuadSettings.fov
+	elif QuadSettings.fov != QuadSettings.DEFAULT_FOV:
+		keep_aspect = Camera3D.KEEP_WIDTH
+		fov = clampf(QuadSettings.fov, 60.0, 120.0)
+
+
+## Projects a world-space direction to viewport coordinates, following the same lens as the
+## image (rectilinear without fisheye, equidistant fisheye otherwise). Used by the HUD to draw
+## the real horizon. Returns Vector2(NAN, NAN) when the direction is outside the image.
+func project_direction(direction: Vector3) -> Vector2:
+	var viewport_size := get_viewport().get_visible_rect().size
+	if Graphics.graphics_settings["fisheye_mode"] == Graphics.FisheyeMode.OFF:
+		if is_position_behind(global_position + direction):
+			return Vector2(NAN, NAN)
+		return unproject_position(global_position + direction)
+	var local := global_transform.basis.inverse() * direction.normalized()
+	var theta := acos(clampf(-local.z, -1.0, 1.0))
+	var half_fov := deg_to_rad(fov_h) / 2.0
+	var planar := Vector2(local.x, -local.y)
+	if planar.length_squared() < 1e-8:
+		return viewport_size / 2.0
+	var radius := theta / half_fov * minf(viewport_size.x, viewport_size.y)
+	return viewport_size / 2.0 + planar.normalized() * radius

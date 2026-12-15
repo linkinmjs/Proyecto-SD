@@ -1,0 +1,107 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://assets/materials/greybox_yellow.tres" id="1_over"]
+[ext_resource type="Material" path="res://assets/materials/greybox_red.tres" id="2_under"]
+[ext_resource type="Material" path="res://assets/materials/greybox_light.tres" id="3_post"]
+
+[node name="ObstaclesOverUnder" type="Node3D"]
+
+[node name="Sign" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
+billboard = 1
+pixel_size = 0.01
+text = "SALTAR / AGACHARSE"
+font_size = 96
+outline_size = 24
+
+[node name="Curb30" type="CSGBox3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, -4)
+use_collision = true
+collision_layer = 128
+collision_mask = 0
+size = Vector3(4, 0.3, 0.8)
+material = ExtResource("1_over")
+
+[node name="Curb60" type="CSGBox3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, -11)
+use_collision = true
+collision_layer = 128
+collision_mask = 0
+size = Vector3(4, 0.6, 0.8)
+material = ExtResource("1_over")
+
+[node name="Box100" type="CSGBox3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, -18)
+use_collision = true
+collision_layer = 128
+collision_mask = 0
+size = Vector3(4, 1, 1.2)
+material = ExtResource("1_over")
+
+[node name="Bar150" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -25)
+
+[node name="Bar" type="CSGBox3D" parent="Bar150"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+use_collision = true
+collision_layer = 128
+collision_mask = 0
+size = Vector3(4, 0.2, 0.2)
+material = ExtResource("2_under")
+
+[node name="PostL" type="CSGBox3D" parent="Bar150"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.075, 0.85, 0)
+use_collision = true
+collision_layer = 128
+collision_mask = 0
+size = Vector3(0.15, 1.7, 0.15)
+material = ExtResource("3_post")
+
+[node name="PostR" type="CSGBox3D" parent="Bar150"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.075, 0.85, 0)
+use_collision = true
+collision_layer = 128
+collision_mask = 0
+size = Vector3(0.15, 1.7, 0.15)
+material = ExtResource("3_post")
+
+[node name="Label" type="Label3D" parent="Bar150"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.95, 0)
+pixel_size = 0.006
+text = "1.50 m"
+font_size = 64
+outline_size = 16
+
+[node name="Bar130" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -32)
+
+[node name="Bar" type="CSGBox3D" parent="Bar130"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 0)
+use_collision = true
+collision_layer = 128
+collision_mask = 0
+size = Vector3(4, 0.2, 0.2)
+material = ExtResource("2_under")
+
+[node name="PostL" type="CSGBox3D" parent="Bar130"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.075, 0.75, 0)
+use_collision = true
+collision_layer = 128
+collision_mask = 0
+size = Vector3(0.15, 1.5, 0.15)
+material = ExtResource("3_post")
+
+[node name="PostR" type="CSGBox3D" parent="Bar130"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.075, 0.75, 0)
+use_collision = true
+collision_layer = 128
+collision_mask = 0
+size = Vector3(0.15, 1.5, 0.15)
+material = ExtResource("3_post")
+
+[node name="Label" type="Label3D" parent="Bar130"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.75, 0)
+pixel_size = 0.006
+text = "1.30 m"
+font_size = 64
+outline_size = 16
