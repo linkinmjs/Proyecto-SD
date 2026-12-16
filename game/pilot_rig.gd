@@ -16,14 +16,23 @@ signal view_changed(view: View)
 
 enum View {PLAYER, DRONE}
 
+## El contorno del dron empieza a aparecer a esta distancia (m) del jugador y a la segunda
+## se ve entero. Más cerca el dron se encuentra solo.
+@export var outline_from := 5.0
+@export var outline_full := 8.0
+
 var view := View.PLAYER
 
 @onready var player := $Player as Player
 @onready var drone := $Drone as Drone
 @onready var fpv_camera := $Drone/FPVCamera as FPVCamera
+## La señal de video: ensucia la vista del dron según lo lejos que esté de su piloto
+@onready var analog_video := $AnalogVideo as AnalogVideo
 @onready var radio := $RadioController as RadioController
 ## Los puntos en pantalla; solo lo tiene el participante local
 var trick_hud: TrickHud = null
+## Durante el calentamiento el contorno se dibuja siempre, para que su shader quede listo
+var _warming_up := false
 
 
 func _ready() -> void:
@@ -45,6 +54,12 @@ func _ready() -> void:
 ## decide la autoridad del nodo (la asigna quien lo crea, antes de agregarlo al árbol).
 func is_local() -> bool:
 	return is_multiplayer_authority()
+
+
+func _process(_delta: float) -> void:
+	var distance := player.global_position.distance_to(drone.global_position)
+	analog_video.distance = distance
+	drone.outline.strength = 1.0 if _warming_up else outline_strength_at(distance)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -78,7 +93,16 @@ func set_view(new_view: View) -> void:
 		fpv_camera.set_active(false)
 		player.set_view_active(true)
 	drone.hud.visible = on_drone
+	analog_video.set_active(on_drone)
 	view_changed.emit(view)
+
+
+## Cuánto se marca el dron propio a esa distancia del jugador, de 0 a 1. Solo se marca desde
+## los ojos del jugador: en la vista del dron taparía la cámara con sus propias hélices.
+func outline_strength_at(distance: float) -> float:
+	if view == View.DRONE or drone.stowed:
+		return 0.0
+	return clampf(inverse_lerp(outline_from, outline_full, distance), 0.0, 1.0)
 
 
 ## Mira una vez alrededor desde los ojos del jugador y después por la cámara FPV, para que los
@@ -86,11 +110,13 @@ func set_view(new_view: View) -> void:
 func warm_up_view(steps: int) -> void:
 	var head := player.head
 	var original := head.transform
+	_warming_up = true
 	for i in steps:
 		head.rotate_y(TAU / steps)
 		await get_tree().process_frame
 		await get_tree().process_frame
 	head.transform = original
+	_warming_up = false
 	set_view(View.DRONE)
 	for i in 4:
 		await get_tree().process_frame
@@ -109,5 +135,8 @@ func _make_remote() -> void:
 	player.mesh_instance.layers = 1
 	fpv_camera.set_active(false)
 	drone.hud.visible = false
+	# El contorno y la señal de video son para el piloto de ese dron, que no está acá
+	set_process(false)
+	analog_video.queue_free()
 	# Sin radio local nadie le escribe los sticks ni lo arma
 	radio.queue_free()

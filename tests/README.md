@@ -5,7 +5,7 @@ Probes que corren el juego sin ventana (`godot --headless`) sobre una copia temp
 ```bash
 # desde la raíz del proyecto (GODOT_BIN apunta al ejecutable de consola de Godot 4.7)
 GODOT_BIN="C:/Users/Mauri/Godot/Godot_4.7/Godot_v4.7-stable_win64_console.exe" \
-  tests/run_headless.sh tests/suite.gd tests/halfpipe.gd tests/grind.gd tests/wallride.gd tests/landing.gd tests/camera.gd tests/regressions.gd tests/slopes.gd tests/interaction.gd tests/participants.gd tests/calibracion.gd tests/tricks.gd tests/maneuvers.gd
+  tests/run_headless.sh tests/suite.gd tests/halfpipe.gd tests/grind.gd tests/wallride.gd tests/landing.gd tests/camera.gd tests/regressions.gd tests/slopes.gd tests/interaction.gd tests/participants.gd tests/calibracion.gd tests/tricks.gd tests/maneuvers.gd tests/drone_signal.gd
 ```
 
 | Probe | Qué verifica |
@@ -23,6 +23,7 @@ GODOT_BIN="C:/Users/Mauri/Godot/Godot_4.7/Godot_v4.7-stable_win64_console.exe" \
 | `calibracion.gd` | Asistente de calibración de los ejes de vuelo con ejes simulados (sin mando real): un gamepad estándar da el mapeo por defecto y una radio AETR (roll 0, pitch 1, acelerador 2, yaw 3, acelerador que arranca abajo) queda con cada canal en su eje y su signo; un toque corto, un eje quieto en una punta y un eje ya asignado no se toman; en la revisión el `RadioController` ya recibe la calibración nueva y "Invertir" da vuelta el canal; guardar escribe `InputMap.cfg` y cancelar deja el mapeo de antes; el archivo se lee por nombre de clave; desde el menú de controles el transmisor anima el paso y vuelve a copiar los sticks. |
 | `tricks.gd` | Cadena de puntos (suma x cantidad, repetidos, cobrar, perder); truco de aire según la dirección; aterrizar a mitad del giro tumba y no cuenta; ollie, big air, 50-50, boardslide y wallride; un truco apenas despega no le corta la altura al salto; equilibrio del grind: sin tocar nada se cae, apretar siempre para un lado también, y un jugador simulado que corrige con demora aguanta más. |
 | `maneuvers.gd` | Maniobras del dron con trayectorias armadas a mano (las que tiene que reconocer y las que no: medio flip, curva con la nariz adelante, caer nivelado, correcciones al azar) y con el dron volando con los sticks simulados: flips, roll, giro de yaw y power loop. La cadena del dron se pierde al chocar y se cobra al desarmar, y el HUD suma las dos. |
+| `drone_signal.gd` | Contorno del dron: solo en la vista del jugador y con el dron lejos, aparece de a poco, no está en la vista del dron ni con el dron guardado. Video análogo: solo en la vista del dron, señal entera hasta `clear_range`, perdida desde `lost_range`, ráfagas espaciadas cerca y mucho más seguidas lejos. La patineta suelta lleva el mismo contorno y parpadea. |
 | `speed_trace.gd` | Escribe la velocidad por tick en escenarios fijos (`trace_out.txt` en la copia; el runner imprime la ruta). Guardar la salida antes de un cambio de física y compararla después: en plano debe ser idéntica tick a tick. |
 
 Cada probe termina con `RESULTADO ... (N fallas)` y el proceso sale con ese código. La carpeta tiene `.gdignore`: Godot no la importa; el runner copia el probe a la raíz de la copia temporal y lo registra como autoload después de `DebugTools`.

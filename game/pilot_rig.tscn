@@ -5,6 +5,7 @@
 [ext_resource type="PackedScene" uid="uid://drpyo8j7v14s4" path="res://drone/drones/drone1.tscn" id="3_drone"]
 [ext_resource type="Script" uid="uid://cd3simqvqx4ja" path="res://drone/fpv_camera/fpv_camera.gd" id="4_fpv"]
 [ext_resource type="Script" uid="uid://d2mf6xx3fh2sc" path="res://drone/radio_controller.gd" id="5_radio"]
+[ext_resource type="Script" path="res://drone/fpv_camera/analog_video.gd" id="6_video"]
 
 [node name="PilotRig" type="Node3D"]
 script = ExtResource("1_rig")
@@ -18,6 +19,9 @@ transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 1.51103, 0.06, -2.0554147)
 transform = Transform3D(1, 0, 0, 0, 0.866025, -0.5, 0, 0.5, 0.866025, 0, 0.00459784, -0.0626912)
 script = ExtResource("4_fpv")
 clip_near = 0.006
+
+[node name="AnalogVideo" type="CanvasLayer" parent="."]
+script = ExtResource("6_video")
 
 [node name="RadioController" type="Node" parent="."]
 script = ExtResource("5_radio")

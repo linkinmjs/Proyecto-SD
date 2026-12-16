@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" uid="uid://bgtdc8niopper" path="res://assets/drone/parts/motors/motor1/Motor1.glb" id="7"]
 [ext_resource type="Script" path="res://core/tricks/trick_chain.gd" id="8_chain"]
 [ext_resource type="Script" path="res://drone/maneuvers/maneuver_detector.gd" id="9_maneuvers"]
+[ext_resource type="Script" path="res://core/outline.gd" id="10_outline"]
 
 [node name="Drone1" type="RigidBody3D" unique_id=45964212]
 collision_layer = 2
@@ -76,3 +77,10 @@ kv = 2400
 
 [node name="Propeller4" parent="Motor4" unique_id=184820547 instance=ExtResource("5")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.0095, 0)
+
+[node name="Outline" type="Node" parent="."]
+script = ExtResource("10_outline")
+width = 3.0
+strength = 0.0
+silhouette_only = true
+ignored = Array[StringName]([&"PropBlurDisk"])

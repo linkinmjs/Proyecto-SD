@@ -75,6 +75,11 @@ func _ready() -> void:
 			"solo el local muestra su HUD")
 	check(not remote.drone.hud.visible and remote.get_node_or_null("RadioController") == null or remote.get_node("RadioController").is_queued_for_deletion(),
 			"el dron remoto no tiene HUD en pantalla ni radio")
+	check(remote.get_node_or_null("AnalogVideo") == null and local.get_node_or_null("AnalogVideo") != null,
+			"la señal de video es solo del local")
+	remote.drone._place(Transform3D(Basis.IDENTITY, BASE + Vector3(6.0, 0.1, -40.0)))
+	await frames(6)
+	check(remote.drone.outline.strength == 0.0, "el dron ajeno no lleva contorno, por lejos que esté")
 	check(DebugTools._has_player() and DebugTools._player == pl, "DebugTools sigue con el jugador local")
 	check(other.mesh_instance.layers == 1 and pl.mesh_instance.layers == 2 and (pl.camera.cull_mask & 2) == 0,
 			"el cuerpo ajeno se dibuja; el propio sigue oculto para la cámara propia")

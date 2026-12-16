@@ -8,9 +8,9 @@ El proyecto es la fusión de dos juegos: uno de skate en primera persona y un si
 
 | Carpeta | Qué tiene | Depende de |
 |---|---|---|
-| `core/` | Piezas transversales que no saben de skate ni de vuelo: capas de física (`layers.gd`), interacción (`interaction/`) y la cadena de puntos (`tricks/`). Acá irán vida, stamina e inventario. | nada |
+| `core/` | Piezas transversales que no saben de skate ni de vuelo: capas de física (`layers.gd`), interacción (`interaction/`) y la cadena de puntos (`tricks/`) y el contorno para encontrar objetos (`outline.gd`). Acá irán vida, stamina e inventario. | nada |
 | `player/` | El jugador: `player.gd`, la física del skate (`skate_ground_physics.gd`), la máquina de estados (`state_machine/`), los trucos (`tricks/`), el equilibrio del grind (`grind_balance.gd`) y la patineta (`skateboard/`). | `core/` |
-| `drone/` | El dron: física y `drone.gd`, controlador de vuelo, cámara FPV, radio, las maniobras que reconoce (`maneuvers/`) y su HUD de vuelo (`hud/`). | `core/`, `player/` (solo para saber quién es su piloto) |
+| `drone/` | El dron: física y `drone.gd`, controlador de vuelo, cámara FPV y su señal de video (`fpv_camera/`), radio, las maniobras que reconoce (`maneuvers/`) y su HUD de vuelo (`hud/`). | `core/`, `player/` (solo para saber quién es su piloto) |
 | `game/` | Lo que une las piezas en una partida. Hoy, `PilotRig`: un participante con su jugador, su dron y su radio, y `TrickHud`: los puntos en pantalla. | `player/`, `drone/` |
 | `levels/` | `level.gd` (lo común a todos los niveles), el sandbox, los bloques de prueba, los props y los cielos. | `game/`, `gui/` |
 | `gui/` | Menús, pantalla de arranque, tema visual. | autoloads |
@@ -33,6 +33,7 @@ Level (levels/level.gd)          cielo, pausa, ayuda de teclas, calentamiento de
  └─ PilotRig (game/)             un participante
      ├─ Player                   se mueve con teclado y mouse
      ├─ Drone + FPVCamera        se vuela con joystick o radio
+     ├─ AnalogVideo              ensucia la vista del dron según la distancia al jugador
      └─ RadioController          lee los sticks y se los pasa al dron
 ```
 
@@ -61,6 +62,15 @@ Level (levels/level.gd)          cielo, pausa, ayuda de teclas, calentamiento de
 - **`Interactor`**: el sensor del jugador. Elige lo que está de frente y cerca, sin exigir mirar al piso; lo que está pegado entra aunque esté de espaldas; lo que queda detrás de una pared no.
 
 Hoy lo usan el dron (se guarda con `E` si está desarmado, y con `E` se deja en el piso) y la patineta caída. Un objeto nuevo necesita un `Interactable` hijo y conectarse a su señal; no hay que tocar al jugador.
+
+## Señal de video y contorno del dron
+
+`PilotRig` mide en cada cuadro la distancia entre el jugador y su dron, y con eso maneja dos cosas:
+
+- **`AnalogVideo`** (`drone/fpv_camera/`): la vista del dron pasa por un video análogo. Con buena señal la imagen es blanda, tiene grano leve y una ráfaga de interferencia cada 4 a 10 s. Desde `clear_range` (100 m) la señal empeora con la distancia y en `lost_range` (300 m) queda casi solo nieve. Solo cambia la imagen: los sticks responden a cualquier distancia. Cubre también el HUD de vuelo, que viaja en la misma señal; los trucos, la ayuda de teclas y los menús van en capas de arriba y quedan limpios.
+- **`Outline`** (`core/outline.gd`): el contorno que late, el mismo componente de la patineta suelta. El del dron solo está en la vista del jugador, aparece entre `outline_from` (5 m) y `outline_full` (8 m) y no atraviesa paredes. Para marcar otro objeto alcanza con agregarle un nodo `Outline` hijo; si está hecho de muchas piezas chicas, con `silhouette_only`.
+
+Los valores de los dos se tocan en el inspector, en `game/pilot_rig.tscn`.
 
 ## Trucos, maniobras y puntos
 
