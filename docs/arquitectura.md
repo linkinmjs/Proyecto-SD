@@ -20,7 +20,8 @@ Qué es el juego, qué se siente y qué evitamos está en [identidad.md](identid
 | `assets/` | Arte, audio, fuentes, shaders y materiales. Sin lógica. | — |
 | `asset_import/` | El script que procesa los modelos `.glb` del dron cuando Godot los importa. | — |
 | `localization/` | `translations.csv`, con español e inglés. | — |
-| `tests/` | Pruebas que corren el juego sin ventana. Godot no importa esta carpeta. | — |
+| `addons/` | Herramientas del editor; el juego no las usa. Hoy, el panel para armar niveles con las piezas (`level_pieces/`). | `levels/blocks/` |
+| `tests/` | Pruebas que corren el juego sin ventana y, en `editor/`, las de las herramientas del editor. Godot no importa esta carpeta. | — |
 | `docs/` | Este documento y [pendientes.md](pendientes.md). Godot tampoco la importa. | — |
 
 La regla de dependencias es la tabla leída de arriba hacia abajo: `core/` no conoce a nadie, las entidades conocen a `core/`, `game/` conoce a las entidades y los niveles conocen a `game/`. Un nivel nunca nombra a `Player` ni a `Drone`.
@@ -48,12 +49,12 @@ Level (levels/level.gd)          cielo, pausa, ayuda de teclas, calentamiento de
 1. **Nada asume que es único.** Ni `get_first_node_in_group("player")` ni `$Player` en código de juego. Se usa el vínculo de pertenencia: `Drone.pilot`, `WorldBoard.board_owner`, el `by` que llega en una interacción, o `Level.local_rig` para la interfaz local.
 2. **Lo que es de la pantalla local se pregunta con `PilotRig.is_local()`.** Cámara, HUD, entrada, sonido de interfaz, mouse.
 3. **Capas de física por nombre.** `Layers.TERRAIN`, no `1 << 7`. Una capa nueva se agrega en Project Settings y en `core/layers.gd`.
-4. **Todo texto visible es una clave de traducción** en `localization/translations.csv`, en orden alfabético, con español e inglés.
+4. **Todo texto visible es una clave de traducción** en `localization/translations.csv`, en orden alfabético, con español e inglés. Las herramientas del editor (`addons/`) no se traducen: van en español.
 5. **Un archivo, una clase, el mismo nombre:** `world_board.gd` es `WorldBoard`. La escena va al lado de su script.
 6. **Componentes antes que herencia.** Lo que varias entidades van a compartir (ser interactuable, tener vida) es un nodo hijo con señales, no una clase base.
 7. **Los autoloads son servicios, no estado de la partida.** El estado de una partida vive en el nivel y en los participantes.
 8. **Valores de movimiento ajustables:** `@export` en `Player` y una fila en `DebugTools.TUNABLES`, así se tocan jugando con `Tab`.
-9. **Idioma del código:** español en `player/`, `core/`, `game/`, `levels/`, `tests/` y `docs/`; inglés en lo heredado del simulador (`drone/`, `gui/`, casi todos los autoloads). No se mezclan dentro de un archivo.
+9. **Idioma del código:** español en `player/`, `core/`, `game/`, `levels/`, `addons/`, `tests/` y `docs/`; inglés en lo heredado del simulador (`drone/`, `gui/`, casi todos los autoloads). No se mezclan dentro de un archivo.
 10. **Cada cambio de física o de juego pasa por la batería de `tests/`**, y cada mecánica nueva trae su prueba.
 
 ## Interacción

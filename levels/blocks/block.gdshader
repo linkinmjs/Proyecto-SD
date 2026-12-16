@@ -23,6 +23,13 @@ uniform int edge_count = 0;
 uniform vec3 edge_from[4];
 uniform vec3 edge_to[4];
 
+// Lo que resalta el panel del editor (ver Block.highlight): una cara, o un borde
+uniform int hover_face = -1;
+uniform bool hover_edge = false;
+uniform vec3 hover_from;
+uniform vec3 hover_to;
+uniform vec3 hover_color : source_color = vec3(1.0);
+
 varying vec3 local_position;
 varying vec3 local_normal;
 varying vec3 grid_position;
@@ -35,18 +42,18 @@ void vertex() {
 	grid_normal = MODEL_NORMAL_MATRIX * NORMAL;
 }
 
-// La misma cuenta que Block._surface_at()
-int surface_at(vec3 n) {
+// La misma cuenta que Block._side_at(): derecha, izquierda, atrás, frente, o -1
+int side_at(vec3 n) {
 	if (abs(n.x) > SIDE_COS) {
-		return n.x > 0.0 ? faces.x : faces.y;
+		return n.x > 0.0 ? 0 : 1;
 	}
 	if (n.z < -SIDE_COS) {
-		return faces.z;
+		return 2;
 	}
 	if (n.y < -SIDE_COS) {
-		return 0;
+		return -1;
 	}
-	return n.z > front_from ? faces.w : 0;
+	return n.z > front_from ? 3 : -1;
 }
 
 float distance_to_segment(vec3 p, vec3 a, vec3 b) {
@@ -74,7 +81,8 @@ void fragment() {
 	for (int i = 0; i < edge_count; i++) {
 		to_edge = min(to_edge, distance_to_segment(local_position, edge_from[i], edge_to[i]));
 	}
-	int surface = surface_at(normalize(local_normal));
+	int side = side_at(normalize(local_normal));
+	int surface = side < 0 ? 0 : faces[side];
 	if (to_edge < EDGE_WIDTH) {
 		ALBEDO = grid_color(edge_grid, p, dx, dy, w);
 	} else if (surface == WALLRIDE) {
@@ -83,5 +91,13 @@ void fragment() {
 		ALBEDO = grid_color(vert_grid, p, dx, dy, w);
 	} else {
 		ALBEDO = grid_color(plain_grid, p, dx, dy, w);
+	}
+
+	bool hovered = hover_edge
+			? distance_to_segment(local_position, hover_from, hover_to) < EDGE_WIDTH * 2.0
+			: hover_face >= 0 && hover_face == side;
+	if (hovered) {
+		ALBEDO = mix(ALBEDO, hover_color, 0.7);
+		EMISSION = hover_color * 0.3;
 	}
 }

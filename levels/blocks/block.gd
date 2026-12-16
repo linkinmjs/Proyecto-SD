@@ -4,7 +4,8 @@ extends CSGBox3D
 ## Caja para bocetar niveles: ya trae la grilla y la colisión con el jugador, el dron y la
 ## patineta, y cada cara y cada borde de arriba se marca por separado.
 ##
-## Se estira con los puntos rojos del editor (cambian `size`), no con la herramienta de escala.
+## Se estira con los puntos rojos del editor, que cambian `size`. Con el panel de piezas
+## (addons/level_pieces) también sirve la herramienta de escala: la pasa a `size` al soltar.
 ## Los colores muestran las marcas: rojo = wallride, violeta = transición, franja turquesa =
 ## borde con grind y slide. Para abrirle un hueco (puerta, ventana) se le agrega otro Block como
 ## hijo, con `operation` en Subtraction.
@@ -17,6 +18,8 @@ extends CSGBox3D
 ## Los colores para las caras sin marcar. Rojo, violeta y turquesa quedan para las marcas.
 enum GridColor {LIGHT, GREY, DARK, BLUE, GREEN, LIME, ORANGE, YELLOW}
 enum Side {RIGHT, LEFT, BACK, FRONT}
+## Arriba y abajo: no se marcan
+const NO_SIDE := -1
 
 const SHADER := preload("res://levels/blocks/block.gdshader")
 const RAIL_SCENE := preload("res://levels/props/grind_rail/grind_rail.tscn")
@@ -119,7 +122,7 @@ func _validate_property(property: Dictionary) -> void:
 func _get_configuration_warnings() -> PackedStringArray:
 	var warnings := PackedStringArray()
 	if not scale.is_equal_approx(Vector3.ONE):
-		warnings.append("Tiene escala: la colisión puede fallar. Volvé la escala a 1 y cambiá el tamaño con los puntos rojos o con `size`.")
+		warnings.append("Tiene escala: la colisión puede fallar. Volvé la escala a 1 y cambiá el tamaño con los puntos rojos, con `size` o desde el panel de piezas.")
 	if _is_nested() and (_marked_layers() != 0 or not _marked_edges().is_empty()):
 		warnings.append("Dentro de otra pieza solo cuenta la forma: las caras y los bordes se marcan en la de afuera.")
 	return warnings
@@ -131,18 +134,20 @@ func _get_configuration_warnings() -> PackedStringArray:
 ## Las capas de la cara que mira hacia `normal` (global).
 func surface_layers_at(normal: Vector3) -> int:
 	var local := global_basis.orthonormalized().inverse() * normal
-	return Layers.TERRAIN | Surface.LAYERS[_surface_at(local)]
+	var side := _side_at(local)
+	return Layers.TERRAIN | (0 if side == NO_SIDE else Surface.LAYERS[get(face_property(side))])
 
 
-## La misma cuenta que hace block.gdshader para pintar: si se toca una, se toca la otra.
-func _surface_at(n: Vector3) -> Surface.Type:
+## El lado al que mira una cara, por su normal en coordenadas de la pieza.
+## Es la misma cuenta que hace block.gdshader para pintar: si se toca una, se toca la otra.
+func _side_at(n: Vector3) -> int:
 	if absf(n.x) > SIDE_COS:
-		return face_right if n.x > 0.0 else face_left
+		return Side.RIGHT if n.x > 0.0 else Side.LEFT
 	if n.z < -SIDE_COS:
-		return face_back
+		return Side.BACK
 	if n.y < -SIDE_COS:
-		return Surface.Type.PLAIN
-	return face_front if n.z > _front_from() else Surface.Type.PLAIN
+		return NO_SIDE
+	return Side.FRONT if n.z > _front_from() else NO_SIDE
 
 
 func _marked_layers() -> int:
@@ -152,12 +157,60 @@ func _marked_layers() -> int:
 
 func _marked_edges() -> Array[Side]:
 	var edges: Array[Side] = []
-	var hidden := _hidden_properties()
 	for side: Side in Side.values():
-		var property := StringName("edge_" + (Side.find_key(side) as String).to_lower())
-		if get(property) and not property in hidden:
+		if can_mark(edge_property(side)) and get(edge_property(side)):
 			edges.append(side)
 	return edges
+
+
+# =========================
+# Para marcar desde el panel del editor
+# =========================
+static func face_property(side: int) -> StringName:
+	return [&"face_right", &"face_left", &"face_back", &"face_front"][side]
+
+
+static func edge_property(side: int) -> StringName:
+	return [&"edge_right", &"edge_left", &"edge_back", &"edge_front"][side]
+
+
+## Si esa marca existe en esta pieza.
+func can_mark(property: StringName) -> bool:
+	return not property in _hidden_properties()
+
+
+## La cara que mira hacia `normal` (global), o NO_SIDE si no se puede marcar.
+func face_at(normal: Vector3) -> int:
+	var side := _side_at(global_basis.orthonormalized().inverse() * normal)
+	return side if side != NO_SIDE and can_mark(face_property(side)) else NO_SIDE
+
+
+## El borde marcable más cercano a `point` (global), o NO_SIDE si la pieza no tiene.
+func edge_at(point: Vector3) -> int:
+	var local := to_local(point)
+	var nearest := NO_SIDE
+	var nearest_distance := INF
+	for side: Side in Side.values():
+		if not can_mark(edge_property(side)):
+			continue
+		var line := _edge_line(side)
+		var distance := local.distance_to(Geometry3D.get_closest_point_to_segment(local, line[0], line[1]))
+		if distance < nearest_distance:
+			nearest = side
+			nearest_distance = distance
+	return nearest
+
+
+## Resalta una cara o un borde con `tint`, o nada con NO_SIDE. Solo cambia el dibujo.
+func highlight(face: int, edge: int, tint := Color.WHITE) -> void:
+	var paint := _grid_material()
+	paint.set_shader_parameter(&"hover_face", face)
+	paint.set_shader_parameter(&"hover_edge", edge != NO_SIDE)
+	paint.set_shader_parameter(&"hover_color", tint)
+	if edge != NO_SIDE:
+		var line := _edge_line(edge as Side)
+		paint.set_shader_parameter(&"hover_from", line[0])
+		paint.set_shader_parameter(&"hover_to", line[1])
 
 
 # =========================

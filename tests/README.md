@@ -37,6 +37,21 @@ Cada probe termina con `RESULTADO ... (N fallas)` y el proceso sale con ese cód
 - En pantalla solo salen los checks, los resultados y los errores de script; la salida completa de cada probe queda en `.../proyecto-sd-headless-tests/logs/<probe>.log` (la importación en `_import.log`).
 - Para aislar si una diferencia viene del motor o del tick rate, el runner acepta overrides que solo cambian la copia: `PHYSICS_ENGINE="GodotPhysics3D"` (o `"Jolt Physics"`) y `PHYSICS_TICKS=60`. Por ejemplo `PHYSICS_TICKS=60 tests/run_headless.sh tests/wallride.gd` corre con el tick de tomy.
 
+## Herramientas del editor
+
+Las de `tests/editor/` corren dentro de un editor de verdad, sobre otra copia temporal, y manejan el mouse y el teclado con eventos simulados:
+
+```bash
+GODOT_BIN="C:/Users/Mauri/Godot/Godot_4.7/Godot_v4.7-stable_win64_console.exe" \
+  tests/run_editor.sh tests/editor/pieces_panel.gd
+```
+
+| Prueba | Qué verifica |
+|---|---|
+| `pieces_panel.gd` | El panel de piezas (`addons/level_pieces/`): poner cada pieza con un clic, apoyada en el piso, encima de otra o contra una pared; marcar una cara y un borde; abrir un hueco que se atraviesa; cambiar medidas, también de varias a la vez; que la herramienta de escala termine en medidas y la pieza en escala 1; deshacer cada paso; que la vista 3D no se queme al cambiar de tamaño ni al seleccionar una pieza; y que se guarde solo lo configurado. |
+
+Necesitan una ventana: el editor se abre fuera de la pantalla durante medio minuto y puede quedarse con el foco. Con `SHOTS=<carpeta>` guardan capturas. La prueba es un `EditorPlugin` que el runner suma a la copia; antes de abrir el editor comprueba que compile, porque si no Godot muestra un cartel y se queda esperando.
+
 ## Tick rate
 
 El proyecto corre a **120 ticks/s con GodotPhysics3D**; los probes vienen de tomy (60 ticks/s). Todas las duraciones se escribieron en ticks de 60 Hz y se convierten por tiempo con `ticks(n) = ceil(n * Engine.physics_ticks_per_second / 60)`: `frames(20)` espera 40 ticks, una ventana de "15 ticks" son 30, etc. No se convierte lo que es por tick: los pulsos de input de un tick (press en un tick y release en el siguiente), "el tick siguiente al aterrizaje", la velocidad del tick anterior y las esperas en process frames (`pf()`). `speed_trace.gd` anota un valor por tick real (120 por segundo); para compararla con una traza de tomy, tomar cada 2 valores de acá por cada 1 de allá.

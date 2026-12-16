@@ -1,0 +1,201 @@
+@tool
+extends PanelContainer
+## El panel de piezas: qué herramienta está elegida y las medidas de lo seleccionado. No sabe
+## nada de la escena; avisa con señales y el plugin hace el trabajo.
+
+## Cambió la herramienta. `data`: la escena de la pieza en ADD, el Surface.Type en FACE.
+signal tool_changed(tool: Tool, data: Variant)
+signal measure_changed(index: int, value: float)
+
+enum Tool {NONE, ADD, HOLE, FACE, EDGE}
+
+const PIECES: Array[Array] = [
+	["Bloque", "res://levels/blocks/block.tscn"],
+	["Rampa", "res://levels/blocks/ramp.tscn"],
+	["Quarter pipe", "res://levels/blocks/quarter_pipe.tscn"],
+	["Half-pipe", "res://levels/blocks/half_pipe.tscn"],
+	["Riel", "res://levels/props/grind_rail/grind_rail.tscn"],
+]
+const COLORS: Dictionary[Surface.Type, Color] = {
+	Surface.Type.PLAIN: Color("#C2C2C2"),
+	Surface.Type.WALLRIDE: Color("#D5002E"),
+	Surface.Type.VERT: Color("#930E88"),
+}
+const EDGE_COLOR := Color("#1FC6CA")
+const MAX_MEASURES := 4
+
+const HINTS: Dictionary[Tool, String] = {
+	Tool.NONE: "Elegí una pieza o una marca y hacé clic en la vista 3D.",
+	Tool.ADD: "Clic para ponerla. Con Shift, seguís poniendo. Esc para soltar.",
+	Tool.HOLE: "Clic en una cara para abrirle un hueco de lado a lado. Esc para soltar.",
+	Tool.FACE: "Clic en cada cara que quieras marcar. Esc para soltar.",
+	Tool.EDGE: "Clic cerca de un borde de arriba. Otro clic lo desmarca. Esc para soltar.",
+}
+
+## La grilla a la que se ajustan las piezas nuevas, en metros
+var step: float:
+	get:
+		return _step.value if _step else 0.5
+
+var _tools := ButtonGroup.new()
+## Qué hace cada botón: [herramienta, dato]
+var _tool_of: Dictionary[BaseButton, Array] = {}
+var _hint: Label = null
+var _step: SpinBox = null
+var _selected: Label = null
+var _rows: Array[HBoxContainer] = []
+
+
+func _init() -> void:
+	name = "Piezas"
+
+
+func _ready() -> void:
+	var ui_scale := EditorInterface.get_editor_scale()
+	# El ancho no tiene que depender de lo que se muestra: si no, la vista 3D se corre al seleccionar
+	# una pieza (ver también _add_row)
+	custom_minimum_size.x = 200.0 * ui_scale
+	var layout := VBoxContainer.new()
+	add_child(layout)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# Con el lugar de la barra siempre reservado: las medidas la hacen aparecer y desaparecer
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	layout.add_child(scroll)
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(column)
+	_tools.allow_unpress = true
+
+	_add_title(column, "Agregar")
+	var pieces := _add_grid(column)
+	for piece in PIECES:
+		_add_tool(pieces, piece[0], Tool.ADD, piece[1])
+	_add_tool(pieces, "Hueco", Tool.HOLE, null, "Puerta, ventana o paso para el dron")
+	_step = SpinBox.new()
+	_step.min_value = 0.05
+	_step.max_value = 10.0
+	_step.step = 0.05
+	_step.custom_arrow_step = 0.5
+	_step.value = 0.5
+	_step.suffix = "m"
+	_add_row(column, "Grilla", _step).tooltip_text = "A qué se ajusta una pieza nueva"
+
+	_add_title(column, "Marcar")
+	var marks := _add_grid(column)
+	_add_tool(marks, "Wallride", Tool.FACE, Surface.Type.WALLRIDE, "Se patina de costado, llegando desde el aire", COLORS[Surface.Type.WALLRIDE])
+	_add_tool(marks, "Transición", Tool.FACE, Surface.Type.VERT, "Se patina desde el piso, con gravedad real", COLORS[Surface.Type.VERT])
+	_add_tool(marks, "Borde", Tool.EDGE, null, "Grind y slide en un borde de arriba", EDGE_COLOR)
+	_add_tool(marks, "Normal", Tool.FACE, Surface.Type.PLAIN, "Le saca la marca a una cara", COLORS[Surface.Type.PLAIN])
+
+	_add_title(column, "Medidas")
+	_selected = Label.new()
+	_selected.clip_text = true
+	_selected.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	column.add_child(_selected)
+	for i in MAX_MEASURES:
+		var field := SpinBox.new()
+		field.min_value = 0.1
+		field.max_value = 1000.0
+		field.step = 0.01
+		field.custom_arrow_step = 0.5
+		field.suffix = "m"
+		field.value_changed.connect(func(value: float) -> void: measure_changed.emit(i, value))
+		# Con varias piezas, el campo muestra la primera: Enter sobre el mismo valor no cambia el
+		# campo, pero sí tiene que llegar a las demás
+		field.get_line_edit().text_submitted.connect(func(_text: String) -> void: measure_changed.emit(i, field.value))
+		_rows.append(_add_row(column, "", field))
+
+	# Al pie y con alto fijo: siempre a la vista, y no corre los botones al cambiar
+	layout.add_child(HSeparator.new())
+	_hint = Label.new()
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_hint.custom_minimum_size.y = 84.0 * ui_scale
+	_hint.modulate.a = 0.7
+	_hint.text = HINTS[Tool.NONE]
+	layout.add_child(_hint)
+	_tools.pressed.connect(_on_tool_pressed)
+	show_measures("", [])
+
+
+## Suelta la herramienta elegida.
+func release_tool() -> void:
+	var button := _tools.get_pressed_button()
+	if button:
+		button.button_pressed = false
+		# El grupo solo avisa cuando se aprieta un botón, no cuando se lo suelta desde el código
+		_on_tool_pressed(button)
+
+
+## Muestra las medidas de lo seleccionado: [nombre, valor] (ver piece_shape.gd).
+func show_measures(title: String, measures: Array[Array]) -> void:
+	_selected.text = title if title else "Seleccioná una pieza"
+	_selected.modulate.a = 1.0 if title else 0.5
+	for i in _rows.size():
+		_rows[i].visible = i < measures.size()
+		if i >= measures.size():
+			continue
+		(_rows[i].get_child(0) as Label).text = measures[i][0]
+		var field := _rows[i].get_child(1) as SpinBox
+		# Mientras se está escribiendo un valor no se pisa
+		if not field.get_line_edit().has_focus() or not is_equal_approx(field.value, snappedf(measures[i][1], field.step)):
+			if not field.get_line_edit().is_editing():
+				field.set_value_no_signal(measures[i][1])
+
+
+func _on_tool_pressed(button: BaseButton) -> void:
+	var tool: Tool = _tool_of[button][0] if button.button_pressed else Tool.NONE
+	_hint.text = HINTS[tool]
+	tool_changed.emit(tool, _tool_of[button][1])
+
+
+# =========================
+# Armado
+# =========================
+func _add_title(parent: Control, text: String) -> void:
+	var title := Label.new()
+	title.text = text
+	title.theme_type_variation = &"HeaderSmall"
+	parent.add_child(title)
+
+
+func _add_grid(parent: Control) -> GridContainer:
+	var grid := GridContainer.new()
+	grid.columns = 2
+	parent.add_child(grid)
+	return grid
+
+
+func _add_tool(parent: Control, text: String, tool: Tool, data: Variant, tooltip := "", color := Color.TRANSPARENT) -> void:
+	var button := Button.new()
+	button.text = text
+	button.tooltip_text = tooltip
+	button.toggle_mode = true
+	button.button_group = _tools
+	button.focus_mode = Control.FOCUS_NONE
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tool_of[button] = [tool, data]
+	if color.a > 0.0:
+		var side := int(12 * EditorInterface.get_editor_scale())
+		var swatch := Image.create_empty(side, side, false, Image.FORMAT_RGBA8)
+		swatch.fill(color)
+		button.icon = ImageTexture.create_from_image(swatch)
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		# El tema del editor tiñe los íconos de los botones apretados
+		for state: String in ["icon_pressed_color", "icon_hover_color", "icon_hover_pressed_color"]:
+			button.add_theme_color_override(state, Color.WHITE)
+	parent.add_child(button)
+
+
+func _add_row(parent: Control, text: String, field: SpinBox) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	var label := Label.new()
+	label.text = text
+	label.clip_text = true
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
+	row.add_child(field)
+	parent.add_child(row)
+	return row
