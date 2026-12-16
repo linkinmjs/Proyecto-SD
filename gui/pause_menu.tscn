@@ -23,11 +23,7 @@ alignment = 1
 layout_mode = 2
 theme_type_variation = &"DisplayLabel"
 text = "MENU_PAUSED"
-
-[node name="Subtitle" type="Label" parent="MenuColumn"]
-layout_mode = 2
-theme_type_variation = &"SubtitleLabel"
-text = "MENU_PAUSED_HINT"
+uppercase = true
 
 [node name="Spacer" type="Control" parent="MenuColumn"]
 custom_minimum_size = Vector2(0, 36)

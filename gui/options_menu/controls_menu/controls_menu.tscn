@@ -3,6 +3,7 @@
 [ext_resource type="PackedScene" uid="uid://drev3v3v5smfq" path="res://gui/options_menu/controls_menu/controls_menu_radio_transmitter.tscn" id="1"]
 [ext_resource type="Script" uid="uid://dry2vdnnjax8t" path="res://gui/options_menu/controls_menu/controls_menu.gd" id="2"]
 [ext_resource type="PackedScene" uid="uid://ban68gsplyec1" path="res://gui/options_menu/controls_menu/controls_menu_drone.tscn" id="4"]
+[ext_resource type="Script" path="res://gui/components/screen_header.gd" id="header"]
 
 [node name="ControlsMenu" type="MarginContainer"]
 process_mode = 3
@@ -13,155 +14,135 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("2")
 
-[node name="Columns" type="HBoxContainer" parent="."]
+[node name="Layout" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="Columns" type="HBoxContainer" parent="Layout"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 28
+size_flags_vertical = 3
+theme_override_constants/separation = 48
 
-[node name="ControllerPanel" type="PanelContainer" parent="Columns"]
+[node name="ControllerPanel" type="PanelContainer" parent="Layout/Columns"]
 custom_minimum_size = Vector2(430, 0)
 layout_mode = 2
-theme_type_variation = &"Card"
+theme_type_variation = &"ClearPanel"
 
-[node name="ControllerScroll" type="ScrollContainer" parent="Columns/ControllerPanel"]
+[node name="ControllerScroll" type="ScrollContainer" parent="Layout/Columns/ControllerPanel"]
 layout_mode = 2
 follow_focus = true
 horizontal_scroll_mode = 0
 
-[node name="ControllerVBox" type="VBoxContainer" parent="Columns/ControllerPanel/ControllerScroll"]
+[node name="ControllerVBox" type="VBoxContainer" parent="Layout/Columns/ControllerPanel/ControllerScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 10
 
-[node name="Title" type="Label" parent="Columns/ControllerPanel/ControllerScroll/ControllerVBox"]
+[node name="Header" type="VBoxContainer" parent="Layout/Columns/ControllerPanel/ControllerScroll/ControllerVBox"]
 layout_mode = 2
-theme_type_variation = &"TitleLabel"
-text = "CTRL_TITLE"
+script = ExtResource("header")
+title = "CTRL_TITLE"
 
-[node name="LabelController" type="Label" parent="Columns/ControllerPanel/ControllerScroll/ControllerVBox"]
+[node name="LabelController" type="Label" parent="Layout/Columns/ControllerPanel/ControllerScroll/ControllerVBox"]
 custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
 theme_type_variation = &"SectionLabel"
 text = "CTRL_ACTIVE_CONTROLLER"
 vertical_alignment = 2
 
-[node name="ControllerList" type="OptionButton" parent="Columns/ControllerPanel/ControllerScroll/ControllerVBox"]
+[node name="ControllerList" type="OptionButton" parent="Layout/Columns/ControllerPanel/ControllerScroll/ControllerVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="ControllerCheckButton" type="CheckButton" parent="Columns/ControllerPanel/ControllerScroll/ControllerVBox"]
+[node name="ControllerCheckButton" type="CheckButton" parent="Layout/Columns/ControllerPanel/ControllerScroll/ControllerVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 0
 text = "CTRL_DEFAULT_CONTROLLER"
 
-[node name="LabelAxes" type="Label" parent="Columns/ControllerPanel/ControllerScroll/ControllerVBox"]
+[node name="LabelAxes" type="Label" parent="Layout/Columns/ControllerPanel/ControllerScroll/ControllerVBox"]
 custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
 theme_type_variation = &"SectionLabel"
 text = "CTRL_AXES"
 vertical_alignment = 2
 
-[node name="AxesList" type="VBoxContainer" parent="Columns/ControllerPanel/ControllerScroll/ControllerVBox"]
+[node name="AxesList" type="VBoxContainer" parent="Layout/Columns/ControllerPanel/ControllerScroll/ControllerVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="LabelButtons" type="Label" parent="Columns/ControllerPanel/ControllerScroll/ControllerVBox"]
+[node name="LabelButtons" type="Label" parent="Layout/Columns/ControllerPanel/ControllerScroll/ControllerVBox"]
 custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
 theme_type_variation = &"SectionLabel"
 text = "CTRL_BUTTONS"
 vertical_alignment = 2
 
-[node name="ButtonGrid" type="GridContainer" parent="Columns/ControllerPanel/ControllerScroll/ControllerVBox"]
+[node name="ButtonGrid" type="GridContainer" parent="Layout/Columns/ControllerPanel/ControllerScroll/ControllerVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/h_separation = 8
 theme_override_constants/v_separation = 8
 columns = 8
 
-[node name="Center" type="VBoxContainer" parent="Columns"]
+[node name="Center" type="VBoxContainer" parent="Layout/Columns"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 20
 
-[node name="SubViewportContainer" type="SubViewportContainer" parent="Columns/Center"]
+[node name="SubViewportContainer" type="SubViewportContainer" parent="Layout/Columns/Center"]
 layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 6
 
-[node name="SubViewport" type="SubViewport" parent="Columns/Center/SubViewportContainer"]
+[node name="SubViewport" type="SubViewport" parent="Layout/Columns/Center/SubViewportContainer"]
 own_world_3d = true
 transparent_bg = true
 handle_input_locally = false
 size = Vector2i(640, 360)
 render_target_update_mode = 4
 
-[node name="RadioTransmitter" parent="Columns/Center/SubViewportContainer/SubViewport" instance=ExtResource("1")]
+[node name="RadioTransmitter" parent="Layout/Columns/Center/SubViewportContainer/SubViewport" instance=ExtResource("1")]
 unique_name_in_owner = true
 
-[node name="MenuPanel" type="HBoxContainer" parent="Columns/Center"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 8
-theme_override_constants/separation = 12
-alignment = 1
-
-[node name="ButtonCalibrate" type="Button" parent="Columns/Center/MenuPanel"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = &"PrimaryButton"
-text = "CTRL_CALIBRATE"
-
-[node name="ButtonReset" type="Button" parent="Columns/Center/MenuPanel"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = &"DangerButton"
-text = "CTRL_RESET"
-
-[node name="ButtonBack" type="Button" parent="Columns/Center/MenuPanel"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = &"GhostButton"
-text = "UI_BACK"
-
-[node name="BindingsPanel" type="PanelContainer" parent="Columns"]
+[node name="BindingsPanel" type="PanelContainer" parent="Layout/Columns"]
 custom_minimum_size = Vector2(470, 0)
 layout_mode = 2
-theme_type_variation = &"Card"
+theme_type_variation = &"InsetPanel"
 
-[node name="BindingsVBox" type="VBoxContainer" parent="Columns/BindingsPanel"]
+[node name="BindingsVBox" type="VBoxContainer" parent="Layout/Columns/BindingsPanel"]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="DroneViewport" type="SubViewportContainer" parent="Columns/BindingsPanel/BindingsVBox"]
+[node name="DroneViewport" type="SubViewportContainer" parent="Layout/Columns/BindingsPanel/BindingsVBox"]
 layout_mode = 2
 size_flags_horizontal = 4
 
-[node name="SubViewport" type="SubViewport" parent="Columns/BindingsPanel/BindingsVBox/DroneViewport"]
+[node name="SubViewport" type="SubViewport" parent="Layout/Columns/BindingsPanel/BindingsVBox/DroneViewport"]
 own_world_3d = true
 transparent_bg = true
 handle_input_locally = false
 size = Vector2i(360, 200)
 render_target_update_mode = 4
 
-[node name="WorldEnvironment" parent="Columns/BindingsPanel/BindingsVBox/DroneViewport/SubViewport" instance=ExtResource("4")]
+[node name="WorldEnvironment" parent="Layout/Columns/BindingsPanel/BindingsVBox/DroneViewport/SubViewport" instance=ExtResource("4")]
 
-[node name="LabelActions" type="Label" parent="Columns/BindingsPanel/BindingsVBox"]
+[node name="LabelActions" type="Label" parent="Layout/Columns/BindingsPanel/BindingsVBox"]
 custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
 theme_type_variation = &"SectionLabel"
 text = "CTRL_BINDINGS"
 vertical_alignment = 2
 
-[node name="ScrollContainer" type="ScrollContainer" parent="Columns/BindingsPanel/BindingsVBox"]
+[node name="ScrollContainer" type="ScrollContainer" parent="Layout/Columns/BindingsPanel/BindingsVBox"]
 layout_mode = 2
 size_flags_vertical = 3
 follow_focus = true
 horizontal_scroll_mode = 0
 
-[node name="ActionsMargin" type="MarginContainer" parent="Columns/BindingsPanel/BindingsVBox/ScrollContainer"]
+[node name="ActionsMargin" type="MarginContainer" parent="Layout/Columns/BindingsPanel/BindingsVBox/ScrollContainer"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/margin_left = 12
@@ -169,8 +150,35 @@ theme_override_constants/margin_top = 6
 theme_override_constants/margin_right = 16
 theme_override_constants/margin_bottom = 6
 
-[node name="ActionsVBox" type="VBoxContainer" parent="Columns/BindingsPanel/BindingsVBox/ScrollContainer/ActionsMargin"]
+[node name="ActionsVBox" type="VBoxContainer" parent="Layout/Columns/BindingsPanel/BindingsVBox/ScrollContainer/ActionsMargin"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 14
+
+[node name="FooterSlot" type="MarginContainer" parent="Layout"]
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+
+[node name="MenuPanel" type="HBoxContainer" parent="Layout/FooterSlot"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ButtonBack" type="Button" parent="Layout/FooterSlot/MenuPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"GhostButton"
+text = "UI_BACK"
+
+[node name="ButtonCalibrate" type="Button" parent="Layout/FooterSlot/MenuPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"PrimaryButton"
+text = "CTRL_CALIBRATE"
+
+[node name="ButtonReset" type="Button" parent="Layout/FooterSlot/MenuPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"DangerButton"
+text = "CTRL_RESET"

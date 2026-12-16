@@ -63,6 +63,7 @@ var _inverts: Array[CheckButton] = []
 func _ready() -> void:
 	backdrop = Backdrop.NONE
 	show_hints = false
+	show_cursor = false
 	initial_focus = button_cancel
 	super()
 	# The sticks are what is being calibrated: they must not drive the menu meanwhile

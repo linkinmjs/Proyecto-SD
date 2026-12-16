@@ -265,7 +265,7 @@ func _build() -> void:
 	add_child(_root)
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var bold := load(UIPalette.FONT_BOLD) as Font
+	var bold := load(UIPalette.HUD_FONT_BOLD) as Font
 
 	# Bloque de la cadena abierta
 	_block = _make_block("Chain")

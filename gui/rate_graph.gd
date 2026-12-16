@@ -45,7 +45,7 @@ func update_rates(pitch: Array[Vector2], roll: Array[Vector2], yaw: Array[Vector
 func _draw() -> void:
 	var rect := Rect2(Vector2.ZERO, Vector2(graph_size, graph_size))
 	# Background and frame
-	draw_style_box(ThemeBuilder.flat(color_background, 12, Vector4.ZERO, color_frame, 1), rect)
+	draw_style_box(ThemeBuilder.flat(color_background, UIPalette.RADIUS_PANEL, Vector4.ZERO, color_frame, 1), rect)
 	# Grid
 	for i in range(1, 4):
 		var p := graph_size * i / 4.0

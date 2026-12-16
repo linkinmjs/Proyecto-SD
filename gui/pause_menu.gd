@@ -23,7 +23,7 @@ var can_resume := true
 
 
 func _ready() -> void:
-	backdrop = Backdrop.SCRIM
+	backdrop = Backdrop.PAUSE
 	initial_focus = button_resume
 	super()
 	var _discard := button_resume.pressed.connect(_on_resume_pressed)

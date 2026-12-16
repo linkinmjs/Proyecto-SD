@@ -13,13 +13,13 @@ static var _font_mono: Font = null
 
 static func font_bold() -> Font:
 	if _font_bold == null:
-		_font_bold = load(UIPalette.FONT_BOLD) as Font
+		_font_bold = load(UIPalette.HUD_FONT_BOLD) as Font
 	return _font_bold
 
 
 static func font_mono() -> Font:
 	if _font_mono == null:
-		_font_mono = load(UIPalette.FONT_MONO) as Font
+		_font_mono = load(UIPalette.HUD_FONT_MONO) as Font
 	return _font_mono
 
 

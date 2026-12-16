@@ -6,9 +6,6 @@ extends CanvasLayer
 
 
 const DURATION := 0.25
-const TIPS: Array[String] = ["UI_TIP_ARM", "UI_TIP_STICKS", "UI_TIP_HUD", "UI_TIP_PAUSE",
-		"UI_TIP_CAMERA", "UI_TIP_VIEW", "UI_TIP_LOS", "UI_TIP_SKATE", "UI_TIP_TRICKS",
-		"UI_TIP_RESPAWN"]
 const MIN_LOADING_SECONDS := 1.0
 const MAX_WARMUP_SECONDS := 6.0
 ## Frames longer than this count as a hitch (shader compilation, first uploads...)
@@ -17,8 +14,7 @@ const STABLE_FRAMES := 8
 
 var _root: Control = null
 var _loading_panel: Control = null
-var _progress: ProgressBar = null
-var _tip: Label = null
+var _progress: ContactProgress = null
 var _busy := false
 
 
@@ -39,41 +35,35 @@ func _ready() -> void:
 	_root.add_child(background)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var center := CenterContainer.new()
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_loading_panel = Control.new()
+	_loading_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_loading_panel)
+	_loading_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var panel := VBoxContainer.new()
-	panel.custom_minimum_size = Vector2(560, 0)
-	panel.add_theme_constant_override(&"separation", 18)
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	center.add_child(panel)
-	_loading_panel = panel
-
-	var spinner := LoadingSpinner.new()
-	spinner.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	panel.add_child(spinner)
+	_progress = ContactProgress.new()
+	_loading_panel.add_child(_progress)
+	var half := _progress.custom_minimum_size.y / 2.0
+	_place_at_floor(_progress, -half, half)
 
 	var title := Label.new()
 	title.text = "UI_LOADING"
-	title.theme_type_variation = &"HeadingLabel"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	panel.add_child(title)
+	title.theme_type_variation = &"TitleLabel"
+	title.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_loading_panel.add_child(title)
+	_place_at_floor(title, -190.0, -70.0)
+	title.offset_left = UIPalette.SCREEN_MARGIN_H
 
-	_progress = ProgressBar.new()
-	_progress.show_percentage = false
-	_progress.custom_minimum_size = Vector2(420, 6)
-	_progress.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_progress.max_value = 100.0
-	panel.add_child(_progress)
 
-	_tip = Label.new()
-	_tip.theme_type_variation = &"CaptionLabel"
-	_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_tip.custom_minimum_size = Vector2(560, 0)
-	panel.add_child(_tip)
+## Places a control across the screen, between two distances to the line of contacts.
+func _place_at_floor(control: Control, top: float, bottom: float) -> void:
+	control.anchor_left = 0.0
+	control.anchor_right = 1.0
+	control.anchor_top = ContactProgress.FLOOR_Y
+	control.anchor_bottom = ContactProgress.FLOOR_Y
+	control.offset_left = 0.0
+	control.offset_right = 0.0
+	control.offset_top = top
+	control.offset_bottom = bottom
 
 
 func is_busy() -> bool:
@@ -89,8 +79,7 @@ func change_scene(path: String, show_loading := false) -> void:
 	_root.visible = true
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
 	_loading_panel.visible = show_loading
-	_progress.value = 0.0
-	_tip.text = TIPS.pick_random()
+	_progress.reset()
 	var tween := create_tween()
 	var _step1 := tween.tween_property(_root, "modulate:a", 1.0, DURATION)
 	await tween.finished

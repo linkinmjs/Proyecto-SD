@@ -4,7 +4,7 @@ extends TextureProgressBar
 
 var texture_path := "res://assets/gui/ControlAxes.png"
 
-var color_on := UIPalette.ACCENT
+var color_on := UIPalette.CONTACT
 var color_off := UIPalette.SURFACE_PRESSED
 
 func _ready() -> void:

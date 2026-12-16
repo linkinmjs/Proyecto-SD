@@ -4,6 +4,8 @@ Cómo está organizado el juego, qué reglas seguimos al agregar cosas y cómo e
 
 El proyecto es la fusión de dos juegos: uno de skate en primera persona y un simulador de dron FPV. Corre en Godot 4.7 con GodotPhysics3D a 120 ticks por segundo (Jolt rompe el wallride; el porqué está en [tests/README.md](../tests/README.md)).
 
+Qué es el juego, qué se siente y qué evitamos está en [identidad.md](identidad.md).
+
 ## Mapa de carpetas
 
 | Carpeta | Qué tiene | Depende de |
@@ -13,7 +15,7 @@ El proyecto es la fusión de dos juegos: uno de skate en primera persona y un si
 | `drone/` | El dron: física y `drone.gd`, controlador de vuelo, cámara FPV y su señal de video (`fpv_camera/`), radio, las maniobras que reconoce (`maneuvers/`) y su HUD de vuelo (`hud/`). | `core/`, `player/` (solo para saber quién es su piloto) |
 | `game/` | Lo que une las piezas en una partida. Hoy, `PilotRig`: un participante con su jugador, su dron y su radio, y `TrickHud`: los puntos en pantalla. | `player/`, `drone/` |
 | `levels/` | `level.gd` (lo común a todos los niveles), el sandbox, los bloques de prueba, los props y los cielos. | `game/`, `gui/` |
-| `gui/` | Menús, pantalla de arranque, tema visual. | autoloads |
+| `gui/` | Menús, pantalla de arranque, tema visual. El estilo y cómo armar una pantalla nueva están en [interfaz.md](interfaz.md). | autoloads |
 | `autoloads/` | Servicios globales: ajustes, audio, controles, gráficos, transición de escenas, herramientas de debug. | — |
 | `assets/` | Arte, audio, fuentes, shaders y materiales. Sin lógica. | — |
 | `asset_import/` | El script que procesa los modelos `.glb` del dron cuando Godot los importa. | — |

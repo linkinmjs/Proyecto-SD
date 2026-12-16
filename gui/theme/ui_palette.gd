@@ -1,52 +1,99 @@
 class_name UIPalette
 extends RefCounted
-## Single source of truth for the interface colors and sizes.
-## The menu theme (`gui/theme/main_theme.tres`) is generated from these values by `ThemeBuilder`.
+## Single source of truth for the interface colors, fonts and sizes. The reasons behind them
+## are in `docs/interfaz.md`.
+## The menu theme (`gui/theme/main_theme.tres`) is generated from these values by `ThemeBuilder`:
+## after changing anything here, run `gui/theme/build_theme.gd`.
 
 
-const BG := Color("#F5F6F8")
-const BG_TOP := Color("#FAFBFC")
-const BG_BOTTOM := Color("#E9EDF2")
-const SCRIM := Color(0.961, 0.965, 0.973, 0.86)
+# --- Menus: a city at dusk, seen from the street --------------------------------------------
 
-const SURFACE := Color("#FFFFFF")
-const SURFACE_ALT := Color("#F2F4F7")
-const SURFACE_PRESSED := Color("#E8ECF1")
-const SURFACE_DISABLED := Color("#F7F8FA")
+## Neither black nor white anywhere: text on background stays around 12:1, which reads well
+## and does not glare between the black boot screen and the level.
+const BG := Color("#212427")
+## Menus opened over a level
+const SCRIM := Color(BG, 0.95)
+## The pause menu keeps the frozen game in sight: dense behind the text, open on the right
+const SCRIM_PAUSE_LEFT := Color(BG, 0.95)
+const SCRIM_PAUSE_RIGHT := Color(BG, 0.6)
 
-const BORDER := Color("#DCE1E7")
-const BORDER_STRONG := Color("#C5CCD5")
+const SURFACE := Color("#2A2E32")
+const SURFACE_ALT := Color("#32373B")
+const SURFACE_PRESSED := Color("#3C4146")
+const SURFACE_DISABLED := Color("#25282B")
 
-const TEXT := Color("#1B1F24")
-const TEXT_2 := Color("#5B6470")
-const TEXT_DISABLED := Color("#A0A8B3")
-const TEXT_ON_ACCENT := Color("#FFFFFF")
+const BORDER := Color("#41464B")
+const BORDER_STRONG := Color("#676D73")
 
-const ACCENT := Color("#2F7CF6")
-const ACCENT_HOVER := Color("#1F6BE0")
-const ACCENT_PRESSED := Color("#1859C2")
-const ACCENT_SOFT := Color("#E8F0FE")
+## Chalk
+const TEXT := Color("#E2DFD6")
+const TEXT_2 := Color("#A8AAA8")
+const TEXT_DISABLED := Color("#74797D")
 
-const DANGER := Color("#B3261E")
-const DANGER_SOFT := Color("#FDECEC")
-const DANGER_HOVER := Color("#FADADA")
-const DANGER_BORDER := Color("#F3B6B4")
+## A lit window. Only for what is alive: where you are, what is on, what is moving.
+const ACCENT := Color("#E6AC5C")
+const ACCENT_HOVER := Color("#F0C184")
+const ACCENT_PRESSED := Color("#CC9243")
+const ACCENT_SOFT := Color("#3F382C")
 
-const SUCCESS := Color("#2FA46F")
-const SHADOW := Color(0.059, 0.09, 0.165, 0.08)
+## Gold contacts of the memory card: the quiet relative of the accent, for amounts
+const CONTACT := Color("#9C8455")
+const CONTACT_OFF := Color("#3C4146")
 
-const GRAPH_PITCH := Color("#E5484D")
-const GRAPH_ROLL := Color("#30A46C")
-const GRAPH_YAW := Color("#0091FF")
-const GRAPH_GRID := Color("#E6EAEE")
+## Masking tape and marker: what is written by hand, and the main action of a screen
+const TAPE := Color("#CBC3AF")
+const TAPE_HOVER := Color("#DAD3C1")
+const TAPE_PRESSED := Color("#B4AC98")
+const INK := Color("#2A2C30")
 
-## In-flight HUD
-const HUD_BOX := Color(0, 0, 0, 0.25)
+const DANGER := Color("#DE8A79")
+const DANGER_SOFT := Color("#382B2C")
+const DANGER_HOVER := Color("#483232")
+const DANGER_BORDER := Color("#754842")
 
-const FONT_REGULAR := "res://assets/fonts/RecursiveSansLnrSt-Med.otf"
-const FONT_BOLD := "res://assets/fonts/RecursiveSansLnrSt-Bold.otf"
+const SUCCESS := Color("#8DB58A")
+const SHADOW := Color(0, 0, 0, 0.3)
+
+const GRAPH_PITCH := Color("#E58672")
+const GRAPH_ROLL := Color("#A3C78E")
+const GRAPH_YAW := Color("#7FADD6")
+const GRAPH_GRID := Color("#41464B")
+
+## Sky behind the HUD preview of the options
+const PREVIEW_SKY := Color("#566070")
+
+## The drawing printed on the memory card
+const CARD_SKY_TOP := Color("#31373C")
+const CARD_SKY_BOTTOM := Color("#57524A")
+const CARD_CITY_FAR := Color("#3B3D3D")
+const CARD_CITY_NEAR := Color("#1E2123")
+const CARD_WINDOW := Color("#2B2F31")
+
+## Titles and menu entries
+const FONT_TITLE := "res://assets/fonts/BarlowCondensed-SemiBold.ttf"
+const FONT_REGULAR := "res://assets/fonts/Barlow-Medium.ttf"
+const FONT_BOLD := "res://assets/fonts/Barlow-SemiBold.ttf"
+## Only the key caps of the footer. Barlow has no arrows; this one does.
 const FONT_MONO := "res://assets/fonts/RecursiveMonoLnrSt-Regular.otf"
+## Marker on tape (see `TapeLabel`), never for options or instructions
+const FONT_HAND := "res://assets/fonts/CoveredByYourGrace.ttf"
 
-const SCREEN_MARGIN_H := 72
-const SCREEN_MARGIN_TOP := 56
-const SCREEN_MARGIN_BOTTOM := 104
+const RADIUS := 3
+const RADIUS_PANEL := 4
+## The cut corner of the memory card, on buttons and on panels
+const CUT := 11
+const CUT_PANEL := 30
+
+## Every screen starts its content at the same corner. The left margin is also the room
+## where the contact cursor moves.
+const SCREEN_MARGIN_H := 128
+const SCREEN_MARGIN_TOP := 72
+const SCREEN_MARGIN_BOTTOM := 112
+
+
+# --- In-flight HUD --------------------------------------------------------------------------
+# Separate on purpose: restyling the menus must not change what is seen while playing.
+
+const HUD_BOX := Color(0, 0, 0, 0.25)
+const HUD_FONT_BOLD := "res://assets/fonts/RecursiveSansLnrSt-Bold.otf"
+const HUD_FONT_MONO := "res://assets/fonts/RecursiveMonoLnrSt-Regular.otf"

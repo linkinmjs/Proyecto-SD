@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://c7ppjtwtec77o"]
 
 [ext_resource type="Script" uid="uid://bwobwx4k5t0us" path="res://gui/help_page.gd" id="2"]
+[ext_resource type="Script" path="res://gui/components/screen_header.gd" id="header"]
 
 [node name="HelpPage" type="MarginContainer"]
 process_mode = 3
@@ -12,20 +13,20 @@ grow_vertical = 2
 script = ExtResource("2")
 
 [node name="PanelContainer" type="PanelContainer" parent="."]
-custom_minimum_size = Vector2(1100, 0)
+custom_minimum_size = Vector2(1000, 0)
 layout_mode = 2
-size_flags_horizontal = 4
+size_flags_horizontal = 0
 size_flags_vertical = 3
-theme_type_variation = &"Card"
+theme_type_variation = &"ClearPanel"
 
 [node name="VBoxContainer" type="VBoxContainer" parent="PanelContainer"]
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="Title" type="Label" parent="PanelContainer/VBoxContainer"]
+[node name="Header" type="VBoxContainer" parent="PanelContainer/VBoxContainer"]
 layout_mode = 2
-theme_type_variation = &"TitleLabel"
-text = "HELP_TITLE"
+script = ExtResource("header")
+title = "HELP_TITLE"
 
 [node name="HelpLabel" type="RichTextLabel" parent="PanelContainer/VBoxContainer"]
 unique_name_in_owner = true
@@ -39,7 +40,6 @@ selection_enabled = false
 
 [node name="Footer" type="HBoxContainer" parent="PanelContainer/VBoxContainer"]
 layout_mode = 2
-alignment = 2
 
 [node name="ButtonBack" type="Button" parent="PanelContainer/VBoxContainer/Footer"]
 unique_name_in_owner = true

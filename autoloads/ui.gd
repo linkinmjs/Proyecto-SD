@@ -1,6 +1,6 @@
 extends Node
 ## Global interface services: input device tracking, focus handling shared by every menu,
-## interface sounds and micro animations, and modal overlays (confirm / alert).
+## interface sounds, and modal overlays (confirm / alert).
 
 
 signal input_kind_changed(kind: InputKind)
@@ -93,14 +93,12 @@ func _on_button_hovered(button: BaseButton) -> void:
 	if button.disabled or not button.is_visible_in_tree():
 		return
 	play("hover")
-	_pulse(button)
 
 
 func _on_button_focused(button: BaseButton) -> void:
 	if input_kind == InputKind.MOUSE:
 		return
 	play("hover")
-	_pulse(button)
 
 
 func _on_button_pressed(button: BaseButton) -> void:
@@ -129,16 +127,6 @@ func _on_tab_changed(_tab: int) -> void:
 func _focus_inside(control: Control) -> bool:
 	var focus := get_viewport().gui_get_focus_owner()
 	return focus != null and control.is_ancestor_of(focus)
-
-
-## Small scale pulse on the big menu entries.
-func _pulse(button: BaseButton) -> void:
-	if button.theme_type_variation != &"MenuItemButton":
-		return
-	button.pivot_offset = button.size / 2.0
-	var tween := button.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	var _step1 := tween.tween_property(button, "scale", Vector2(1.025, 1.025), 0.08)
-	var _step2 := tween.tween_property(button, "scale", Vector2.ONE, 0.14)
 
 
 # --- Input device and focus ----------------------------------------------------------------

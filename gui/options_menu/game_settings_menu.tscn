@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://dkhe6pl6kwr6v" path="res://gui/options_menu/game_settings_menu.gd" id="2"]
 [ext_resource type="PackedScene" uid="uid://be6l02nphlj5e" path="res://gui/options_menu/hud_config.tscn" id="3"]
+[ext_resource type="Script" path="res://gui/components/screen_header.gd" id="header"]
 
 [node name="GameSettingsMenu" type="MarginContainer"]
 process_mode = 3
@@ -16,16 +17,16 @@ script = ExtResource("2")
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_type_variation = &"Card"
+theme_type_variation = &"ClearPanel"
 
 [node name="VBoxContainer" type="VBoxContainer" parent="PanelContainer"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 16
 
-[node name="Title" type="Label" parent="PanelContainer/VBoxContainer"]
+[node name="Header" type="VBoxContainer" parent="PanelContainer/VBoxContainer"]
 layout_mode = 2
-theme_type_variation = &"TitleLabel"
-text = "GAME_TITLE"
+script = ExtResource("header")
+title = "GAME_TITLE"
 
 [node name="TabContainer" type="TabContainer" parent="PanelContainer/VBoxContainer"]
 unique_name_in_owner = true
@@ -45,7 +46,7 @@ theme_type_variation = &"SectionLabel"
 text = "GAME_SECTION_INTERFACE"
 
 [node name="LanguageRow" type="HBoxContainer" parent="PanelContainer/VBoxContainer/TabContainer/Gameplay"]
-custom_minimum_size = Vector2(900, 0)
+custom_minimum_size = Vector2(1000, 0)
 layout_mode = 2
 size_flags_horizontal = 0
 theme_override_constants/separation = 24
@@ -61,7 +62,7 @@ custom_minimum_size = Vector2(360, 0)
 layout_mode = 2
 
 [node name="NavRow" type="HBoxContainer" parent="PanelContainer/VBoxContainer/TabContainer/Gameplay"]
-custom_minimum_size = Vector2(900, 0)
+custom_minimum_size = Vector2(1000, 0)
 layout_mode = 2
 size_flags_horizontal = 0
 theme_override_constants/separation = 24
@@ -78,7 +79,7 @@ layout_mode = 2
 
 [node name="NavHelp" type="Label" parent="PanelContainer/VBoxContainer/TabContainer/Gameplay"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(900, 0)
+custom_minimum_size = Vector2(1000, 0)
 layout_mode = 2
 size_flags_horizontal = 0
 theme_type_variation = &"CaptionLabel"
@@ -93,7 +94,7 @@ text = "GAME_SECTION_PLAYER"
 vertical_alignment = 2
 
 [node name="MouseRow" type="HBoxContainer" parent="PanelContainer/VBoxContainer/TabContainer/Gameplay"]
-custom_minimum_size = Vector2(900, 0)
+custom_minimum_size = Vector2(1000, 0)
 layout_mode = 2
 size_flags_horizontal = 0
 theme_override_constants/separation = 24
@@ -125,7 +126,7 @@ text = "GAME_SECTION_SCENERY"
 vertical_alignment = 2
 
 [node name="SkyRow" type="HBoxContainer" parent="PanelContainer/VBoxContainer/TabContainer/Gameplay"]
-custom_minimum_size = Vector2(900, 0)
+custom_minimum_size = Vector2(1000, 0)
 layout_mode = 2
 size_flags_horizontal = 0
 theme_override_constants/separation = 24
@@ -141,7 +142,7 @@ custom_minimum_size = Vector2(360, 0)
 layout_mode = 2
 
 [node name="SkyHelp" type="Label" parent="PanelContainer/VBoxContainer/TabContainer/Gameplay"]
-custom_minimum_size = Vector2(900, 0)
+custom_minimum_size = Vector2(1000, 0)
 layout_mode = 2
 size_flags_horizontal = 0
 theme_type_variation = &"CaptionLabel"
@@ -159,7 +160,6 @@ size_flags_vertical = 3
 
 [node name="Footer" type="HBoxContainer" parent="PanelContainer/VBoxContainer"]
 layout_mode = 2
-alignment = 2
 
 [node name="ButtonBack" type="Button" parent="PanelContainer/VBoxContainer/Footer"]
 unique_name_in_owner = true

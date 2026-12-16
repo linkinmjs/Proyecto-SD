@@ -2,9 +2,41 @@
 
 [ext_resource type="FontFile" uid="uid://domue31w35df7" path="res://assets/fonts/RecursiveMonoLnrSt-Regular.otf" id="1_x2pkj"]
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_barback"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+bg_color = Color(0.9490196, 0.95686275, 0.96862745, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_barfill"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+bg_color = Color(0.18431373, 0.4862745, 0.9647059, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
 [resource]
 default_font = ExtResource("1_x2pkj")
 default_font_size = 24
+BoxContainer/constants/separation = 12
+GridContainer/constants/h_separation = 24
+GridContainer/constants/v_separation = 14
+HBoxContainer/constants/separation = 12
 Label/colors/font_color = Color(1, 1, 1, 1)
 Label/colors/font_outline_color = Color(0, 0, 0, 1)
+Label/colors/font_shadow_color = Color(1, 1, 1, 0)
+Label/constants/line_spacing = 4
 Label/constants/outline_size = 4
+ProgressBar/colors/font_color = Color(0.105882354, 0.12156863, 0.14117648, 1)
+ProgressBar/styles/background = SubResource("StyleBoxFlat_barback")
+ProgressBar/styles/fill = SubResource("StyleBoxFlat_barfill")
+VBoxContainer/constants/separation = 12

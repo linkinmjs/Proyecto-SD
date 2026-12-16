@@ -253,7 +253,6 @@ MANEUVER_YAW_SPIN,Giro 360,360 spin
 MENU_HELP,Ayuda,Help
 MENU_OPTIONS,Opciones,Options
 MENU_PAUSED,En pausa,Paused
-MENU_PAUSED_HINT,Todo queda donde lo dejaste,Everything stays where you left it
 MENU_QUAD_SETTINGS,Ajustes del dron,Quad settings
 MENU_QUIT,Salir,Quit
 MENU_QUIT_CONFIRM,¿Querés salir del juego?,Do you want to quit the game?
@@ -261,7 +260,6 @@ MENU_RESUME,Continuar,Resume
 MENU_RETURN_CONFIRM,¿Volver al menú principal?,Return to the main menu?
 MENU_RETURN_TO_MAIN,Menú principal,Main menu
 MENU_SANDBOX,Sandbox,Sandbox
-MENU_TAGLINE,Skate y dron FPV,Skate and FPV drone
 OPT_AUDIO,Audio,Audio
 OPT_CONTROLS,Controles,Controls
 OPT_GAME,Juego y HUD,Game and HUD
@@ -396,13 +394,3 @@ UI_NO_CONTROLLER,Sin mando conectado,No controller connected
 UI_OFF,Desactivado,Off
 UI_OK,Aceptar,OK
 UI_ON,Activado,On
-UI_TIP_ARM,"Para armar el dron, bajá el acelerador del todo y accioná el switch de armado, o tocá Enter (LB en el gamepad).","To arm the drone, bring the throttle all the way down and flip the arm switch, or press Enter (LB on a gamepad)."
-UI_TIP_CAMERA,¿Cuesta ver el horizonte en la cámara FPV? Bajá el ángulo de cámara en Ajustes del dron.,Hard to see the horizon on the FPV camera? Lower the camera angle in Quad settings.
-UI_TIP_HUD,La línea punteada del HUD del dron marca el horizonte real que ve la cámara.,The dotted line on the drone HUD marks the real horizon seen by the camera.
-UI_TIP_LOS,Los sticks vuelan el dron también desde la vista del jugador: probá volarlo a la vista.,The sticks fly the drone from the player's view too: try flying it line of sight.
-UI_TIP_PAUSE,Start o Escape pausan el juego.,Start or Escape pause the game.
-UI_TIP_RESPAWN,"¿Perdiste el dron? Retroceso (o Back en el gamepad) lo trae al piso, delante tuyo.",Lost the drone? Backspace (or Back on a gamepad) brings it to the ground in front of you.
-UI_TIP_SKATE,"Tocá X para subirte a la patineta y mantené Espacio para cargar el salto; al soltarlo, saltás.",Press X to get on the skateboard and hold Space to charge a jump; release it to jump.
-UI_TIP_STICKS,"Con una radio podés manejar los menús: pitch para moverte, roll para aceptar o volver.","With a radio you can drive the menus: pitch to move, roll to select or go back."
-UI_TIP_TRICKS,"En el aire, Espacio hace un kickflip; mantené A, S o D a la vez para cambiar de truco.","In the air, Space does a kickflip; hold A, S or D with it to switch tricks."
-UI_TIP_VIEW,C o el botón Y cambian la pantalla entre la vista del jugador y la cámara del dron.,C or the Y button switch the screen between the player's view and the drone camera.

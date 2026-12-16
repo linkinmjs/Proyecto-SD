@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://gdqs2yyehtik" path="res://gui/quad_settings_menu.gd" id="2"]
 [ext_resource type="Script" uid="uid://cchso6x7dwu2x" path="res://gui/rate_graph.gd" id="3"]
+[ext_resource type="Script" path="res://gui/components/screen_header.gd" id="header"]
 
 [node name="QuadSettingsMenu" type="MarginContainer" unique_id=484830045]
 process_mode = 3
@@ -16,22 +17,22 @@ script = ExtResource("2")
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_type_variation = &"Card"
+theme_type_variation = &"ClearPanel"
 
 [node name="VBoxContainer" type="VBoxContainer" parent="PanelContainer" unique_id=1575030172]
 layout_mode = 2
-theme_override_constants/separation = 20
+theme_override_constants/separation = 16
 
-[node name="Title" type="Label" parent="PanelContainer/VBoxContainer" unique_id=1420119306]
+[node name="Header" type="VBoxContainer" parent="PanelContainer/VBoxContainer"]
 layout_mode = 2
-theme_type_variation = &"TitleLabel"
-text = "QUAD_TITLE"
+script = ExtResource("header")
+title = "QUAD_TITLE"
 
 [node name="SettingsHBox" type="HBoxContainer" parent="PanelContainer/VBoxContainer" unique_id=649604555]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-alignment = 1
+theme_override_constants/separation = 72
 
 [node name="QuadScroll" type="ScrollContainer" parent="PanelContainer/VBoxContainer/SettingsHBox" unique_id=1920726494]
 layout_mode = 2
@@ -445,8 +446,13 @@ script = ExtResource("3")
 
 [node name="ButtonsHBox" type="HBoxContainer" parent="PanelContainer/VBoxContainer" unique_id=1270230773]
 layout_mode = 2
-theme_override_constants/separation = 20
-alignment = 2
+theme_override_constants/separation = 12
+
+[node name="ButtonBack" type="Button" parent="PanelContainer/VBoxContainer/ButtonsHBox" unique_id=47354039]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"GhostButton"
+text = "UI_BACK"
 
 [node name="ButtonResetQuad" type="Button" parent="PanelContainer/VBoxContainer/ButtonsHBox" unique_id=593321393]
 unique_name_in_owner = true
@@ -457,9 +463,3 @@ text = "QUAD_RESET_QUAD"
 unique_name_in_owner = true
 layout_mode = 2
 text = "QUAD_RESET_RATES"
-
-[node name="ButtonBack" type="Button" parent="PanelContainer/VBoxContainer/ButtonsHBox" unique_id=47354039]
-unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = &"GhostButton"
-text = "UI_BACK"
