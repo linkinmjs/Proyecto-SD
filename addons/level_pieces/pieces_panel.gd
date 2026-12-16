@@ -3,7 +3,8 @@ extends PanelContainer
 ## El panel de piezas: qué herramienta está elegida y las medidas de lo seleccionado. No sabe
 ## nada de la escena; avisa con señales y el plugin hace el trabajo.
 
-## Cambió la herramienta. `data`: la escena de la pieza en ADD, el Surface.Type en FACE.
+## Cambió la herramienta. `data`: la escena de la pieza en ADD, la de la forma del hueco en HOLE, el
+## Surface.Type en FACE.
 signal tool_changed(tool: Tool, data: Variant)
 signal measure_changed(index: int, value: float)
 
@@ -15,12 +16,26 @@ const PIECES: Array[Array] = [
 	["Quarter pipe", "res://levels/blocks/quarter_pipe.tscn"],
 	["Half-pipe", "res://levels/blocks/half_pipe.tscn"],
 	["Riel", "res://levels/props/grind_rail/grind_rail.tscn"],
+	["Poste", "res://levels/blocks/post.tscn", "Un cilindro. En Medidas se cambia el diámetro"],
+	["Tubo", "res://levels/blocks/tube.tscn", "Acostado y hueco. El espesor va en Medidas"],
+	["Anillo", "res://levels/blocks/ring.tscn", "Una pared redonda con un hueco redondo"],
+	["Puente", "res://levels/blocks/arch.tscn", "Un arco que se cruza por arriba o por abajo"],
+]
+## Lo que se le puede sacar a una pieza: [nombre, escena de la forma, ayuda]
+const HOLES: Array[Array] = [
+	["Hueco", "res://levels/blocks/block.tscn", "Puerta, ventana o paso para el dron. En el piso, un pozo"],
+	["Hueco redondo", "res://levels/blocks/post.tscn", "Un ojo de buey, o un pozo redondo en el piso"],
 ]
 ## Capas que se apoyan sobre el piso, donde no se patina: [nombre, escena, ayuda]
 const GROUNDS: Array[Array] = [
 	["Agua", "res://levels/blocks/water.tscn", "Se cruza a pie, más lento. Frena la patineta"],
 	["Pasto", "res://levels/blocks/grass.tscn", "Se cruza a pie. Frena la patineta"],
 	["Escombros", "res://levels/blocks/rubble.tscn", "Se cruzan a pie, despacio. Clavan la patineta"],
+]
+## Hasta dónde puede ir el jugador: [nombre, escena, ayuda]
+const LIMITS: Array[Array] = [
+	["Zona", "res://levels/blocks/zone.tscn", "El que sale tiene unos segundos para volver"],
+	["Pozo", "res://levels/blocks/pit.tscn", "El que lo toca vuelve a empezar"],
 ]
 const COLORS: Dictionary[Surface.Type, Color] = {
 	Surface.Type.PLAIN: Color("#C2C2C2"),
@@ -65,7 +80,7 @@ func _ready() -> void:
 	add_child(layout)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	# Con el lugar de la barra siempre reservado: las medidas la hacen aparecer y desaparecer
+	# Con el lugar de la barra siempre reservado: aparece según el alto de la ventana
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	layout.add_child(scroll)
@@ -77,8 +92,7 @@ func _ready() -> void:
 	_add_title(column, "Agregar")
 	var pieces := _add_grid(column)
 	for piece in PIECES:
-		_add_tool(pieces, piece[0], Tool.ADD, piece[1])
-	_add_tool(pieces, "Hueco", Tool.HOLE, null, "Puerta, ventana o paso para el dron")
+		_add_tool(pieces, piece[0], Tool.ADD, piece[1], piece[2] if piece.size() > 2 else "")
 	_step = SpinBox.new()
 	_step.min_value = 0.05
 	_step.max_value = 10.0
@@ -88,10 +102,20 @@ func _ready() -> void:
 	_step.suffix = "m"
 	_add_row(column, "Grilla", _step).tooltip_text = "A qué se ajusta una pieza nueva"
 
+	_add_title(column, "Abrir")
+	var holes := _add_grid(column)
+	for hole in HOLES:
+		_add_tool(holes, hole[0], Tool.HOLE, hole[1], hole[2])
+
 	_add_title(column, "Terrenos")
 	var grounds := _add_grid(column)
 	for ground in GROUNDS:
 		_add_tool(grounds, ground[0], Tool.ADD, ground[1], ground[2])
+
+	_add_title(column, "Límites")
+	var limits := _add_grid(column)
+	for limit in LIMITS:
+		_add_tool(limits, limit[0], Tool.ADD, limit[1], limit[2])
 
 	_add_title(column, "Marcar")
 	var marks := _add_grid(column)
@@ -100,11 +124,16 @@ func _ready() -> void:
 	_add_tool(marks, "Borde", Tool.EDGE, null, "Grind y slide en un borde de arriba", EDGE_COLOR)
 	_add_tool(marks, "Normal", Tool.FACE, Surface.Type.PLAIN, "Le saca la marca a una cara", COLORS[Surface.Type.PLAIN])
 
-	_add_title(column, "Medidas")
+	# Afuera de la parte que se desliza: las medidas se usan todo el tiempo. Con el lugar de todas
+	# reservado, así los botones no se corren al seleccionar una pieza.
+	layout.add_child(HSeparator.new())
+	var measures := VBoxContainer.new()
+	layout.add_child(measures)
+	_add_title(measures, "Medidas")
 	_selected = Label.new()
 	_selected.clip_text = true
 	_selected.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	column.add_child(_selected)
+	measures.add_child(_selected)
 	for i in MAX_MEASURES:
 		var field := SpinBox.new()
 		field.min_value = 0.1
@@ -116,7 +145,8 @@ func _ready() -> void:
 		# Con varias piezas, el campo muestra la primera: Enter sobre el mismo valor no cambia el
 		# campo, pero sí tiene que llegar a las demás
 		field.get_line_edit().text_submitted.connect(func(_text: String) -> void: measure_changed.emit(i, field.value))
-		_rows.append(_add_row(column, "", field))
+		_rows.append(_add_row(measures, "", field))
+	measures.custom_minimum_size.y = measures.get_combined_minimum_size().y
 
 	# Al pie y con alto fijo: siempre a la vista, y no corre los botones al cambiar
 	layout.add_child(HSeparator.new())
@@ -140,7 +170,8 @@ func release_tool() -> void:
 		_on_tool_pressed(button)
 
 
-## Muestra las medidas de lo seleccionado: [nombre, valor] (ver piece_shape.gd).
+## Muestra las medidas de lo seleccionado: [nombre, valor, mínimo si no es el común] (ver
+## piece_shape.gd).
 func show_measures(title: String, measures: Array[Array]) -> void:
 	_selected.text = title if title else "Seleccioná una pieza"
 	_selected.modulate.a = 1.0 if title else 0.5
@@ -150,6 +181,9 @@ func show_measures(title: String, measures: Array[Array]) -> void:
 			continue
 		(_rows[i].get_child(0) as Label).text = measures[i][0]
 		var field := _rows[i].get_child(1) as SpinBox
+		field.set_block_signals(true)
+		field.min_value = measures[i][2] if measures[i].size() > 2 else 0.1
+		field.set_block_signals(false)
 		# Mientras se está escribiendo un valor no se pisa
 		if not field.get_line_edit().has_focus() or not is_equal_approx(field.value, snappedf(measures[i][1], field.step)):
 			if not field.get_line_edit().is_editing():

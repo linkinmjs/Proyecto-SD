@@ -9,6 +9,7 @@ enum Type {
 	WATER,
 	GRASS,
 	RUBBLE,
+	PIT,     ## pozo: el que lo toca se cayó y vuelve a empezar (ver PlayerLimits)
 }
 
 const META := &"ground"

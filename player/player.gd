@@ -273,6 +273,8 @@ var _landing_dip: float = 0.0
 var jump_fully_charged: bool = false
 var _charge_flash: ColorRect
 signal jump_charge_full
+## Volvió a su punto de aparición
+signal respawned
 
 
 # Escena de la tabla suelta que aparece al caerse
@@ -720,7 +722,7 @@ func _update_hud() -> void:
 	else:
 		hud_board_status.text = "PLAYER_STATE_SKATE" if on_board else "PLAYER_STATE_FOOT"
 		# Explica por qué va más lento y no puede subirse a la patineta
-		if ground_effects.current != Ground.Type.NONE:
+		if ground_effects.stops_board():
 			hud_board_status.text = "%s · %s" % [tr(hud_board_status.text), tr("GROUND_" + (Ground.Type.find_key(ground_effects.current) as String))]
 
 
@@ -1256,7 +1258,7 @@ func stop_rolling_sound() -> void:
 
 
 # =========================
-# Debug helpers
+# Reaparición
 # =========================
 ## Devuelve al jugador a respawn_transform: sin velocidad, con la patineta recuperada
 ## y, si mount_board es true, arriba de la patineta.
@@ -1282,9 +1284,10 @@ func respawn(mount_board: bool = true) -> void:
 	up_direction = Vector3.UP
 	floor_snap_length = FLOOR_SNAP_LENGTH
 
-	# Primero salir del estado actual (Crouch restaura geometría, InAir corta trucos)
-	player_state_machine.transition_to("Idle")
+	# Primero salir del estado actual (Crouch restaura geometría, InAir corta trucos), ya sin la
+	# tabla: si no, volver desde el aire contaría como aterrizar un salto
 	on_board = false
+	player_state_machine.transition_to("Idle")
 	skate_pivot.visible = false
 	reset_skate_pose()
 
@@ -1297,3 +1300,4 @@ func respawn(mount_board: bool = true) -> void:
 
 	if mount_board:
 		player_state_machine.transition_to("SkateBoarding")
+	respawned.emit()

@@ -31,6 +31,8 @@ var view := View.PLAYER
 @onready var radio := $RadioController as RadioController
 ## Los puntos en pantalla; solo lo tiene el participante local
 var trick_hud: TrickHud = null
+## Los pozos y la zona de juego; también solo del local
+var limits: PlayerLimits = null
 ## Durante el calentamiento el contorno se dibuja siempre, para que su shader quede listo
 var _warming_up := false
 
@@ -45,6 +47,8 @@ func _ready() -> void:
 		add_child(trick_hud)
 		trick_hud.watch(player.trick_chain)
 		trick_hud.watch(drone.trick_chain)
+		limits = PlayerLimits.new(player)
+		add_child(limits)
 		set_view(View.PLAYER)
 	else:
 		_make_remote()

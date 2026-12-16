@@ -33,7 +33,7 @@ func update() -> void:
 	if not player.is_on_floor():
 		return
 	var was_stuck := stops_board()
-	current = Ground.at(player.get_world_3d(), _floor_point() + Vector3.UP * FEET_OFFSET)
+	current = touched()
 	if not (player.on_board and stops_board()):
 		return
 	var speed := player.get_ground_speed()
@@ -42,6 +42,11 @@ func update() -> void:
 	elif not was_stuck:
 		player.landing_feedback(speed * JOLT)
 		player.skate_kick_landing()
+
+
+## El terreno que tocan los pies, también en el aire.
+func touched() -> Ground.Type:
+	return Ground.at(player.get_world_3d(), _floor_point() + Vector3.UP * FEET_OFFSET)
 
 
 ## Dónde están los pies o, si el cuerpo se hundió, el piso que tienen encima.
@@ -53,8 +58,9 @@ func _floor_point() -> Vector3:
 	return feet if hit.is_empty() else hit.position
 
 
+## El pozo no cuenta: el que lo toca ya se cayó (ver PlayerLimits).
 func stops_board() -> bool:
-	return current != Ground.Type.NONE
+	return current != Ground.Type.NONE and current != Ground.Type.PIT
 
 
 ## Qué fracción de la velocidad a pie queda.

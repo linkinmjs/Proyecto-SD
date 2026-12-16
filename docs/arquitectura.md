@@ -13,7 +13,7 @@ Qué es el juego, qué se siente y qué evitamos está en [identidad.md](identid
 | `core/` | Piezas transversales que no saben de skate ni de vuelo: capas de física (`layers.gd`), qué se patina de cada superficie (`surface.gd`), qué terreno se pisa (`ground.gd`), interacción (`interaction/`), la cadena de puntos (`tricks/`) y el contorno para encontrar objetos (`outline.gd`). Acá irán vida, stamina e inventario. | nada |
 | `player/` | El jugador: `player.gd`, la física del skate (`skate_ground_physics.gd`), la máquina de estados (`state_machine/`), los trucos (`tricks/`), el equilibrio del grind (`grind_balance.gd`), lo que le hace cada terreno (`ground_effects.gd`) y la patineta (`skateboard/`). | `core/` |
 | `drone/` | El dron: física y `drone.gd`, controlador de vuelo, cámara FPV y su señal de video (`fpv_camera/`), radio, las maniobras que reconoce (`maneuvers/`) y su HUD de vuelo (`hud/`). | `core/`, `player/` (solo para saber quién es su piloto) |
-| `game/` | Lo que une las piezas en una partida. Hoy, `PilotRig`: un participante con su jugador, su dron y su radio, y `TrickHud`: los puntos en pantalla. | `player/`, `drone/` |
+| `game/` | Lo que une las piezas en una partida. Hoy, `PilotRig`: un participante con su jugador, su dron y su radio, `TrickHud`, los puntos en pantalla, y hasta dónde se puede ir: `PlayZone`, el área de juego, y `PlayerLimits`, que devuelve al jugador si sale de ella o se cae a un pozo. | `player/`, `drone/` |
 | `levels/` | `level.gd` (lo común a todos los niveles), `level_catalog.gd` (qué niveles hay, para el selector del menú), el sandbox y los demás niveles, el nivel base para empezar otros (`template/`), las piezas para bocetar (`blocks/`), los props y los cielos. Cómo armar un nivel está en [niveles.md](niveles.md). | `game/`, `gui/` |
 | `gui/` | Menús, pantalla de arranque, tema visual. El estilo y cómo armar una pantalla nueva están en [interfaz.md](interfaz.md). | autoloads |
 | `autoloads/` | Servicios globales: ajustes, audio, controles, gráficos, transición de escenas, herramientas de debug. | — |
@@ -37,7 +37,8 @@ Level (levels/level.gd)          cielo, pausa, ayuda de teclas, calentamiento de
      ├─ Player                   se mueve con teclado y mouse
      ├─ Drone + FPVCamera        se vuela con joystick o radio
      ├─ AnalogVideo              ensucia la vista del dron según la distancia al jugador
-     └─ RadioController          lee los sticks y se los pasa al dron
+     ├─ RadioController          lee los sticks y se los pasa al dron
+     └─ TrickHud, PlayerLimits   solo el participante local: puntos, zona de juego y pozos
 ```
 
 - **`Level`** es lo que comparten todos los niveles. Busca al participante local (`local_rig`) y lo usa para la ayuda de teclas y el calentamiento. Un nivel con reglas propias extiende esta clase.

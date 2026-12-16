@@ -1,7 +1,7 @@
 @tool
 class_name GroundLook
 extends GeometryInstance3D
-## El aspecto de un terreno (agua, pasto, escombros) para una caja de `size` centrada en el origen.
+## El aspecto de un terreno (agua, pasto, escombros, pozo) para una caja de `size` centrada en el origen.
 ##
 ## La caja lleva un material por tipo, compartido por todas las capas. El pasto y los escombros
 ## suman matas o cascotes en un MultiMesh: uno por celda de una grilla fija al mundo
@@ -14,6 +14,7 @@ extends GeometryInstance3D
 const WATER_SHADER := preload("res://levels/blocks/ground_water.gdshader")
 const GRASS_SHADER := preload("res://levels/blocks/ground_grass.gdshader")
 const RUBBLE_SHADER := preload("res://levels/blocks/ground_rubble.gdshader")
+const PIT_SHADER := preload("res://levels/blocks/ground_pit.gdshader")
 const BLADES_SHADER := preload("res://levels/blocks/ground_blades.gdshader")
 const STONES_SHADER := preload("res://levels/blocks/ground_stones.gdshader")
 
@@ -97,6 +98,8 @@ static func box_material(type: Ground.Type) -> Material:
 				material = _shader_material(GRASS_SHADER)
 			Ground.Type.RUBBLE:
 				material = _shader_material(RUBBLE_SHADER)
+			Ground.Type.PIT:
+				material = _shader_material(PIT_SHADER)
 			_:
 				material = StandardMaterial3D.new()
 		_box_materials[type] = material

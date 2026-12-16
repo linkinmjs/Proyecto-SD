@@ -34,8 +34,18 @@ class Params:
 ## Entre estos ángulos la fricción pasa de `Params.friction` a `Params.slope_friction`
 const SLOPE_FRICTION_START_DEG := 2.0
 const SLOPE_FRICTION_FULL_DEG := 8.0
+## Lomas (ver `_hold_crest`): un quiebre mayor que esto ya no es una curva hecha de caras, es un borde
+const CREST_MAX_BEND_DEG := 8.0
+## Cuánto más que la gravedad aguanta la tabla pegada a una loma: lo que absorben las rodillas
+const CREST_HOLD := 1.5
+## En cuánto tiempo (s) se promedia lo que gira el piso, para que cada cara no cuente como un golpe
+const CREST_SMOOTHING := 0.1
 
 var player: Player
+var _last_normal := Vector3.UP
+var _last_tick := -1
+## Cuánto se curva hacia abajo el piso que se viene pisando (rad/s), promediado
+var _turn_rate := 0.0
 
 
 func _init(p: Player) -> void:
@@ -193,6 +203,8 @@ func step(delta: float, p: Params) -> Dictionary:
 
 	var pre_vel := pl.velocity
 	pl.move_and_slide()
+	if on_floor and not lip_release and plain > 0.5:
+		_hold_crest(n, delta)
 
 	if pl.is_on_floor():
 		var n_post := pl.get_floor_normal()
@@ -222,3 +234,34 @@ func step(delta: float, p: Params) -> Dictionary:
 		else:
 			pl.update_rolling_sound(delta)
 	return fall
+
+
+## Subiendo una loma. move_and_slide solo pega al piso si no se va hacia arriba: en un arco, que
+## está hecho de caras, la tabla daría un saltito en cada una. La deja apoyada mientras la curva no
+## sea tan cerrada, para la velocidad que trae, como para despegar de verdad. `n` es la normal de antes
+## de moverse. En un borde (el final de una rampa) no hace nada: ahí se despega como siempre.
+func _hold_crest(n: Vector3, delta: float) -> void:
+	var pl := player
+	var tick := Engine.get_physics_frames()
+	if tick != _last_tick + 1:
+		# Viene de estar en el aire: la curva empieza acá
+		_last_normal = n
+		_turn_rate = 0.0
+	_last_tick = tick
+	var blend := 1.0 - exp(-delta / CREST_SMOOTHING)
+	# Un quiebre para el otro lado (el pie de la subida) aprieta contra el piso: no cuenta
+	var opening := (n - _last_normal).dot(pl.velocity) >= -0.001
+	_turn_rate = lerpf(_turn_rate, n.angle_to(_last_normal) / delta, blend) if opening else 0.0
+	_last_normal = n
+	if pl.is_on_floor():
+		return
+	var below := KinematicCollision3D.new()
+	if not pl.test_move(pl.global_transform, -pl.up_direction * Player.FLOOR_SNAP_LENGTH, below):
+		return
+	var bend := n.angle_to(below.get_normal())
+	if bend > deg_to_rad(CREST_MAX_BEND_DEG):
+		return
+	# Lo que haría falta para seguir la curva (v²/r) contra lo que aprieta contra el piso
+	var turn_rate := lerpf(_turn_rate, bend / delta, blend)
+	if turn_rate * pl.velocity.length() <= pl.GRAVITY * n.y * CREST_HOLD:
+		pl.apply_floor_snap()

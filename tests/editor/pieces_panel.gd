@@ -1,6 +1,6 @@
 @tool
 # Panel de piezas del editor: crear, abrir huecos y marcar con clics en la vista 3D, cambiar
-# medidas, escalar con la herramienta de Godot, deshacer y guardar.
+# medidas, escalar con la herramienta de Godot, estirar una zona de juego, deshacer y guardar.
 # Correr con: tests/run_editor.sh tests/editor/pieces_panel.gd (ver tests/README.md)
 extends EditorPlugin
 
@@ -99,6 +99,8 @@ func press_key(code: Key) -> void:
 func pick(text: String) -> void:
 	for b: Button in panel.find_children("*", "Button", true, false):
 		if b.text == text:
+			(panel.find_children("*", "ScrollContainer", true, false)[0] as ScrollContainer).ensure_control_visible(b)
+			await wait(2)
 			var at := b.get_global_rect().get_center()
 			await move_mouse(at)
 			# Sin el foco en la ventana, el botón no se entera de que el mouse está encima y no responde
@@ -120,6 +122,24 @@ func field(text: String) -> SpinBox:
 		if (box.get_parent().get_child(0) as Label).text == text and box.is_visible_in_tree():
 			return box
 	return null
+
+
+## Si el árbol de la escena le muestra el triángulo de aviso a ese nodo. El árbol se actualiza cada
+## medio segundo.
+func has_warning(node: Node) -> bool:
+	await get_tree().create_timer(0.8).timeout
+	for tree: Tree in EditorInterface.get_base_control().find_children("*", "Tree", true, false):
+		var pending: Array[TreeItem] = []
+		if tree.get_root():
+			pending.append(tree.get_root())
+		while not pending.is_empty():
+			var item: TreeItem = pending.pop_back()
+			pending.append_array(item.get_children())
+			if item.get_metadata(0) is NodePath and item.get_metadata(0) == node.get_path():
+				for i in item.get_button_count(0):
+					if item.get_button(0, i) == EditorInterface.get_editor_theme().get_icon(&"NodeWarning", &"EditorIcons"):
+						return true
+	return false
 
 
 func history() -> UndoRedo:
@@ -230,6 +250,8 @@ func _run() -> void:
 	await _measures()
 	await _scale()
 	await _ground()
+	await _round()
+	await _limits()
 	await _light()
 	await _save()
 
@@ -270,7 +292,9 @@ func _create() -> void:
 	check(last() == block, "Ctrl+Z la saca")
 	var view_size := holder.size
 	for kind: Array in [["Rampa", "Ramp"], ["Quarter pipe", "QuarterPipe"], ["Half-pipe", "HalfPipe"], ["Riel", "GrindRail"],
-			["Agua", "GroundPatch"], ["Pasto", "GroundPatch"], ["Escombros", "GroundPatch"]]:
+			["Poste", "Tube"], ["Tubo", "Tube"], ["Anillo", "Tube"], ["Puente", "Arch"],
+			["Agua", "GroundPatch"], ["Pasto", "GroundPatch"], ["Escombros", "GroundPatch"],
+			["Zona", "PlayZone"], ["Pozo", "GroundPatch"]]:
 		await pick(kind[0])
 		await click(at)
 		var piece := last()
@@ -388,6 +412,10 @@ func _measures() -> void:
 func _scale() -> void:
 	print("== 4. La herramienta de escala")
 	var block := blocks().get_child(0) as Block
+	block.scale.x = 1.1
+	check(await has_warning(block), "una pieza con escala tiene su aviso")
+	block.scale = Vector3.ONE
+	check(not await has_warning(block), "que se va al sacársela")
 	block.rotation.y = deg_to_rad(30)
 	await wait(4)
 	await select(block)
@@ -480,6 +508,110 @@ func _ground() -> void:
 	await undo_once()
 
 
+## Si una línea entre esos dos puntos (en coordenadas de la pieza) no toca ninguna pieza.
+func clear_path(piece: Node3D, from: Vector3, to: Vector3) -> bool:
+	var query := PhysicsRayQueryParameters3D.create(piece.to_global(from), piece.to_global(to), Layers.TERRAIN)
+	return scene().get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+
+func _round() -> void:
+	print("== 6. Piezas y huecos redondos")
+	var block := blocks().get_child(0) as Block
+	# Lejos del riel: un clic ahí elegiría el riel
+	var at := block.global_position + Vector3(5, -block.size.y * 0.5, 3)
+	await pick("Anillo")
+	await click(at)
+	var ring := last() as Tube
+	check(ring != null and ring.lying and is_equal_approx(field("Diámetro").value, 5.0), "un anillo muestra su diámetro")
+	field("Diámetro").value = 4.0
+	await wait(4)
+	check(ring.size.is_equal_approx(Vector3(4.0, 4.0, ring.size.z)) and is_equal_approx(ring.global_position.y, 2.0), "al cambiarlo sigue redondo y apoyado (%s)" % ring.size)
+	field("Pared").value = 0.0
+	await wait(4)
+	check(is_zero_approx(ring.wall), "con la pared en 0 queda macizo")
+	await undo_once()
+	check(is_equal_approx(ring.wall, 0.6), "y Ctrl+Z la devuelve")
+	await undo_once()
+	await undo_once()
+	await pick("Puente")
+	await click(at)
+	var arch := last() as Arch
+	field("Alto").value = 2.0
+	field("Espesor").value = 0.5
+	await wait(4)
+	check(is_equal_approx(arch.size.y, 2.0) and is_equal_approx(arch.wall, 0.5) and is_equal_approx(arch.global_position.y, 1.0), "un puente cambia de alto y de espesor")
+	await shot("panel7")
+	for i in 3:
+		await undo_once()
+	check(last() != arch, "y se deshace")
+
+	await pick("Hueco redondo")
+	await click(block.to_global(Vector3(0, 0, 1.5)))
+	var hole := block.get_child(-1) as Tube if block.get_child_count() > 0 else null
+	check(hole != null and hole.owner == scene() and hole.operation == CSGShape3D.OPERATION_SUBTRACTION, "Hueco redondo agrega un tubo que resta")
+	if hole:
+		await wait(6)
+		var r := hole.size.x * 0.5
+		var c := hole.position
+		check(clear_path(block, Vector3(c.x, c.y, 5), Vector3(c.x, c.y, -5)) and clear_path(block, Vector3(c.x, c.y + r * 0.9, 5), Vector3(c.x, c.y + r * 0.9, -5)), "atraviesa la pieza")
+		check(not await has_warning(hole), "sin avisos en el árbol")
+		check(not clear_path(block, Vector3(c.x + r * 0.85, c.y + r * 0.85, 5), Vector3(c.x + r * 0.85, c.y + r * 0.85, -5)), "y es redondo: en las esquinas sigue la pared")
+		await shot("panel8")
+		await undo_once()
+
+
+func _limits() -> void:
+	print("== 7. Zona, pozo y huecos en el piso")
+	var block := blocks().get_child(0) as Block
+	# Lejos del riel: un clic ahí elegiría el riel
+	var at := block.global_position + Vector3(5, -block.size.y * 0.5, 3)
+	var pieces := blocks().get_child_count()
+	await pick("Zona")
+	await click(at)
+	var zone := last() as PlayZone
+	check(zone != null and zone.owner == scene() and is_zero_approx(zone.global_position.y), "un clic pone la zona, a la altura del piso")
+	field("Ancho").value = 8.0
+	field("Largo").value = 6.0
+	await wait(4)
+	check(zone.size == Vector2(8, 6), "con sus medidas en el panel (%s)" % zone.size)
+	await shot("panel9")
+	# Los puntos rojos: se tira del de la derecha y la izquierda queda quieta
+	var left := zone.to_global(Vector3(-4, 0, 0))
+	await drag(to_screen(zone.to_global(Vector3(4, 0, 0))), to_screen(zone.to_global(Vector3(6, 0, 0))))
+	print("  estirada: ", zone.size, " en ", zone.position)
+	check(absf(zone.size.x - 10.0) < 0.3 and is_equal_approx(zone.size.y, 6.0), "se estira con los puntos rojos")
+	check(zone.to_global(Vector3(-zone.size.x * 0.5, 0, 0)).distance_to(left) < 0.01, "y el lado opuesto queda quieto")
+	await undo_once()
+	check(zone.size == Vector2(8, 6), "Ctrl+Z la vuelve")
+	var selection := EditorInterface.get_selection()
+	selection.clear()
+	await wait(4)
+	await click(zone.global_position)
+	check(not zone in selection.get_selected_nodes(), "un clic adentro no la elige: se puede trabajar en lo que encierra (%s)" % [selection.get_selected_nodes()])
+	await click(zone.to_global(Vector3(1.0, PlayZone.EDITOR_HEIGHT, 3.0)))
+	check(selection.get_selected_nodes() == [zone], "y un clic en la línea de arriba del borde, sí (%s)" % [selection.get_selected_nodes()])
+	await undo_once()
+	await undo_once()
+	await undo_once()
+	check(blocks().get_child_count() == pieces, "y se deshace")
+
+	var ground := scene().get_node("Floor") as Block
+	for kind: String in ["Hueco", "Hueco redondo"]:
+		await pick(kind)
+		await click(at)
+		await wait(6)
+		var hole := ground.get_child(-1) as Block if ground.get_child_count() > 0 else null
+		check(hole != null and hole.owner == scene() and is_equal_approx(hole.size.x, 4.0), "%s en el piso abre un pozo de 4 m" % kind)
+		if hole:
+			check(not await has_warning(hole), "sin avisos en el árbol")
+			var top := hole.position + Vector3.UP * ground.size.y * 0.5
+			check(clear_path(ground, top + Vector3.UP, top + Vector3.DOWN * 5.0), "que lo atraviesa")
+			check(clear_path(ground, top + Vector3(1.8, 1, 1.8), top + Vector3(1.8, -5, 1.8)) == (kind == "Hueco"), "con la forma que dice el botón")
+			await shot("panel10" if kind == "Hueco" else "panel11")
+		await undo_once()
+		check(ground.get_child_count() == 0, "y Ctrl+Z lo cierra")
+
+
 ## Qué parte de la vista 3D está quemada (blanca), de 0 a 1.
 func _burnt() -> float:
 	var image := (holder.get_child(0) as SubViewport).get_texture().get_image()
@@ -501,29 +633,23 @@ func _worst_burnt(frames: int) -> float:
 
 
 func _light() -> void:
-	print("== 6. Sin destellos")
+	print("== 8. Sin destellos")
 	var window := root as Window
 	var full := window.size
-	var normal := _burnt()
-	# La altura justa para que el panel entre entero sin las medidas y con ellas necesite su barra
-	var scroll: ScrollContainer = panel.find_children("*", "ScrollContainer", true, false)[0]
-	var column := scroll.get_child(0) as Control
-	await select(blocks().get_child(0))
-	var height := column.get_combined_minimum_size().y
 	EditorInterface.get_selection().clear()
 	await wait(6)
-	height = (height + column.get_combined_minimum_size().y) * 0.5
-	var worst := 0.0
-	window.size.y -= int(scroll.size.y - height)
-	worst = await _worst_burnt(10)
+	var normal := _burnt()
+	window.size.y -= 120
+	var worst := await _worst_burnt(10)
 	print("  quemado: %.0f %% quieta, %.0f %% al bajar la ventana" % [normal * 100.0, worst * 100.0])
 	check(normal < 0.3 and worst < normal + 0.1, "cambiar el alto de la vista 3D no la quema")
+	var scroll: ScrollContainer = panel.find_children("*", "ScrollContainer", true, false)[0]
 	var view_size := holder.size
-	check(not scroll.get_v_scroll_bar().visible, "el panel entra entero")
+	var buttons_size := scroll.size
 	EditorInterface.get_selection().add_node(blocks().get_child(0))
 	worst = await _worst_burnt(10)
-	check(scroll.get_v_scroll_bar().visible and holder.size == view_size, "con las medidas aparece la barra, sin cambiar el tamaño de la vista")
-	check(worst < normal + 0.1, "seleccionar una pieza tampoco la quema (%.0f %%)" % (worst * 100.0))
+	check(field("Ancho") != null and holder.size == view_size and scroll.size == buttons_size, "al seleccionar una pieza aparecen las medidas, sin correr los botones ni la vista")
+	check(worst < normal + 0.1, "ni quemarla (%.0f %%)" % (worst * 100.0))
 	worst = 0.0
 	for i in 8:
 		window.size.x -= 20
@@ -536,7 +662,7 @@ func _light() -> void:
 
 
 func _save() -> void:
-	print("== 7. Guardar")
+	print("== 9. Guardar")
 	check(EditorInterface.save_scene() == OK, "guarda")
 	await wait(10)
 	var saved := FileAccess.get_file_as_string(SCENE)

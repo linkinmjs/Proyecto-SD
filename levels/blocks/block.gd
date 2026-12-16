@@ -8,12 +8,12 @@ extends CSGBox3D
 ## (addons/level_pieces) también sirve la herramienta de escala: la pasa a `size` al soltar.
 ## Los colores muestran las marcas: rojo = wallride, violeta = transición, franja turquesa =
 ## borde con grind y slide. Para abrirle un hueco (puerta, ventana) se le agrega otro Block como
-## hijo, con `operation` en Subtraction.
+## hijo, con `operation` en Subtraction; si es un Tube, el hueco es redondo.
 ##
 ## "Derecha", "atrás" y demás son mirando la pieza de frente, como en la vista frontal del editor:
 ## derecha = +X, izquierda = -X, atrás = -Z, frente = +Z.
 ##
-## Ramp y QuarterPipe son un Block con una parte recortada (`_cut_profile`).
+## Ramp, QuarterPipe, Tube y Arch son un Block recortado (`_outline` y `_cut_profiles`).
 
 ## Los colores para las caras sin marcar. Rojo, violeta y turquesa quedan para las marcas.
 enum GridColor {LIGHT, GREY, DARK, BLUE, GREEN, LIME, ORANGE, YELLOW}
@@ -41,6 +41,14 @@ const EDGE_GRID := preload("res://assets/textures/greybox_teal_grid.png")
 const SIDE_COS := 0.7071
 ## Cuánto sobresale el recorte de la caja, para que no queden caras pegadas
 const CUT_MARGIN := 0.5
+## Dónde quedan los polígonos de los recortes según el eje por el que se extruyen (`_cut_axis`):
+## las dos primeras columnas son los ejes x e y del polígono en la pieza y la tercera, el eje de la
+## extrusión. Por X, x = Z e y = Y (de perfil); por Y, x = X e y = Z; por Z, x = X e y = Y.
+const CUT_PLANES: Array[Basis] = [
+	Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT),
+	Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN),
+	Basis.IDENTITY,
+]
 ## Lo que maneja este script: no se muestra en el inspector ni se guarda en la escena
 const OWN_PROPERTIES: Array[StringName] = [&"material", &"use_collision", &"collision_layer", &"collision_mask"]
 
@@ -95,8 +103,10 @@ const OWN_PROPERTIES: Array[StringName] = [&"material", &"use_collision", &"coll
 		_refresh()
 
 var _own_material: ShaderMaterial = null
-var _cut: CSGPolygon3D = null
+var _cuts: Array[CSGPolygon3D] = []
 var _rails: Array[GrindRail] = []
+## Los avisos se revisan al cuadro siguiente: hasta que no arma la malla, Godot avisa que está vacía
+var _stale_warnings := false
 # Con qué se armó la última vez, para notar los cambios que hace el editor
 var _built_size := Vector3.ZERO
 var _built_scale := Vector3.ONE
@@ -109,6 +119,9 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	if _stale_warnings:
+		_stale_warnings = false
+		update_configuration_warnings()
 	# Solo en el editor: `size` es de CSGBox3D y no avisa cuando se estira la caja
 	if size != _built_size or scale != _built_scale or get_parent() != _built_parent:
 		_refresh()
@@ -203,7 +216,9 @@ func edge_at(point: Vector3) -> int:
 
 ## Resalta una cara o un borde con `tint`, o nada con NO_SIDE. Solo cambia el dibujo.
 func highlight(face: int, edge: int, tint := Color.WHITE) -> void:
-	var paint := _grid_material()
+	var paint := _block_material() as ShaderMaterial
+	if paint == null:
+		return
 	paint.set_shader_parameter(&"hover_face", face)
 	paint.set_shader_parameter(&"hover_edge", edge != NO_SIDE)
 	paint.set_shader_parameter(&"hover_color", tint)
@@ -221,9 +236,20 @@ func _hidden_properties() -> Array[StringName]:
 	return []
 
 
-## Lo que se le saca a la caja, de perfil: x del punto = Z de la pieza, y = Y. Vacío = nada.
-func _cut_profile() -> PackedVector2Array:
+## El eje por el que se extruyen el contorno y los recortes, de lado a lado de la caja.
+func _cut_axis() -> int:
+	return Vector3.AXIS_X
+
+
+## El contorno de la pieza en el plano de los recortes (ver CUT_PLANES): se le saca a la caja todo
+## lo que quede afuera. Vacío = la caja entera.
+func _outline() -> PackedVector2Array:
 	return PackedVector2Array()
+
+
+## Lo que se le saca a la caja, en el plano de los recortes (ver CUT_PLANES).
+func _cut_profiles() -> Array[PackedVector2Array]:
+	return []
 
 
 ## Desde qué Z de la normal una cara cuenta como la de frente.
@@ -258,13 +284,13 @@ func _refresh() -> void:
 	use_collision = true
 	collision_layer = Layers.TERRAIN | _marked_layers()
 	collision_mask = 0
-	material = _grid_material()
-	_update_cut()
-	if not _is_nested():
+	material = _block_material()
+	_update_cuts()
+	if not _is_nested() and material == _own_material:
 		_paint()
 	if not Engine.is_editor_hint():
 		_build_rails()
-	update_configuration_warnings()
+	_stale_warnings = true
 
 
 ## Dentro de otra pieza CSG la malla y la colisión son de la de afuera.
@@ -272,10 +298,10 @@ func _is_nested() -> bool:
 	return get_parent() is CSGShape3D
 
 
-func _grid_material() -> ShaderMaterial:
+func _block_material() -> Material:
 	var outer := get_parent() as Block
 	if outer:
-		return outer._grid_material()
+		return outer._block_material()
 	if _own_material == null:
 		_own_material = ShaderMaterial.new()
 		_own_material.shader = SHADER
@@ -302,21 +328,33 @@ func _paint() -> void:
 	_own_material.set_shader_parameter(&"edge_to", to)
 
 
-func _update_cut() -> void:
-	var profile := _cut_profile()
-	if profile.is_empty():
-		return
-	if _cut == null:
-		_cut = CSGPolygon3D.new()
-		_cut.operation = CSGShape3D.OPERATION_SUBTRACTION
-		_cut.smooth_faces = true
-		# El perfil está en el plano ZY de la pieza y se extruye a lo ancho, hacia +X
-		_cut.basis = Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT)
-		add_child(_cut, false, Node.INTERNAL_MODE_BACK)
-	_cut.material = _grid_material()
-	_cut.polygon = profile
-	_cut.depth = size.x + 2.0 * CUT_MARGIN
-	_cut.position.x = -(size.x * 0.5 + CUT_MARGIN)
+## El contorno es una intersección y cada recorte, una resta. Los nodos se reusan: estirar la pieza
+## no los multiplica.
+func _update_cuts() -> void:
+	var outline := _outline()
+	var shapes: Array[PackedVector2Array] = []
+	if not outline.is_empty():
+		shapes.append(outline)
+	shapes.append_array(_cut_profiles())
+	while _cuts.size() > shapes.size():
+		_cuts.pop_back().free()
+	while _cuts.size() < shapes.size():
+		var cut := CSGPolygon3D.new()
+		cut.smooth_faces = true
+		# Antes que los hijos: lo que se le agregue anidado no se recorta con la pieza
+		add_child(cut, false, Node.INTERNAL_MODE_FRONT)
+		_cuts.append(cut)
+	var plane := CUT_PLANES[_cut_axis()]
+	var depth: float = size[_cut_axis()] + 2.0 * CUT_MARGIN
+	for i in shapes.size():
+		var cut := _cuts[i]
+		var keep := i == 0 and not outline.is_empty()
+		cut.operation = CSGShape3D.OPERATION_INTERSECTION if keep else CSGShape3D.OPERATION_SUBTRACTION
+		cut.material = _block_material()
+		cut.polygon = shapes[i]
+		cut.depth = depth
+		# CSGPolygon3D extruye hacia su -Z: arranca en una punta y llega a la otra
+		cut.transform = Transform3D(plane, plane.z * depth * 0.5)
 
 
 ## Cada borde marcado es un GrindRail sin dibujo propio. Solo en el juego: en el editor alcanza

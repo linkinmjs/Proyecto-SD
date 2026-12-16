@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://levels/blocks/arch.gd" id="1_script"]
+
+[node name="Arch" type="CSGBox3D"]
+size = Vector3(3, 1.2, 10)
+script = ExtResource("1_script")
+wall = 0.3

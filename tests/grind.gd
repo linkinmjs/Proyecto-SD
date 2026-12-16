@@ -123,7 +123,7 @@ func _ready() -> void:
 	check(absf(slope_ray - 1.54) < 0.08, "riel inclinado con visual automático sólido (raycast en el medio %.2f ≈ 1.54)" % slope_ray)
 	var shape := (rail.get_node("Detect/Shape") as CollisionShape3D).shape as CapsuleShape3D
 	check(shape != null and absf(shape.height - (8.0 + 1.4)) < 0.01 and absf(shape.radius - 0.7) < 0.001, "cápsula de detección 8+1.4 m × r0.7")
-	check(get_tree().get_nodes_in_group("debug_spawn").size() == 11, "11 puntos de spawn")
+	check(get_tree().get_nodes_in_group("debug_spawn").size() == 12, "12 puntos de spawn")
 
 	print("== T6.1 enganche desde el aire y recorrido completo")
 	place(Vector3(-22, 0.6, 13), Vector3.FORWARD, true)

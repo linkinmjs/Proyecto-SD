@@ -246,6 +246,7 @@ HUD_UNIT_KMH,km/h,km/h
 HUD_UNIT_M,m,m
 HUD_UNIT_MPS,m/s,m/s
 HUD_VS,VS,VS
+HUD_ZONE_RETURN,VOLVÉ A LA ZONA,RETURN TO THE ZONE
 LEVELS_LOCKED,%s · bloqueado,%s · locked
 LEVELS_NUMBERED,Nivel %s,Level %s
 LEVELS_TITLE,Elegir nivel,Choose a level

@@ -18,14 +18,14 @@ func _hidden_properties() -> Array[StringName]:
 	return [&"edge_front"]
 
 
-func _cut_profile() -> PackedVector2Array:
+func _cut_profiles() -> Array[PackedVector2Array]:
 	var h := size * 0.5
 	var foot := Vector2(h.z, -h.y)
 	var top := Vector2(-h.z, h.y)
 	var overshoot := (top - foot).normalized() * CUT_MARGIN
 	foot -= overshoot
 	top += overshoot
-	return [foot, top, Vector2(top.x, top.y + CUT_MARGIN), Vector2(foot.x, top.y + CUT_MARGIN)]
+	return [PackedVector2Array([foot, top, Vector2(top.x, top.y + CUT_MARGIN), Vector2(foot.x, top.y + CUT_MARGIN)])]
 
 
 ## La pendiente mira hacia adelante y hacia arriba: cualquier inclinación cuenta.

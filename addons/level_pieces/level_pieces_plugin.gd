@@ -8,6 +8,7 @@ extends EditorPlugin
 
 const PieceShape := preload("res://addons/level_pieces/piece_shape.gd")
 const PiecesPanel := preload("res://addons/level_pieces/pieces_panel.gd")
+const ZoneGizmo := preload("res://addons/level_pieces/zone_gizmo.gd")
 const Tool := PiecesPanel.Tool
 
 ## El nodo donde van las piezas nuevas, si la escena lo tiene (ver level_template.tscn)
@@ -19,6 +20,7 @@ const FLOOR_COS := 0.7
 
 var _panel: PiecesPanel = null
 var _toggle: Button = null
+var _zone_gizmo: ZoneGizmo = null
 
 var _tool := Tool.NONE
 var _tool_data: Variant = null
@@ -45,6 +47,8 @@ func _enter_tree() -> void:
 	_toggle.toggled.connect(_on_toggled)
 	add_control_to_container(CONTAINER_SPATIAL_EDITOR_MENU, _toggle)
 
+	_zone_gizmo = ZoneGizmo.new(get_undo_redo())
+	add_node_3d_gizmo_plugin(_zone_gizmo)
 	set_input_event_forwarding_always_enabled()
 	scene_changed.connect(func(_root: Node) -> void: _panel.release_tool())
 	EditorInterface.get_selection().selection_changed.connect(_remember_transforms)
@@ -54,6 +58,7 @@ func _enter_tree() -> void:
 
 func _exit_tree() -> void:
 	_drop_tool()
+	remove_node_3d_gizmo_plugin(_zone_gizmo)
 	RenderingServer.frame_pre_draw.disconnect(_settle_exposure)
 	EditorInterface.get_selection().selection_changed.disconnect(_remember_transforms)
 	get_undo_redo().history_changed.disconnect(_on_history_changed)
@@ -319,12 +324,10 @@ func _add_piece(path: String, at: Transform3D) -> void:
 
 func _add_hole(block: Block, at: Vector3, normal: Vector3) -> void:
 	var local_normal := block.global_basis.orthonormalized().inverse() * normal
-	var box := PieceShape.hole(block, block.to_local(at), local_normal, _panel.step)
-	var hole := _instantiate(PiecesPanel.PIECES[0][1]) as Block
+	var hole := _instantiate(_tool_data) as Block
 	hole.name = "Hueco"
 	hole.operation = CSGShape3D.OPERATION_SUBTRACTION
-	hole.size = box.size
-	hole.position = box.get_center()
+	PieceShape.fit_hole(hole, block, block.to_local(at), local_normal, _panel.step)
 	_commit_new("Abrir hueco", hole, block)
 
 

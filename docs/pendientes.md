@@ -56,6 +56,10 @@ Entre 54° y 70° (`VERT_ANGLE_DEG` ± `VERT_BLEND_DEG`) el modelo pasa de a poc
 
 Al pasar de una rampa al plano (o a otra rampa menos empinada) la velocidad se conserva (`SKATE_KINK_KEEP` = 1), igual que al entrar a la rampa desde el plano. Antes se perdía `1 − cos(ángulo)` y en la rampa de 65° llegar abajo contaba como choque.
 
+### Las lomas
+
+Un puente o una colina están hechos de caras chicas, y Godot no pega al piso a quien va hacia arriba: la tabla daba un saltito en cada una. Ahora queda apoyada mientras la curva no sea demasiado cerrada para la velocidad (`v²/r` contra `CREST_HOLD` = 1,5 veces la gravedad); más rápido, despega de verdad. Un quiebre de más de 8° no es una loma, es un borde: al final de una rampa se despega como siempre. Lo hace `SkateGroundPhysics._hold_crest()`.
+
 ## Cómo ajustarlo
 
 Todos los valores están en el panel de debug (`Tab`), secciones **A pie** y **Pendientes (skate)**, y se pueden tocar jugando. "Copiar valores" deja la lista en el portapapeles para pasarla a `player/player.gd`. Después de cambiar los valores por defecto, correr `tests/run_headless.sh tests/slopes.gd`.

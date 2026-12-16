@@ -9,7 +9,7 @@ Cómo armar un nivel de prueba desde el editor de Godot con piezas que ya traen 
 3. Poner piezas con el panel **Piezas**, a la izquierda de la vista 3D. Quedan dentro del nodo `Blocks`.
 4. **F6** la corre directo, sin pasar por el menú. En el juego aparece sola en **Jugar**.
 
-El nivel base trae el piso (arriba en `y = 0`), la luz, el cielo y un `PilotRig` con el jugador y el dron. Como el nivel nuevo es heredado, recibe solo lo que se le agregue más adelante al base.
+El nivel base trae el piso (arriba en `y = 0`), un abismo 20 m más abajo, la luz, el cielo y un `PilotRig` con el jugador y el dron. Como el nivel nuevo es heredado, recibe solo lo que se le agregue más adelante al base.
 
 Para saltar a un lugar desde el panel de debug (`Tab`), agregar un `Marker3D` en `DebugSpawns` y sumarlo al grupo `debug_spawn`.
 
@@ -30,7 +30,9 @@ Se muestra y se oculta con el botón **Piezas** de la barra de la vista 3D. Si e
 | Poner una pieza | Elegirla en **Agregar** y hacer clic en la vista 3D. Una silueta celeste muestra dónde va a quedar |
 | Poner varias seguidas | `Shift` + clic |
 | Poner agua, pasto o escombros | Elegirlo en **Terrenos** y hacer clic, como cualquier pieza |
-| Abrir una puerta, una ventana o un paso para el dron | **Hueco** y clic en la cara |
+| Abrir una puerta, una ventana o un paso para el dron | **Hueco** o **Hueco redondo** y clic en la cara |
+| Abrir un pozo | Lo mismo, con clic en el piso |
+| Marcar hasta dónde se juega | **Zona** y clic en el piso (ver [Zona de juego y pozos](#zona-de-juego-y-pozos)) |
 | Marcar una cara | **Wallride** o **Transición** y clic en cada cara. **Normal** le saca la marca |
 | Marcar un borde | **Borde** y clic cerca del borde de arriba. Otro clic lo desmarca |
 | Soltar la herramienta | `Esc`, o clic otra vez en el botón |
@@ -51,6 +53,18 @@ También se pueden arrastrar desde FileSystem a la vista 3D.
 | **QuarterPipe** | `levels/blocks/quarter_pipe.tscn` | Curva que nace en el piso, con plataforma atrás |
 | **HalfPipe** | `levels/blocks/half_pipe.tscn` | Medio tubo |
 | **GrindRail** | `levels/props/grind_rail/grind_rail.tscn` | Riel suelto. Se mueven sus nodos `Start` y `End`. Si no se ven en el árbol: clic derecho en el riel → Editable Children |
+| **Tube** | `levels/blocks/post.tscn` (Poste), `tube.tscn` (Tubo) y `ring.tscn` (Anillo) | Cilindro macizo o hueco, parado o acostado. Es una sola pieza con tres puntos de partida |
+| **Arch** | `levels/blocks/arch.tscn` (Puente) | Arco que se cruza por arriba, de frente a atrás, o por abajo |
+
+### Piezas redondas
+
+- **Tubo, poste y anillo** son la misma pieza con otras medidas. `Pared` es el espesor: con 0 queda macizo. `lying`, en el inspector, lo acuesta.
+- **Al tubo acostado** se entra desde el piso, a pie o en patineta, con la pared de 0,1 m que trae. Con más, el borde es un escalón y hay que hundirlo un poco en el piso o ponerle una rampa.
+- La sección es siempre un círculo: al estirar un lado, el otro lo sigue.
+- **El puente** toma la curva de sus medidas: cuanto más alto y más corto, más empinadas las puntas (el inspector muestra el ángulo). Con el alto mayor que la mitad del largo queda medio círculo sobre dos patas, como un portal. Con `Espesor` 0 es un montículo macizo.
+- **Por arriba del puente** la patineta va pegada al arco. Si llega muy rápido, o si el puente es corto y empinado (1 m de alto en 5 de largo), se despega: sirve de rampa. Con las puntas a más de 60°, choca. **Por abajo** se pasa caminando desde unos 2,5 m de alto; el que trae mide 1,2.
+- No tienen caras ni bordes para marcar. Para grindear un puente se le agrega un riel.
+- **Un poste de luz** es un Poste, otro más fino y acostado como brazo, y una luz de Godot (`OmniLight3D`) en la punta. Hay uno armado en el sandbox.
 
 ## Cambiar el tamaño
 
@@ -108,9 +122,33 @@ Para diseñar con ellos:
 
 Los valores se tocan jugando, en el panel de debug (`Tab`), sección **Terrenos**. En el sandbox hay una franja de cada uno: teleport **11 Terrenos**.
 
+## Zona de juego y pozos
+
+Las dos cosas terminan igual por ahora: el jugador vuelve a su punto de aparición, como estaba (a pie o en patineta), y pierde la cadena de trucos.
+
+### Zona
+
+Un rectángulo del que no hay que salir. Afuera aparece **VOLVÉ A LA ZONA** con una cuenta regresiva; si llega a 0, reaparece. Si vuelve antes, se corta.
+
+- **Tamaño:** con los puntos rojos del borde, con **Medidas** o con la herramienta de escala. Para seleccionarla, clic en una de sus líneas: un clic adentro elige lo que haya adentro.
+- **Tiempo:** `seconds`, en el inspector (5 s).
+- **La altura no cuenta:** se puede saltar, volar por una rampa o caer.
+- **Formas:** varias zonas que se tocan valen como una sola.
+- **En el juego** el borde se ve al acercarse, y entero mientras se está afuera. Un nivel sin zonas no tiene límites, y aparecer afuera no dispara nada: cuenta recién después de haber entrado.
+
+### Pozos
+
+- **Un hueco en el piso ya es un pozo.** El piso del nivel base es una pieza, así que **Hueco** lo atraviesa, y 20 m más abajo está `Abyss`, una capa de oscuridad de 2 km que cubre todo el nivel. Para que la caída sea más corta o más larga, se sube o se baja.
+- **Niveles sobre el vacío:** achicando `Floor` desde **Medidas** queda una plataforma, y alrededor, el abismo.
+- **A mano:** **Pozo**, en **Límites**, pone la misma oscuridad donde haga falta: el fondo de un hueco, una zanja entre dos bloques. Apenas se la toca, se reaparece.
+- Si se cae donde no hay nada, también vuelve: a los 100 m por debajo del punto de aparición.
+- El dron no se pierde: vuelve con su botón de siempre.
+
+Para probarlos, en el sandbox: teleport **12 Limites**.
+
 ## Puertas, ventanas y huecos
 
-El botón **Hueco** del panel abre uno de lado a lado, que después se mueve y se estira como cualquier pieza. Es otro Block, **hijo** de la pieza y con `Operation` en **Subtraction**: lo que ocupa se le saca a la de afuera. Tiene que sobresalir un poco de las dos caras. Los hijos solo cambian la forma; las marcas se ponen en la pieza de afuera.
+Los botones **Hueco** y **Hueco redondo** del panel abren uno de lado a lado, que después se mueve y se estira como cualquier pieza. Es otra pieza, **hija** de la de afuera y con `Operation` en **Subtraction**: lo que ocupa se le saca a la de afuera. Tiene que sobresalir un poco de las dos caras. Los hijos solo cambian la forma; las marcas se ponen en la pieza de afuera.
 
 ## Límites
 
@@ -128,14 +166,15 @@ Todavía no hay una herramienta para ir y volver. Esto es lo que se sabe, probad
 
 ## Cómo funciona
 
-- `Block` es un `CSGBox3D` (por eso se estira como cualquier caja de Godot). `Ramp` y `QuarterPipe` son un `Block` con una parte recortada.
+- `Block` es un `CSGBox3D` (por eso se estira como cualquier caja de Godot). `Ramp`, `QuarterPipe`, `Tube` y `Arch` son un `Block` con partes recortadas, y `LevelFloor`, uno enorme con la grilla del piso.
 - **Superficie.** El jugador pregunta con `Surface.layers_of(objeto, normal)` (`core/surface.gd`) qué tocó. Una pieza responde por la cara que mira hacia esa normal; cualquier otro objeto, por su capa de física, como siempre.
 - **Terrenos.** `GroundPatch` crea al empezar el nivel un área en la capa `ground` con su tipo. El jugador pregunta con `Ground.at()` (`core/ground.gd`) qué hay bajo sus pies, y `GroundEffects` (`player/`) decide qué le hace. El aspecto está en `ground_look.gd` y los shaders `ground_*`; las matas y los cascotes son solo dibujo: no chocan ni se exportan.
+- **Límites.** `PlayerLimits` (`game/`), uno por participante, mira en cada tick si el jugador toca un pozo (un terreno más, `Ground.Type.PIT`) o si está afuera de las `PlayZone`. Cuando lo devuelve emite `sent_back` con el motivo: ahí se engancha lo que le pase de más, como perder una vida.
 - **Bordes.** Al empezar el nivel, cada borde marcado crea un `GrindRail` invisible. En el editor solo se ve la franja.
 - **Escena limpia.** Se guarda lo que se configuró y nada más: el material, la colisión, el recorte y los rieles se arman solos.
 - **Panel.** Es un plugin del editor, en `addons/level_pieces/`; el juego no lo usa. `pieces_panel.gd` son los botones, `piece_shape.gd` sabe las medidas de cada pieza y `level_pieces_plugin.gd` hace los cambios en la escena.
 - **Luz en el editor.** El nivel base usa exposición automática, que en el juego se acomoda de a poco. En el editor, el plugin hace que se acomode en el mismo cuadro: si no, la vista 3D se quema un instante cada vez que cambia de tamaño o aparece una pieza grande.
 
-Una pieza nueva extiende `Block` y redefine lo que cambia: `_cut_profile()` (lo que se le saca a la caja, de perfil), `_edge_line()` (dónde van los bordes), `_front_from()` (qué cuenta como cara de frente) y `_hidden_properties()` (lo que no aplica). `ramp.gd` es el ejemplo más corto.
+Una pieza nueva extiende `Block` y redefine lo que cambia: `_outline()` (el contorno que queda), `_cut_profiles()` (lo que se le saca) y `_cut_axis()` (desde qué lado se recorta), `_edge_line()` (dónde van los bordes), `_front_from()` (qué cuenta como cara de frente) y `_hidden_properties()` (lo que no aplica). `ramp.gd` es el ejemplo más corto.
 
-Las pruebas son `tests/blocks.gd` (las piezas en el juego), `tests/ground.gd` (los terrenos), `tests/level_menu.gd` (el selector) y `tests/editor/pieces_panel.gd` (el panel).
+Las pruebas son `tests/blocks.gd` (las piezas en el juego), `tests/round_pieces.gd` (tubos y puentes), `tests/ground.gd` (los terrenos), `tests/limits.gd` (la zona y los pozos), `tests/level_menu.gd` (el selector) y `tests/editor/pieces_panel.gd` (el panel).

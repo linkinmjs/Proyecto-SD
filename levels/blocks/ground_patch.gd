@@ -2,7 +2,8 @@
 class_name GroundPatch
 extends CSGBox3D
 ## Capa de agua, pasto o escombros para bocetar niveles: se apoya sobre el piso y en ella no se
-## patina. El jugador la cruza a pie, más lento (ver GroundEffects).
+## patina. El jugador la cruza a pie, más lento (ver GroundEffects). Con el tipo PIT es un pozo: el
+## que lo toca vuelve a empezar (ver PlayerLimits).
 ##
 ## No es sólida: se pisa el piso de abajo, con los pies adentro de la capa. Lo que sobresale de ella
 ## (una piedra, un cajón, un riel) queda seco y se puede usar para cruzar.
@@ -20,6 +21,8 @@ const OWN_PROPERTIES: Array[StringName] = [&"material", &"use_collision", &"coll
 
 var _look: GroundLook = null
 var _area: Area3D = null
+## Los avisos se revisan al cuadro siguiente: hasta que no arma la malla, Godot avisa que está vacía
+var _stale_warnings := false
 var _built_size := Vector3.ZERO
 var _built_scale := Vector3.ONE
 
@@ -30,6 +33,9 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	if _stale_warnings:
+		_stale_warnings = false
+		update_configuration_warnings()
 	# Solo en el editor: `size` es de CSGBox3D y no avisa cuando se estira la caja
 	if size != _built_size or scale != _built_scale:
 		_refresh()
@@ -62,7 +68,7 @@ func _refresh() -> void:
 	_look.refresh(type, size)
 	if not Engine.is_editor_hint():
 		_build_area()
-	update_configuration_warnings()
+	_stale_warnings = true
 
 
 func _build_area() -> void:

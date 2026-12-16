@@ -3,7 +3,8 @@
 [ext_resource type="Script" path="res://levels/level.gd" id="1_level"]
 [ext_resource type="PackedScene" path="res://game/pilot_rig.tscn" id="2_rig"]
 [ext_resource type="Material" path="res://levels/skies/clear_day_sky.tres" id="3_sky"]
-[ext_resource type="Material" uid="uid://7auec3ko8opy" path="res://assets/materials/grid_material.tres" id="4_grid"]
+[ext_resource type="Script" path="res://levels/blocks/level_floor.gd" id="4_floor"]
+[ext_resource type="PackedScene" path="res://levels/blocks/pit.tscn" id="5_pit"]
 
 [sub_resource type="Sky" id="Sky_level"]
 sky_material = ExtResource("3_sky")
@@ -22,13 +23,6 @@ fog_aerial_perspective = 0.5
 [sub_resource type="CameraAttributesPractical" id="CameraAttributes_level"]
 auto_exposure_enabled = true
 
-[sub_resource type="BoxMesh" id="BoxMesh_floor"]
-material = ExtResource("4_grid")
-size = Vector3(2000, 1, 2000)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
-size = Vector3(2000, 1, 2000)
-
 [node name="LevelTemplate" type="Node3D"]
 script = ExtResource("1_level")
 
@@ -41,16 +35,14 @@ directional_shadow_blend_splits = true
 environment = SubResource("Environment_level")
 camera_attributes = SubResource("CameraAttributes_level")
 
-[node name="Floor" type="StaticBody3D" parent="."]
+[node name="Floor" type="CSGBox3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
-collision_layer = 128
-collision_mask = 0
+size = Vector3(2000, 1, 2000)
+script = ExtResource("4_floor")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Floor"]
-mesh = SubResource("BoxMesh_floor")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Floor"]
-shape = SubResource("BoxShape3D_floor")
+[node name="Abyss" parent="." instance=ExtResource("5_pit")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -20.5, 0)
+size = Vector3(2000, 1, 2000)
 
 [node name="Blocks" type="Node3D" parent="."]
 

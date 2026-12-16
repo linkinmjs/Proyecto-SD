@@ -45,7 +45,7 @@ func curve_length() -> float:
 	return radius() * sin(deg_to_rad(lip_angle_deg))
 
 
-func _cut_profile() -> PackedVector2Array:
+func _cut_profiles() -> Array[PackedVector2Array]:
 	var h := size * 0.5
 	var r := radius()
 	var front := h.z + CUT_MARGIN
@@ -56,7 +56,7 @@ func _cut_profile() -> PackedVector2Array:
 		points.append(Vector2(h.z - r * sin(a), -h.y + r * (1.0 - cos(a))))
 	points.append(Vector2(h.z - curve_length(), above))
 	points.append(Vector2(front, above))
-	return points
+	return [points]
 
 
 ## La curva arranca horizontal y la plataforma lo es: las dos cuentan como la cara de frente.

@@ -20,6 +20,12 @@
 [ext_resource type="PackedScene" path="res://levels/blocks/grass.tscn" id="21_grass"]
 [ext_resource type="PackedScene" path="res://levels/blocks/rubble.tscn" id="22_rubble"]
 [ext_resource type="PackedScene" path="res://levels/blocks/block.tscn" id="23_block"]
+[ext_resource type="PackedScene" path="res://levels/blocks/ramp.tscn" id="24_ramp"]
+[ext_resource type="PackedScene" path="res://levels/blocks/post.tscn" id="25_post"]
+[ext_resource type="PackedScene" path="res://levels/blocks/ring.tscn" id="26_ring"]
+[ext_resource type="PackedScene" path="res://levels/blocks/arch.tscn" id="27_arch"]
+[ext_resource type="PackedScene" path="res://levels/blocks/pit.tscn" id="28_pit"]
+[ext_resource type="PackedScene" path="res://levels/blocks/zone.tscn" id="29_zone"]
 
 [sub_resource type="Sky" id="Sky_48ne7"]
 sky_material = ExtResource("15_sky")
@@ -332,6 +338,50 @@ size = Vector3(6, 0.15, 10)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0.075, 0)
 size = Vector3(6, 0.15, 10)
 
+[node name="Limits" type="Node3D" parent="TestBlocks"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 85, 0.48, -62)
+
+[node name="PlayZone" parent="TestBlocks/Limits" instance=ExtResource("29_zone")]
+size = Vector2(36, 44)
+
+[node name="Platform" parent="TestBlocks/Limits" instance=ExtResource("23_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -6)
+size = Vector3(14, 3, 16)
+color = 1
+
+[node name="Hueco" parent="TestBlocks/Limits/Platform" instance=ExtResource("25_post")]
+operation = 2
+size = Vector3(7, 3.2, 7)
+
+[node name="Ramp" parent="TestBlocks/Limits" instance=ExtResource("24_ramp")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 7)
+size = Vector3(5, 3, 10)
+
+[node name="Pit" parent="TestBlocks/Limits" instance=ExtResource("28_pit")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, -6)
+size = Vector3(8, 0.8, 8)
+
+[node name="Bridge" parent="TestBlocks/Limits" instance=ExtResource("27_arch")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5, -6)
+size = Vector3(2, 1, 10)
+
+[node name="Ring" parent="TestBlocks/Limits" instance=ExtResource("26_ring")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 2.5, 4)
+
+[node name="Post" parent="TestBlocks/Limits" instance=ExtResource("25_post")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 3, 8)
+
+[node name="Arm" parent="TestBlocks/Limits" instance=ExtResource("25_post")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 9.3, 5.9, 8)
+lying = true
+size = Vector3(0.15, 0.15, 1.5)
+
+[node name="Light" type="OmniLight3D" parent="TestBlocks/Limits"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.6, 5.7, 8)
+light_color = Color(1, 0.82, 0.6, 1)
+light_energy = 4.0
+omni_range = 12.0
+
 [node name="DebugSpawns" type="Node3D" parent="." unique_id=712136463]
 
 [node name="1_Inicio" type="Marker3D" parent="DebugSpawns" unique_id=2010247155 groups=["debug_spawn"]]
@@ -366,3 +416,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60, 0.58, 44.5)
 
 [node name="11_Terrenos" type="Marker3D" parent="DebugSpawns" groups=["debug_spawn"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 85, 0.58, -5)
+
+[node name="12_Limites" type="Marker3D" parent="DebugSpawns" groups=["debug_spawn"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 85, 0.58, -43)
