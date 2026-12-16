@@ -1,0 +1,285 @@
+@tool
+class_name Block
+extends CSGBox3D
+## Caja para bocetar niveles: ya trae la grilla y la colisión con el jugador, el dron y la
+## patineta, y cada cara y cada borde de arriba se marca por separado.
+##
+## Se estira con los puntos rojos del editor (cambian `size`), no con la herramienta de escala.
+## Los colores muestran las marcas: rojo = wallride, violeta = transición, franja turquesa =
+## borde con grind y slide. Para abrirle un hueco (puerta, ventana) se le agrega otro Block como
+## hijo, con `operation` en Subtraction.
+##
+## "Derecha", "atrás" y demás son mirando la pieza de frente, como en la vista frontal del editor:
+## derecha = +X, izquierda = -X, atrás = -Z, frente = +Z.
+##
+## Ramp y QuarterPipe son un Block con una parte recortada (`_cut_profile`).
+
+## Los colores para las caras sin marcar. Rojo, violeta y turquesa quedan para las marcas.
+enum GridColor {LIGHT, GREY, DARK, BLUE, GREEN, LIME, ORANGE, YELLOW}
+enum Side {RIGHT, LEFT, BACK, FRONT}
+
+const SHADER := preload("res://levels/blocks/block.gdshader")
+const RAIL_SCENE := preload("res://levels/props/grind_rail/grind_rail.tscn")
+const GRIDS: Dictionary[GridColor, Texture2D] = {
+	GridColor.LIGHT: preload("res://assets/textures/greybox_light_grid.png"),
+	GridColor.GREY: preload("res://assets/textures/greybox_grey_grid.png"),
+	GridColor.DARK: preload("res://assets/textures/greybox_dark_grid.png"),
+	GridColor.BLUE: preload("res://assets/textures/greybox_blue_grid.png"),
+	GridColor.GREEN: preload("res://assets/textures/greybox_green_grid.png"),
+	GridColor.LIME: preload("res://assets/textures/greybox_lime_grid.png"),
+	GridColor.ORANGE: preload("res://assets/textures/greybox_orange_grid.png"),
+	GridColor.YELLOW: preload("res://assets/textures/greybox_yellow_grid.png"),
+}
+const WALLRIDE_GRID := preload("res://assets/textures/greybox_red_grid.png")
+const VERT_GRID := preload("res://assets/textures/greybox_purple_grid.png")
+const EDGE_GRID := preload("res://assets/textures/greybox_teal_grid.png")
+
+## Una cara mira hacia un lado si su normal está a menos de 45° de ese lado
+const SIDE_COS := 0.7071
+## Cuánto sobresale el recorte de la caja, para que no queden caras pegadas
+const CUT_MARGIN := 0.5
+## Lo que maneja este script: no se muestra en el inspector ni se guarda en la escena
+const OWN_PROPERTIES: Array[StringName] = [&"material", &"use_collision", &"collision_layer", &"collision_mask"]
+
+## Color de las caras sin marcar
+@export var color := GridColor.LIGHT:
+	set(value):
+		color = value
+		_refresh()
+
+@export_group("Caras", "face_")
+## Cara derecha (+X)
+@export var face_right := Surface.Type.PLAIN:
+	set(value):
+		face_right = value
+		_refresh()
+## Cara izquierda (-X)
+@export var face_left := Surface.Type.PLAIN:
+	set(value):
+		face_left = value
+		_refresh()
+## Cara de atrás (-Z)
+@export var face_back := Surface.Type.PLAIN:
+	set(value):
+		face_back = value
+		_refresh()
+## Cara de frente (+Z). En una rampa es la pendiente.
+@export var face_front := Surface.Type.PLAIN:
+	set(value):
+		face_front = value
+		_refresh()
+
+@export_group("Bordes con grind y slide", "edge_")
+## Borde de arriba a la derecha (+X)
+@export var edge_right := false:
+	set(value):
+		edge_right = value
+		_refresh()
+## Borde de arriba a la izquierda (-X)
+@export var edge_left := false:
+	set(value):
+		edge_left = value
+		_refresh()
+## Borde de arriba atrás (-Z)
+@export var edge_back := false:
+	set(value):
+		edge_back = value
+		_refresh()
+## Borde de arriba al frente (+Z). En un quarter pipe es el coping.
+@export var edge_front := false:
+	set(value):
+		edge_front = value
+		_refresh()
+
+var _own_material: ShaderMaterial = null
+var _cut: CSGPolygon3D = null
+var _rails: Array[GrindRail] = []
+# Con qué se armó la última vez, para notar los cambios que hace el editor
+var _built_size := Vector3.ZERO
+var _built_scale := Vector3.ONE
+var _built_parent: Node = null
+
+
+func _ready() -> void:
+	set_process(Engine.is_editor_hint())
+	_refresh()
+
+
+func _process(_delta: float) -> void:
+	# Solo en el editor: `size` es de CSGBox3D y no avisa cuando se estira la caja
+	if size != _built_size or scale != _built_scale or get_parent() != _built_parent:
+		_refresh()
+
+
+func _validate_property(property: Dictionary) -> void:
+	if property.name in OWN_PROPERTIES or property.name in _hidden_properties():
+		property.usage = PROPERTY_USAGE_NONE
+
+
+func _get_configuration_warnings() -> PackedStringArray:
+	var warnings := PackedStringArray()
+	if not scale.is_equal_approx(Vector3.ONE):
+		warnings.append("Tiene escala: la colisión puede fallar. Volvé la escala a 1 y cambiá el tamaño con los puntos rojos o con `size`.")
+	if _is_nested() and (_marked_layers() != 0 or not _marked_edges().is_empty()):
+		warnings.append("Dentro de otra pieza solo cuenta la forma: las caras y los bordes se marcan en la de afuera.")
+	return warnings
+
+
+# =========================
+# Superficie (ver Surface)
+# =========================
+## Las capas de la cara que mira hacia `normal` (global).
+func surface_layers_at(normal: Vector3) -> int:
+	var local := global_basis.orthonormalized().inverse() * normal
+	return Layers.TERRAIN | Surface.LAYERS[_surface_at(local)]
+
+
+## La misma cuenta que hace block.gdshader para pintar: si se toca una, se toca la otra.
+func _surface_at(n: Vector3) -> Surface.Type:
+	if absf(n.x) > SIDE_COS:
+		return face_right if n.x > 0.0 else face_left
+	if n.z < -SIDE_COS:
+		return face_back
+	if n.y < -SIDE_COS:
+		return Surface.Type.PLAIN
+	return face_front if n.z > _front_from() else Surface.Type.PLAIN
+
+
+func _marked_layers() -> int:
+	return Surface.LAYERS[face_right] | Surface.LAYERS[face_left] \
+			| Surface.LAYERS[face_back] | Surface.LAYERS[face_front]
+
+
+func _marked_edges() -> Array[Side]:
+	var edges: Array[Side] = []
+	var hidden := _hidden_properties()
+	for side: Side in Side.values():
+		var property := StringName("edge_" + (Side.find_key(side) as String).to_lower())
+		if get(property) and not property in hidden:
+			edges.append(side)
+	return edges
+
+
+# =========================
+# Lo que cambia cada pieza
+# =========================
+## Las propiedades que no tienen sentido en esta pieza.
+func _hidden_properties() -> Array[StringName]:
+	return []
+
+
+## Lo que se le saca a la caja, de perfil: x del punto = Z de la pieza, y = Y. Vacío = nada.
+func _cut_profile() -> PackedVector2Array:
+	return PackedVector2Array()
+
+
+## Desde qué Z de la normal una cara cuenta como la de frente.
+func _front_from() -> float:
+	return SIDE_COS
+
+
+## Los extremos de un borde, en coordenadas de la pieza.
+func _edge_line(side: Side) -> PackedVector3Array:
+	var h := size * 0.5
+	match side:
+		Side.RIGHT:
+			return [Vector3(h.x, h.y, h.z), Vector3(h.x, h.y, -h.z)]
+		Side.LEFT:
+			return [Vector3(-h.x, h.y, h.z), Vector3(-h.x, h.y, -h.z)]
+		Side.BACK:
+			return [Vector3(-h.x, h.y, -h.z), Vector3(h.x, h.y, -h.z)]
+		_:
+			return [Vector3(-h.x, h.y, h.z), Vector3(h.x, h.y, h.z)]
+
+
+# =========================
+# Construcción
+# =========================
+func _refresh() -> void:
+	if not is_node_ready():
+		return
+	_built_size = size
+	_built_scale = scale
+	_built_parent = get_parent()
+
+	use_collision = true
+	collision_layer = Layers.TERRAIN | _marked_layers()
+	collision_mask = 0
+	material = _grid_material()
+	_update_cut()
+	if not _is_nested():
+		_paint()
+	if not Engine.is_editor_hint():
+		_build_rails()
+	update_configuration_warnings()
+
+
+## Dentro de otra pieza CSG la malla y la colisión son de la de afuera.
+func _is_nested() -> bool:
+	return get_parent() is CSGShape3D
+
+
+func _grid_material() -> ShaderMaterial:
+	var outer := get_parent() as Block
+	if outer:
+		return outer._grid_material()
+	if _own_material == null:
+		_own_material = ShaderMaterial.new()
+		_own_material.shader = SHADER
+		_own_material.set_shader_parameter(&"wallride_grid", WALLRIDE_GRID)
+		_own_material.set_shader_parameter(&"vert_grid", VERT_GRID)
+		_own_material.set_shader_parameter(&"edge_grid", EDGE_GRID)
+	return _own_material
+
+
+func _paint() -> void:
+	var from := PackedVector3Array()
+	var to := PackedVector3Array()
+	for side in _marked_edges():
+		var line := _edge_line(side)
+		from.append(line[0])
+		to.append(line[1])
+	_own_material.set_shader_parameter(&"plain_grid", GRIDS[color])
+	_own_material.set_shader_parameter(&"faces", Vector4i(face_right, face_left, face_back, face_front))
+	_own_material.set_shader_parameter(&"front_from", _front_from())
+	_own_material.set_shader_parameter(&"edge_count", from.size())
+	from.resize(Side.size())
+	to.resize(Side.size())
+	_own_material.set_shader_parameter(&"edge_from", from)
+	_own_material.set_shader_parameter(&"edge_to", to)
+
+
+func _update_cut() -> void:
+	var profile := _cut_profile()
+	if profile.is_empty():
+		return
+	if _cut == null:
+		_cut = CSGPolygon3D.new()
+		_cut.operation = CSGShape3D.OPERATION_SUBTRACTION
+		_cut.smooth_faces = true
+		# El perfil está en el plano ZY de la pieza y se extruye a lo ancho, hacia +X
+		_cut.basis = Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT)
+		add_child(_cut, false, Node.INTERNAL_MODE_BACK)
+	_cut.material = _grid_material()
+	_cut.polygon = profile
+	_cut.depth = size.x + 2.0 * CUT_MARGIN
+	_cut.position.x = -(size.x * 0.5 + CUT_MARGIN)
+
+
+## Cada borde marcado es un GrindRail sin dibujo propio. Solo en el juego: en el editor alcanza
+## con la franja turquesa.
+func _build_rails() -> void:
+	for rail in _rails:
+		rail.queue_free()
+	_rails.clear()
+	if _is_nested():
+		return
+	for side in _marked_edges():
+		var line := _edge_line(side)
+		var rail := RAIL_SCENE.instantiate() as GrindRail
+		rail.name = "Edge" + (Side.find_key(side) as String).capitalize()
+		rail.auto_visual = false
+		(rail.get_node("Start") as Marker3D).position = line[0]
+		(rail.get_node("End") as Marker3D).position = line[1]
+		add_child(rail, false, Node.INTERNAL_MODE_BACK)
+		_rails.append(rail)

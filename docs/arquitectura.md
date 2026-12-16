@@ -10,11 +10,11 @@ Qué es el juego, qué se siente y qué evitamos está en [identidad.md](identid
 
 | Carpeta | Qué tiene | Depende de |
 |---|---|---|
-| `core/` | Piezas transversales que no saben de skate ni de vuelo: capas de física (`layers.gd`), interacción (`interaction/`) y la cadena de puntos (`tricks/`) y el contorno para encontrar objetos (`outline.gd`). Acá irán vida, stamina e inventario. | nada |
+| `core/` | Piezas transversales que no saben de skate ni de vuelo: capas de física (`layers.gd`), qué se patina de cada superficie (`surface.gd`), interacción (`interaction/`), la cadena de puntos (`tricks/`) y el contorno para encontrar objetos (`outline.gd`). Acá irán vida, stamina e inventario. | nada |
 | `player/` | El jugador: `player.gd`, la física del skate (`skate_ground_physics.gd`), la máquina de estados (`state_machine/`), los trucos (`tricks/`), el equilibrio del grind (`grind_balance.gd`) y la patineta (`skateboard/`). | `core/` |
 | `drone/` | El dron: física y `drone.gd`, controlador de vuelo, cámara FPV y su señal de video (`fpv_camera/`), radio, las maniobras que reconoce (`maneuvers/`) y su HUD de vuelo (`hud/`). | `core/`, `player/` (solo para saber quién es su piloto) |
 | `game/` | Lo que une las piezas en una partida. Hoy, `PilotRig`: un participante con su jugador, su dron y su radio, y `TrickHud`: los puntos en pantalla. | `player/`, `drone/` |
-| `levels/` | `level.gd` (lo común a todos los niveles), el sandbox, los bloques de prueba, los props y los cielos. | `game/`, `gui/` |
+| `levels/` | `level.gd` (lo común a todos los niveles), el sandbox, el nivel base para empezar otros (`template/`), las piezas para bocetar (`blocks/`), los props y los cielos. Cómo armar un nivel está en [niveles.md](niveles.md). | `game/`, `gui/` |
 | `gui/` | Menús, pantalla de arranque, tema visual. El estilo y cómo armar una pantalla nueva están en [interfaz.md](interfaz.md). | autoloads |
 | `autoloads/` | Servicios globales: ajustes, audio, controles, gráficos, transición de escenas, herramientas de debug. | — |
 | `assets/` | Arte, audio, fuentes, shaders y materiales. Sin lógica. | — |

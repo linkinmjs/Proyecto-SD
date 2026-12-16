@@ -1,0 +1,62 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://levels/level.gd" id="1_level"]
+[ext_resource type="PackedScene" path="res://game/pilot_rig.tscn" id="2_rig"]
+[ext_resource type="Material" path="res://levels/skies/clear_day_sky.tres" id="3_sky"]
+[ext_resource type="Material" uid="uid://7auec3ko8opy" path="res://assets/materials/grid_material.tres" id="4_grid"]
+
+[sub_resource type="Sky" id="Sky_level"]
+sky_material = ExtResource("3_sky")
+
+[sub_resource type="Environment" id="Environment_level"]
+background_mode = 2
+sky = SubResource("Sky_level")
+ambient_light_source = 3
+reflected_light_source = 2
+tonemap_mode = 2
+sdfgi_use_occlusion = true
+glow_enabled = true
+fog_density = 0.0
+fog_aerial_perspective = 0.5
+
+[sub_resource type="CameraAttributesPractical" id="CameraAttributes_level"]
+auto_exposure_enabled = true
+
+[sub_resource type="BoxMesh" id="BoxMesh_floor"]
+material = ExtResource("4_grid")
+size = Vector3(2000, 1, 2000)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
+size = Vector3(2000, 1, 2000)
+
+[node name="LevelTemplate" type="Node3D"]
+script = ExtResource("1_level")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.860577, 0.207325, -0.465214, 0.509321, -0.350308, 0.786051, 0, -0.913401, -0.407062, 0, 20, 0)
+shadow_enabled = true
+directional_shadow_blend_splits = true
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_level")
+camera_attributes = SubResource("CameraAttributes_level")
+
+[node name="Floor" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+collision_layer = 128
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Floor"]
+mesh = SubResource("BoxMesh_floor")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Floor"]
+shape = SubResource("BoxShape3D_floor")
+
+[node name="Blocks" type="Node3D" parent="."]
+
+[node name="PilotRig" parent="." instance=ExtResource("2_rig")]
+
+[node name="DebugSpawns" type="Node3D" parent="."]
+
+[node name="1_Inicio" type="Marker3D" parent="DebugSpawns" groups=["debug_spawn"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)

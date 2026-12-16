@@ -42,6 +42,10 @@ func sm_exit() -> void:
 
 
 func sm_physics_process(delta: float) -> void:
+	if not is_instance_valid(_rail):
+		# El riel salió del nivel a mitad del grind: sigue en el aire con lo que traía
+		_exit_to_air(player_owner.velocity)
+		return
 	var s: Dictionary = _rail.sample(_offset)
 	var t: Vector3 = s["tangent"] * _dir
 	# Riel inclinado: bajar acelera, subir frena
@@ -67,6 +71,8 @@ func sm_physics_process(delta: float) -> void:
 
 
 func sm_input(event: InputEvent) -> void:
+	if not is_instance_valid(_rail):
+		return
 	if event.is_action_pressed("jump"):
 		var t: Vector3 = _rail.sample(_offset)["tangent"] * _dir
 		player_owner.velocity = t * (_speed + player_owner.GRIND_JUMP_FORWARD) + Vector3.UP * player_owner.GRIND_JUMP_UP

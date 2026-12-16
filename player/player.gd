@@ -445,7 +445,7 @@ func _detect_marked_contact() -> Dictionary:
 		return contact
 	for i in get_slide_collision_count():
 		var col := get_slide_collision(i)
-		var layer := _collider_layer(col.get_collider())
+		var layer := Surface.layers_of(col.get_collider(), col.get_normal())
 		if layer & VERT_LAYER_BIT:
 			contact["vert"] = true
 		elif layer & WALLRIDE_LAYER_BIT:
@@ -456,19 +456,12 @@ func _detect_marked_contact() -> Dictionary:
 		vert_probe.target_position = -surface_normal_smoothed * VERT_PROBE_LENGTH
 		vert_probe.force_raycast_update()
 		if vert_probe.is_colliding():
-			var layer := _collider_layer(vert_probe.get_collider())
+			var layer := Surface.layers_of(vert_probe.get_collider(), vert_probe.get_collision_normal())
 			if layer & VERT_LAYER_BIT:
 				contact["vert"] = true
 			elif layer & WALLRIDE_LAYER_BIT:
 				contact["wallride"] = true
 	return contact
-
-
-static func _collider_layer(collider: Object) -> int:
-	if collider == null:
-		return 0
-	var layer = collider.get("collision_layer")
-	return int(layer) if layer != null else 0
 
 
 ## Solo desde el aire (lo llama InAir tras move_and_slide, sin piso): si el cuerpo tocó un muro
@@ -479,7 +472,7 @@ func try_attach_wallride() -> bool:
 		return false
 	for i in get_slide_collision_count():
 		var col := get_slide_collision(i)
-		if (_collider_layer(col.get_collider()) & WALLRIDE_LAYER_BIT) == 0:
+		if (Surface.layers_of(col.get_collider(), col.get_normal()) & WALLRIDE_LAYER_BIT) == 0:
 			continue
 		var n := col.get_normal()
 		if n.dot(Vector3.UP) > 0.7071:

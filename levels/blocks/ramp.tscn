@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://levels/blocks/ramp.gd" id="1_script"]
+
+[node name="Ramp" type="CSGBox3D"]
+size = Vector3(4, 1.5, 4)
+script = ExtResource("1_script")

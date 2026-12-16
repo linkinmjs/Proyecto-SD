@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://levels/blocks/quarter_pipe.gd" id="1_script"]
+
+[node name="QuarterPipe" type="CSGBox3D"]
+size = Vector3(6, 2.5, 5)
+script = ExtResource("1_script")
