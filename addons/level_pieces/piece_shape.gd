@@ -16,12 +16,17 @@ const HOLE_MARGIN := 0.1
 
 
 static func is_piece(node: Node) -> bool:
-	return node is Block or node is HalfPipe or node is GrindRail
+	return is_box(node) or node is HalfPipe or node is GrindRail
+
+
+## Las que son una caja: sus medidas son `size` (Block, sus variantes y los terrenos).
+static func is_box(node: Node) -> bool:
+	return node is Block or node is GroundPatch
 
 
 ## Si dos piezas tienen las mismas medidas y se pueden cambiar juntas.
 static func same_measures(a: Node, b: Node) -> bool:
-	return (a is Block and b is Block) or (a is HalfPipe and b is HalfPipe) or (a is GrindRail and b is GrindRail)
+	return (is_box(a) and is_box(b)) or (a is HalfPipe and b is HalfPipe) or (a is GrindRail and b is GrindRail)
 
 
 # =========================
@@ -29,8 +34,8 @@ static func same_measures(a: Node, b: Node) -> bool:
 # =========================
 ## Las medidas de la pieza: [nombre, valor en metros]. El orden es el que usa `resize`.
 static func measures(piece: Node3D) -> Array[Array]:
-	if piece is Block:
-		var size := (piece as Block).size
+	if is_box(piece):
+		var size := (piece as CSGBox3D).size
 		return [["Ancho", size.x], ["Alto", size.y], ["Largo", size.z]]
 	if piece is HalfPipe:
 		var pipe := piece as HalfPipe
@@ -45,8 +50,8 @@ static func measures(piece: Node3D) -> Array[Array]:
 ## Cambia una medida. Al cambiar el alto, la base queda donde estaba.
 static func resize(piece: Node3D, index: int, value: float) -> Array[Array]:
 	value = clampf(value, MIN_MEASURE, MAX_MEASURE)
-	if piece is Block:
-		var size := (piece as Block).size
+	if is_box(piece):
+		var size := (piece as CSGBox3D).size
 		var grown := value - size[index]
 		size[index] = value
 		var changes: Array[Array] = [[piece, &"size", size]]
@@ -77,8 +82,8 @@ static func absorb_scale(piece: Node3D, before: Transform3D) -> Array[Array]:
 	var rotation := before.basis.orthonormalized()
 	var position := piece.position
 	var changes: Array[Array] = []
-	if piece is Block:
-		var old := (piece as Block).size
+	if is_box(piece):
+		var old := (piece as CSGBox3D).size
 		var size := _rounded(old * factor)
 		changes.append([piece, &"size", size])
 		position += rotation.y * (size.y - old.y) * 0.5
@@ -112,8 +117,8 @@ static func _marker(rail: Node3D, marker: String) -> Marker3D:
 # =========================
 ## El lugar que ocupa, en coordenadas de la pieza. La cara de abajo es la que se apoya.
 static func bounds(piece: Node3D) -> AABB:
-	if piece is Block:
-		var size := (piece as Block).size
+	if is_box(piece):
+		var size := (piece as CSGBox3D).size
 		return AABB(-size * 0.5, size)
 	if piece is HalfPipe:
 		var pipe := piece as HalfPipe

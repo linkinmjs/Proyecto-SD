@@ -115,6 +115,9 @@ GFX_VSYNC,Sincronización vertical,V-Sync
 GFX_VSYNC_ADAPTIVE,Adaptativa,Adaptive
 GFX_WINDOW,Ventana,Window
 GFX_WINDOW_MODE,Modo de ventana,Window mode
+GROUND_GRASS,PASTO,GRASS
+GROUND_RUBBLE,ESCOMBROS,RUBBLE
+GROUND_WATER,AGUA,WATER
 HELP_ARMING,"[b]Arrancar el dron[/b]
 Para volar primero hay que armarlo: el acelerador tiene que estar abajo del todo y hay que accionar el switch o botón de armado, o tocar Enter en el teclado (LB en el gamepad), que arma y desarma. En Controles, ""Armar (mantener)"" está pensado para un switch y ""Armar (alternar)"" para un botón.","[b]Starting the drone[/b]
 To fly, the drone must be armed first: throttle must be at or very close to zero, then flick the Arm switch, press the Arm button, or press Enter on the keyboard (LB on a gamepad), which arms and disarms. In Controls, ""Arm (hold)"" is meant for a switch and ""Arm (toggle)"" for a button."
@@ -167,6 +170,7 @@ HELP_PLAYER,"[b]A pie y en skate[/b] (teclado y mouse)
   •  X te sube a la patineta o te baja
   •  En skate: W empuja, S frena, A y D giran y Shift empuja más rápido
   •  En skate, mantené Espacio para cargar el salto y soltalo para saltar
+  •  En agua, pasto o escombros no se patina: la patineta se frena, la guardás y seguís a pie, más lento
   •  E levanta la patineta del piso después de una caída
   •  E agarra el dron cuando lo tenés cerca y desarmado; con el dron encima, E lo deja en el piso delante tuyo
 La sensibilidad del mouse se ajusta en Opciones > Juego y HUD.","[b]On foot and on the skateboard[/b] (keyboard and mouse)
@@ -175,6 +179,7 @@ La sensibilidad del mouse se ajusta en Opciones > Juego y HUD.","[b]On foot and 
   •  X gets on or off the skateboard
   •  On the board: W pushes, S brakes, A and D turn and Shift pushes faster
   •  On the board, hold Space to charge the jump and release it to jump
+  •  You cannot skate on water, grass or rubble: the board slows down, you put it away and go on foot, slower
   •  E picks the skateboard up from the ground after a fall
   •  E picks the drone up when it is close and disarmed; while you carry it, E sets it down in front of you
 Mouse sensitivity is set in Options > Game and HUD."
@@ -241,6 +246,10 @@ HUD_UNIT_KMH,km/h,km/h
 HUD_UNIT_M,m,m
 HUD_UNIT_MPS,m/s,m/s
 HUD_VS,VS,VS
+LEVELS_LOCKED,%s · bloqueado,%s · locked
+LEVELS_NUMBERED,Nivel %s,Level %s
+LEVELS_TITLE,Elegir nivel,Choose a level
+LEVEL_SANDBOX,Sandbox,Sandbox
 MANEUVER_BACK_FLIP,Back flip,Back flip
 MANEUVER_DIVE,Picada,Dive
 MANEUVER_FRONT_FLIP,Front flip,Front flip
@@ -253,13 +262,13 @@ MANEUVER_YAW_SPIN,Giro 360,360 spin
 MENU_HELP,Ayuda,Help
 MENU_OPTIONS,Opciones,Options
 MENU_PAUSED,En pausa,Paused
+MENU_PLAY,Jugar,Play
 MENU_QUAD_SETTINGS,Ajustes del dron,Quad settings
 MENU_QUIT,Salir,Quit
 MENU_QUIT_CONFIRM,¿Querés salir del juego?,Do you want to quit the game?
 MENU_RESUME,Continuar,Resume
 MENU_RETURN_CONFIRM,¿Volver al menú principal?,Return to the main menu?
 MENU_RETURN_TO_MAIN,Menú principal,Main menu
-MENU_SANDBOX,Sandbox,Sandbox
 OPT_AUDIO,Audio,Audio
 OPT_CONTROLS,Controles,Controls
 OPT_GAME,Juego y HUD,Game and HUD

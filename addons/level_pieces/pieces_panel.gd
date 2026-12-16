@@ -16,6 +16,12 @@ const PIECES: Array[Array] = [
 	["Half-pipe", "res://levels/blocks/half_pipe.tscn"],
 	["Riel", "res://levels/props/grind_rail/grind_rail.tscn"],
 ]
+## Capas que se apoyan sobre el piso, donde no se patina: [nombre, escena, ayuda]
+const GROUNDS: Array[Array] = [
+	["Agua", "res://levels/blocks/water.tscn", "Se cruza a pie, más lento. Frena la patineta"],
+	["Pasto", "res://levels/blocks/grass.tscn", "Se cruza a pie. Frena la patineta"],
+	["Escombros", "res://levels/blocks/rubble.tscn", "Se cruzan a pie, despacio. Clavan la patineta"],
+]
 const COLORS: Dictionary[Surface.Type, Color] = {
 	Surface.Type.PLAIN: Color("#C2C2C2"),
 	Surface.Type.WALLRIDE: Color("#D5002E"),
@@ -81,6 +87,11 @@ func _ready() -> void:
 	_step.value = 0.5
 	_step.suffix = "m"
 	_add_row(column, "Grilla", _step).tooltip_text = "A qué se ajusta una pieza nueva"
+
+	_add_title(column, "Terrenos")
+	var grounds := _add_grid(column)
+	for ground in GROUNDS:
+		_add_tool(grounds, ground[0], Tool.ADD, ground[1], ground[2])
 
 	_add_title(column, "Marcar")
 	var marks := _add_grid(column)

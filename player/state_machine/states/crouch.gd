@@ -39,7 +39,7 @@ func sm_physics_process(delta: float) -> void:
 func _process_foot_physics(delta: float) -> void:
 	# Movimiento lento y controlado (tu lógica original)
 	# Usamos un factor bajo (0.4) de WALK_SPEED
-	var speed := player_owner.WALK_SPEED * 0.4 * player_owner.foot_slope_factor()
+	var speed := player_owner.WALK_SPEED * 0.4 * player_owner.foot_speed_factor()
 	var target_x := speed * player_owner.input_direction.x
 	var target_z := speed * player_owner.input_direction.z
 

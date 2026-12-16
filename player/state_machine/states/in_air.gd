@@ -115,7 +115,8 @@ func sm_physics_process(delta: float) -> void:
 			factor = player_owner.AIR_CTRL_FACTOR_SKATE
 		else:
 			accel = player_owner.AIR_ACCEL_FOOT
-			base_speed = (player_owner.SPRINT_SPEED if player_owner.is_running else player_owner.WALK_SPEED)
+			base_speed = (player_owner.SPRINT_SPEED if player_owner.is_running else player_owner.WALK_SPEED) \
+					* player_owner.ground_effects.foot_speed()
 			factor = player_owner.AIR_CTRL_FACTOR_FOOT
 
 		var current_spd: float = horiz.length()

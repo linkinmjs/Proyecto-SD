@@ -31,6 +31,7 @@ const VERT_LAYER_BIT := Layers.VERT          # transiciones, se patinan desde el
 const WALLRIDE_LAYER_BIT := Layers.WALLRIDE  # muros, solo desde el aire
 const VERT_PROBE_LENGTH := 1.0      # desde el centro de la cápsula (0.91) hasta 9 cm bajo los pies
 var skate_physics: SkateGroundPhysics
+var ground_effects: GroundEffects
 const FLOOR_SNAP_LENGTH := 0.4      # probar 0.2–0.8
 
 # =========================
@@ -43,6 +44,15 @@ const FLOOR_SNAP_LENGTH := 0.4      # probar 0.2–0.8
 @export var FOOT_FLOOR_MAX_ANGLE_DEG: float = 60.0  # más empinado que esto es una pared: no se sube
 @export var FOOT_SLOPE_EASY_DEG: float = 30.0       # hasta acá se sube sin perder velocidad
 @export var FOOT_STEEP_SPEED_FACTOR: float = 0.4    # fracción de la velocidad al subir una pendiente en el límite
+
+# Terrenos donde no se patina (ver GroundEffects): fracción de la velocidad a pie, y cuánto frenan a
+# la patineta en m/s² (a 10 m/s, 12 la paran en 4 m)
+@export var WATER_FOOT_SPEED: float = 0.6
+@export var WATER_BRAKE: float = 14.0
+@export var GRASS_FOOT_SPEED: float = 0.8
+@export var GRASS_BRAKE: float = 12.0
+@export var RUBBLE_FOOT_SPEED: float = 0.65
+@export var RUBBLE_BRAKE: float = 22.0
 
 @export var MOUSE_SENSITIVITY: float = 0.08
 @export var CAMERA_SURFACE_FOLLOW: float = 0.5      # 0 = horizonte fijo, 1 = la vista sigue la normal entera
@@ -293,6 +303,7 @@ func _ready() -> void:
 	respawn_transform = global_transform
 	interactor.setup(self, camera)
 	skate_physics = SkateGroundPhysics.new(self)
+	ground_effects = GroundEffects.new(self)
 	grind_balance = GrindBalance.new(self)
 	floor_snap_length = FLOOR_SNAP_LENGTH
 	safe_margin = 0.02            # probar 0.01–0.05
@@ -360,6 +371,7 @@ func _update_camera_tilt(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	# Antes que los estados (el padre procesa primero): normal suavizada y perfil de piso
 	_update_surface_frame(delta)
+	ground_effects.update()
 
 	# Determinístico: no dependemos de eventos para sprint / input
 	var target_cap := SKATE_MAX_SPRINT_SPEED if (on_board and is_running) else SKATE_MAX_FLAT_SPEED
@@ -566,6 +578,11 @@ func foot_slope_factor() -> float:
 	return lerpf(1.0, FOOT_STEEP_SPEED_FACTOR, steep * climbing)
 
 
+## Factor total de la velocidad a pie: la pendiente y el terreno que se pisa.
+func foot_speed_factor() -> float:
+	return foot_slope_factor() * ground_effects.foot_speed()
+
+
 ## Lectura de acciones del jugador. Todo el código del jugador pasa por acá (y no por Input
 ## directo) para que la entrada se pueda apagar mientras la vista está en el dron.
 func action_pressed(action: StringName) -> bool:
@@ -621,8 +638,8 @@ func _update_jump_charge(delta: float) -> void:
 	# Carga de salto determinística (con delta).
 	# Importante: NO reseteamos jump_velocity al soltar acá,
 	# porque el StateMachine (ej InAir.sm_enter) lo consume y lo pone en 0.
-	# Si NO está en skate (o está grindeando), no hay carga
-	if not on_board or grinding:
+	# Si NO está en skate (o está grindeando, o con las ruedas clavadas), no hay carga
+	if not on_board or grinding or ground_effects.stops_board():
 		jump_velocity = 0.0
 		jump_fully_charged = false
 		return
@@ -702,6 +719,9 @@ func _update_hud() -> void:
 		hud_board_status.text = "PLAYER_STATE_WALLRIDE"
 	else:
 		hud_board_status.text = "PLAYER_STATE_SKATE" if on_board else "PLAYER_STATE_FOOT"
+		# Explica por qué va más lento y no puede subirse a la patineta
+		if ground_effects.current != Ground.Type.NONE:
+			hud_board_status.text = "%s · %s" % [tr(hud_board_status.text), tr("GROUND_" + (Ground.Type.find_key(ground_effects.current) as String))]
 
 
 func _update_charge_flash() -> void:
@@ -780,6 +800,20 @@ func update_skate_surface_alignment(delta: float) -> void:
 # =========================
 # Board management
 # =========================
+## Si puede subirse a la patineta ahí donde está.
+func can_mount() -> bool:
+	return has_board_equipped and not ground_effects.stops_board()
+
+
+## Guarda la patineta y sigue a pie con la velocidad que traía.
+func step_off_board() -> void:
+	on_board = false
+	skate_pivot.visible = false
+	# Agachado (puede ser bajo un techo) sigue agachado: Crouch también sirve a pie
+	if not is_crouching:
+		player_state_machine.transition_to("Walk")
+
+
 func skate_kick_takeoff() -> void:
 	# opcional: ayuda a que se note incluso con vy bajo
 	_pitch_kick_rad = deg_to_rad(-AIR_NOSE_UP_DEG) * 0.35
@@ -1244,6 +1278,7 @@ func respawn(mount_board: bool = true) -> void:
 	on_vert_surface = false
 	surface_angle_deg = 0.0
 	surface_normal_smoothed = Vector3.UP
+	ground_effects.current = Ground.Type.NONE
 	up_direction = Vector3.UP
 	floor_snap_length = FLOOR_SNAP_LENGTH
 

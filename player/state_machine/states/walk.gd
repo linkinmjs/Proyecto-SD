@@ -13,7 +13,7 @@ func sm_process(delta: float) -> void:
 		state_machine.transition_to("Sprint")
 
 func sm_physics_process(delta: float) -> void:
-	var speed := player_owner.WALK_SPEED * player_owner.foot_slope_factor()
+	var speed := player_owner.WALK_SPEED * player_owner.foot_speed_factor()
 	player_owner.velocity.x = lerp(player_owner.velocity.x, speed * player_owner.input_direction.x, player_owner.foot_friction(delta))
 	player_owner.velocity.z = lerp(player_owner.velocity.z, speed * player_owner.input_direction.z, player_owner.foot_friction(delta))
 	player_owner.move_and_slide()
@@ -32,7 +32,7 @@ func sm_input(event: InputEvent) -> void:
 	if player_owner.action_just_pressed("crouch"):
 		state_machine.transition_to("Crouch")
 	elif player_owner.action_just_pressed("mount"):
-		if not player_owner.has_board_equipped:
+		if not player_owner.can_mount():
 			return
 		state_machine.transition_to("SkateBoarding")
 

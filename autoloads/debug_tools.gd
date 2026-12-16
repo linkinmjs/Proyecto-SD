@@ -27,6 +27,14 @@ const TUNABLES := {
 		["AIR_ACCEL_FOOT", 0.0, 40.0, 0.5],
 		["AIR_CTRL_FACTOR_FOOT", 0.0, 1.5, 0.05],
 	],
+	"Terrenos": [
+		["WATER_FOOT_SPEED", 0.1, 1.0, 0.05],
+		["WATER_BRAKE", 0.0, 60.0, 1.0],
+		["GRASS_FOOT_SPEED", 0.1, 1.0, 0.05],
+		["GRASS_BRAKE", 0.0, 60.0, 1.0],
+		["RUBBLE_FOOT_SPEED", 0.1, 1.0, 0.05],
+		["RUBBLE_BRAKE", 0.0, 60.0, 1.0],
+	],
 	"Skate": [
 		["SKATE_MAX_FLAT_SPEED", 2.0, 30.0, 0.5],
 		["SKATE_MAX_SPRINT_SPEED", 2.0, 40.0, 0.5],

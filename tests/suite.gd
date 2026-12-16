@@ -60,7 +60,7 @@ func _ready() -> void:
 	check(get_tree().current_scene.name == "Sandbox" and get_tree().current_scene is Level, "escena actual Sandbox (un Level)")
 	check(player() != null, "player en grupo 'player'")
 	check(DebugTools._has_player(), "DebugTools encontró al player")
-	check(get_tree().get_nodes_in_group("debug_spawn").size() == 10, "10 puntos de spawn")
+	check(get_tree().get_nodes_in_group("debug_spawn").size() == 11, "11 puntos de spawn")
 	check(get_tree().root.has_node("DebugTools"), "autoload DebugTools")
 	for n in ["DayCycleManager", "DeliveryManager", "GameManager", "DebugGeometry"]:
 		check(not get_tree().root.has_node(n), "sin autoload " + n)
@@ -114,7 +114,7 @@ func _ready() -> void:
 	print("== Parámetros en vivo + reinicio")
 	DebugTools._set_panel_open(true)
 	await frames(2)
-	check(DebugTools._spawn_grid.get_child_count() == 10, "panel lista 10 botones de teleport")
+	check(DebugTools._spawn_grid.get_child_count() == 11, "panel lista 11 botones de teleport")
 	check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE or DisplayServer.get_name() == "headless", "panel libera el mouse")
 	DebugTools._ranges["SKATE_MAX_FLAT_SPEED"].value = 12.5
 	check(is_equal_approx(player().SKATE_MAX_FLAT_SPEED, 12.5), "slider cambia SKATE_MAX_FLAT_SPEED en el player")

@@ -16,6 +16,10 @@
 [ext_resource type="PackedScene" path="res://levels/blocks/orbit_tower.tscn" id="17_tower"]
 [ext_resource type="PackedScene" path="res://levels/blocks/power_loop_arch.tscn" id="18_arch"]
 [ext_resource type="PackedScene" path="res://levels/blocks/grind_rail_long.tscn" id="19_rail_long"]
+[ext_resource type="PackedScene" path="res://levels/blocks/water.tscn" id="20_water"]
+[ext_resource type="PackedScene" path="res://levels/blocks/grass.tscn" id="21_grass"]
+[ext_resource type="PackedScene" path="res://levels/blocks/rubble.tscn" id="22_rubble"]
+[ext_resource type="PackedScene" path="res://levels/blocks/block.tscn" id="23_block"]
 
 [sub_resource type="Sky" id="Sky_48ne7"]
 sky_material = ExtResource("15_sky")
@@ -301,6 +305,33 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30, 0.48, -85)
 [node name="GrindRailLong" parent="TestBlocks" instance=ExtResource("19_rail_long")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60, 0.48, 30)
 
+[node name="Grounds" type="Node3D" parent="TestBlocks"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 85, 0.48, -20)
+
+[node name="Water" parent="TestBlocks/Grounds" instance=ExtResource("20_water")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0.075, 0)
+size = Vector3(6, 0.15, 10)
+
+[node name="Stone1" parent="TestBlocks/Grounds" instance=ExtResource("23_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0.15, 3.5)
+size = Vector3(1.5, 0.3, 1.5)
+
+[node name="Stone2" parent="TestBlocks/Grounds" instance=ExtResource("23_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0.15, 0)
+size = Vector3(1.5, 0.3, 1.5)
+
+[node name="Stone3" parent="TestBlocks/Grounds" instance=ExtResource("23_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0.15, -3.5)
+size = Vector3(1.5, 0.3, 1.5)
+
+[node name="Grass" parent="TestBlocks/Grounds" instance=ExtResource("21_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.075, 0)
+size = Vector3(6, 0.15, 10)
+
+[node name="Rubble" parent="TestBlocks/Grounds" instance=ExtResource("22_rubble")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0.075, 0)
+size = Vector3(6, 0.15, 10)
+
 [node name="DebugSpawns" type="Node3D" parent="." unique_id=712136463]
 
 [node name="1_Inicio" type="Marker3D" parent="DebugSpawns" unique_id=2010247155 groups=["debug_spawn"]]
@@ -332,3 +363,6 @@ transform = Transform3D(0.92, 0, 0.393, 0, 1, 0, -0.393, 0, 0.92, -26, 0.6, -25)
 
 [node name="10_Rail_largo" type="Marker3D" parent="DebugSpawns" groups=["debug_spawn"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60, 0.58, 44.5)
+
+[node name="11_Terrenos" type="Marker3D" parent="DebugSpawns" groups=["debug_spawn"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 85, 0.58, -5)

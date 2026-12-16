@@ -31,7 +31,7 @@ func sm_input(event: InputEvent) -> void:
 			return
 	
 	if player_owner.action_just_pressed("mount"):
-		if not player_owner.has_board_equipped:
+		if not player_owner.can_mount():
 			return
 		state_machine.transition_to("SkateBoarding")
 	

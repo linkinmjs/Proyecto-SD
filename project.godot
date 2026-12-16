@@ -267,6 +267,7 @@ locale/translations=PackedStringArray("res://localization/translations.es.transl
 3d_physics/layer_4="vert"
 3d_physics/layer_5="wallride"
 3d_physics/layer_6="interactable"
+3d_physics/layer_7="ground"
 3d_physics/layer_8="terrain"
 
 [physics]

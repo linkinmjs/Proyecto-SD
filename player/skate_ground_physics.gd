@@ -89,8 +89,10 @@ func step(delta: float, p: Params) -> Dictionary:
 	var rt := pl.head.global_transform.basis.x.slide(n)
 	rt = rt.normalized() if rt.length() > 0.001 else Vector3.ZERO
 
-	var throttle := pl.input_axis("down", "up")
-	var steer := pl.input_axis("left", "right")
+	# Con las ruedas clavadas en agua, pasto o escombros no se empuja ni se dobla (ver GroundEffects)
+	var stuck := pl.ground_effects.stops_board()
+	var throttle := 0.0 if stuck else pl.input_axis("down", "up")
+	var steer := 0.0 if stuck else pl.input_axis("left", "right")
 
 	# --- 0. Pendiente: subir baja el techo y el empuje; bajar sube el techo ---
 	var slope_sin := sin(deg_to_rad(angle)) if downhill != Vector3.ZERO else 0.0
@@ -162,6 +164,7 @@ func step(delta: float, p: Params) -> Dictionary:
 			var on_slope := smoothstep(SLOPE_FRICTION_START_DEG, SLOPE_FRICTION_FULL_DEG, angle) * plain
 			base_friction = lerpf(p.friction, p.slope_friction, on_slope)
 		var friction := base_friction * lerpf(1.0, marked_factor, maxf(w, pl.vert_flag_weight))
+		friction = maxf(friction, pl.ground_effects.brake())
 		# Quieto sobre una pendiente, si la fricción le gana a la gravedad la tabla no se mueve
 		v_t = v_t.move_toward(Vector3.ZERO, friction * delta)
 
@@ -214,5 +217,8 @@ func step(delta: float, p: Params) -> Dictionary:
 	var fall := pl.check_collision_fall(pre_vel)
 	if not fall["fell"]:
 		pl.update_skate_surface_alignment(delta)
-		pl.update_rolling_sound(delta)
+		if stuck:
+			pl.stop_rolling_sound()
+		else:
+			pl.update_rolling_sound(delta)
 	return fall

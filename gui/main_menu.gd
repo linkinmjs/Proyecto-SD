@@ -1,14 +1,13 @@
 extends MenuScreen
-## Start screen of the game. For now the only way to play is the sandbox.
+## Start screen of the game. "Play" opens the level select.
 
 
-const SANDBOX_SCENE := "res://levels/sandbox/sandbox.tscn"
-
+var packed_level_menu := preload("res://gui/level_menu.tscn")
 var packed_quad_settings_menu := preload("res://gui/quad_settings_menu.tscn")
 var packed_options_menu := preload("res://gui/options_menu/options_menu.tscn")
 var packed_help_page := preload("res://gui/help_page.tscn")
 
-@onready var button_sandbox := %ButtonSandbox as Button
+@onready var button_play := %ButtonPlay as Button
 @onready var button_quad := %ButtonQuad as Button
 @onready var button_options := %ButtonOptions as Button
 @onready var button_help := %ButtonHelp as Button
@@ -18,9 +17,9 @@ var packed_help_page := preload("res://gui/help_page.tscn")
 
 func _ready() -> void:
 	allow_back = false
-	initial_focus = button_sandbox
+	initial_focus = button_play
 	super()
-	var _discard := button_sandbox.pressed.connect(_on_sandbox_pressed)
+	var _discard := button_play.pressed.connect(_on_play_pressed)
 	_discard = button_quad.pressed.connect(_on_quad_settings_pressed)
 	_discard = button_options.pressed.connect(_on_options_pressed)
 	_discard = button_help.pressed.connect(_on_help_pressed)
@@ -36,8 +35,8 @@ func _ready() -> void:
 	Global.startup_errors.clear()
 
 
-func _on_sandbox_pressed() -> void:
-	SceneTransition.change_scene(SANDBOX_SCENE, true)
+func _on_play_pressed() -> void:
+	open_submenu(packed_level_menu, menu_container)
 
 
 func _on_quad_settings_pressed() -> void:

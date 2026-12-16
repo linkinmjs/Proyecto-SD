@@ -229,6 +229,7 @@ func _run() -> void:
 	await _mark_and_hole()
 	await _measures()
 	await _scale()
+	await _ground()
 	await _light()
 	await _save()
 
@@ -268,7 +269,8 @@ func _create() -> void:
 	await undo_once()
 	check(last() == block, "Ctrl+Z la saca")
 	var view_size := holder.size
-	for kind: Array in [["Rampa", "Ramp"], ["Quarter pipe", "QuarterPipe"], ["Half-pipe", "HalfPipe"], ["Riel", "GrindRail"]]:
+	for kind: Array in [["Rampa", "Ramp"], ["Quarter pipe", "QuarterPipe"], ["Half-pipe", "HalfPipe"], ["Riel", "GrindRail"],
+			["Agua", "GroundPatch"], ["Pasto", "GroundPatch"], ["Escombros", "GroundPatch"]]:
 		await pick(kind[0])
 		await click(at)
 		var piece := last()
@@ -444,6 +446,40 @@ func _scale() -> void:
 	await undo_once()
 
 
+func _ground() -> void:
+	print("== 5. Terrenos")
+	var block := blocks().get_child(0) as Block
+	var at := block.global_position + Vector3(0, -block.size.y * 0.5, 7)
+	await pick("Pasto")
+	await click(at)
+	var ground := last() as GroundPatch
+	check(ground != null and ground.type == Ground.Type.GRASS and ground.owner == scene(), "un clic pone la capa de pasto")
+	if ground == null:
+		return
+	check(absf(ground.global_position.y - ground.size.y * 0.5) < 0.001, "apoyada en el piso")
+	await shot("panel6")
+	field("Largo").value = 9.0
+	await wait(4)
+	check(is_equal_approx(ground.size.z, 9.0), "con sus medidas en el panel")
+	await undo_once()
+	var old := ground.size
+	var before := ground.transform
+	var undo := get_undo_redo()
+	undo.create_action("Escalar", UndoRedo.MERGE_DISABLE, ground)
+	undo.add_do_property(ground, &"transform", Transform3D(before.basis * Basis.from_scale(Vector3(2, 1, 1.5)), before.origin))
+	undo.add_undo_property(ground, &"transform", before)
+	undo.commit_action()
+	await wait(6)
+	check(ground.scale.is_equal_approx(Vector3.ONE) and ground.size.is_equal_approx(old * Vector3(2, 1, 1.5)), "y la herramienta de escala también la estira (%s)" % ground.size)
+	await undo_once()
+	await pick("Bloque")
+	await click(at)
+	var stone := last() as Block
+	check(stone != null and absf(stone.global_position.y - stone.size.y * 0.5) < 0.001, "una pieza encima se apoya en el piso, no en la capa")
+	await undo_once()
+	await undo_once()
+
+
 ## Qué parte de la vista 3D está quemada (blanca), de 0 a 1.
 func _burnt() -> float:
 	var image := (holder.get_child(0) as SubViewport).get_texture().get_image()
@@ -465,7 +501,7 @@ func _worst_burnt(frames: int) -> float:
 
 
 func _light() -> void:
-	print("== 5. Sin destellos")
+	print("== 6. Sin destellos")
 	var window := root as Window
 	var full := window.size
 	var normal := _burnt()
@@ -500,7 +536,7 @@ func _light() -> void:
 
 
 func _save() -> void:
-	print("== 6. Guardar")
+	print("== 7. Guardar")
 	check(EditorInterface.save_scene() == OK, "guarda")
 	await wait(10)
 	var saved := FileAccess.get_file_as_string(SCENE)

@@ -5,7 +5,7 @@ Probes que corren el juego sin ventana (`godot --headless`) sobre una copia temp
 ```bash
 # desde la raíz del proyecto (GODOT_BIN apunta al ejecutable de consola de Godot 4.7)
 GODOT_BIN="C:/Users/Mauri/Godot/Godot_4.7/Godot_v4.7-stable_win64_console.exe" \
-  tests/run_headless.sh tests/suite.gd tests/halfpipe.gd tests/grind.gd tests/wallride.gd tests/landing.gd tests/camera.gd tests/regressions.gd tests/slopes.gd tests/interaction.gd tests/participants.gd tests/calibracion.gd tests/tricks.gd tests/maneuvers.gd tests/drone_signal.gd tests/blocks.gd
+  tests/run_headless.sh tests/suite.gd tests/halfpipe.gd tests/grind.gd tests/wallride.gd tests/landing.gd tests/camera.gd tests/regressions.gd tests/slopes.gd tests/interaction.gd tests/participants.gd tests/calibracion.gd tests/tricks.gd tests/maneuvers.gd tests/drone_signal.gd tests/blocks.gd tests/ground.gd tests/level_menu.gd
 ```
 
 | Probe | Qué verifica |
@@ -25,6 +25,8 @@ GODOT_BIN="C:/Users/Mauri/Godot/Godot_4.7/Godot_v4.7-stable_win64_console.exe" \
 | `maneuvers.gd` | Maniobras del dron con trayectorias armadas a mano (las que tiene que reconocer y las que no: medio flip, curva con la nariz adelante, caer nivelado, correcciones al azar) y con el dron volando con los sticks simulados: flips, roll, giro de yaw y power loop. La cadena del dron se pierde al chocar y se cobra al desarmar, y el HUD suma las dos. |
 | `drone_signal.gd` | Contorno del dron: solo en la vista del jugador y con el dron lejos, aparece de a poco, no está en la vista del dron ni con el dron guardado. Video análogo: solo en la vista del dron, señal entera hasta `clear_range`, perdida desde `lost_range`, ráfagas espaciadas cerca y mucho más seguidas lejos. La patineta suelta lleva el mismo contorno y parpadea. |
 | `blocks.gd` | Piezas para bocetar niveles: en una misma caja se patina solo la cara marcada, también girada; grind y slide solo en los bordes marcados, y si el borde desaparece a mitad de un grind se sigue en el aire; la rampa tiene el ángulo que dice la caja y se sube a pie y en skate; el quarter pipe se entra desde el piso, se vuelve, se sale por el labio y se grindea el coping; un hueco se atraviesa; el dron se apoya y choca; la escena guarda solo lo configurado; el nivel base arranca. |
+| `ground.gd` | Terrenos donde no se patina (agua, pasto, escombros): a pie se cruzan más lento, también a los saltos; en patineta se frena con su inercia, se guarda sola sin caerse y no se puede sacar hasta salir; empujar, saltar o agacharse no lo evita; una franja corta se pasa con velocidad; lo que sobresale queda seco; se saltan y se grindea un riel por encima; acompañan una rampa; la escena guarda solo el tipo y el tamaño; y cada capa se exporta a glTF como una sola malla. |
+| `level_menu.gd` | Selector de niveles: el catálogo encuentra solo cada `levels/<nombre>/<nombre>.tscn` y deja afuera las demás carpetas, en orden natural y con el sandbox al final; los nombres con y sin traducción; «Jugar» abre el selector, con un botón por nivel y el foco en el último jugado; «Volver» regresa al menú y elegir uno arranca la carga. |
 | `speed_trace.gd` | Escribe la velocidad por tick en escenarios fijos (`trace_out.txt` en la copia; el runner imprime la ruta). Guardar la salida antes de un cambio de física y compararla después: en plano debe ser idéntica tick a tick. |
 
 Cada probe termina con `RESULTADO ... (N fallas)` y el proceso sale con ese código. La carpeta tiene `.gdignore`: Godot no la importa; el runner copia el probe a la raíz de la copia temporal y lo registra como autoload después de `DebugTools`.
@@ -48,7 +50,7 @@ GODOT_BIN="C:/Users/Mauri/Godot/Godot_4.7/Godot_v4.7-stable_win64_console.exe" \
 
 | Prueba | Qué verifica |
 |---|---|
-| `pieces_panel.gd` | El panel de piezas (`addons/level_pieces/`): poner cada pieza con un clic, apoyada en el piso, encima de otra o contra una pared; marcar una cara y un borde; abrir un hueco que se atraviesa; cambiar medidas, también de varias a la vez; que la herramienta de escala termine en medidas y la pieza en escala 1; deshacer cada paso; que la vista 3D no se queme al cambiar de tamaño ni al seleccionar una pieza; y que se guarde solo lo configurado. |
+| `pieces_panel.gd` | El panel de piezas (`addons/level_pieces/`): poner cada pieza con un clic, apoyada en el piso, encima de otra o contra una pared; marcar una cara y un borde; abrir un hueco que se atraviesa; cambiar medidas, también de varias a la vez; que la herramienta de escala termine en medidas y la pieza en escala 1; los terrenos, con las mismas herramientas; deshacer cada paso; que la vista 3D no se queme al cambiar de tamaño ni al seleccionar una pieza; y que se guarde solo lo configurado. |
 
 Necesitan una ventana: el editor se abre fuera de la pantalla durante medio minuto y puede quedarse con el foco. Con `SHOTS=<carpeta>` guardan capturas. La prueba es un `EditorPlugin` que el runner suma a la copia; antes de abrir el editor comprueba que compile, porque si no Godot muestra un cartel y se queda esperando.
 

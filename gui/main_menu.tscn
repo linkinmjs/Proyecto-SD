@@ -40,11 +40,11 @@ layout_mode = 2
 size_flags_horizontal = 0
 theme_override_constants/separation = 6
 
-[node name="ButtonSandbox" type="Button" parent="MenuColumn/Buttons"]
+[node name="ButtonPlay" type="Button" parent="MenuColumn/Buttons"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"MenuItemButton"
-text = "MENU_SANDBOX"
+text = "MENU_PLAY"
 alignment = 0
 
 [node name="ButtonQuad" type="Button" parent="MenuColumn/Buttons"]
