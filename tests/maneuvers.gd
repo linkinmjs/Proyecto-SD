@@ -168,8 +168,8 @@ func take_off(height: float, velocity := Vector3.ZERO) -> void:
 	drone.linear_velocity = velocity
 	sticks(0.4)
 	await frames(10)
-	# La teletransportación se lee como un golpe: la cadena arranca vacía
-	drone.trick_chain.drop()
+	# La teletransportación se lee como un golpe: la línea arranca vacía
+	drone.trick_feed.clear()
 	seen.clear()
 
 
@@ -177,10 +177,7 @@ func test_flight() -> void:
 	print("== 6. El dron volando")
 	var live := drone.get_node("ManeuverDetector") as ManeuverDetector
 	live.maneuver_detected.connect(func(m: Trick) -> void: seen.append(String(m.id)))
-	var chain := drone.trick_chain
-	var log: Array = []
-	chain.banked.connect(func(points: int, count: int) -> void: log.append(["banked", points, count]))
-	chain.lost.connect(func(points: int, count: int) -> void: log.append(["lost", points, count]))
+	var feed := drone.trick_feed
 
 	# Al rate por defecto (300°/s) una vuelta tarda 1,2 s
 	for case: Array in [["back_flip", 1.0, 0.0, 0.0], ["front_flip", -1.0, 0.0, 0.0], ["roll", 0.0, 1.0, 0.0], ["roll", 0.0, -1.0, 0.0], ["yaw_spin", 0.0, 0.0, 1.0]]:
@@ -203,36 +200,49 @@ func test_flight() -> void:
 			break
 	check(seen == Array(["power_loop"], TYPE_STRING, "", null), "power loop con los sticks, %.1f m de alto (%s)" % [high - low, seen])
 
-	print("== 7. Cadena del dron")
+	print("== 7. La línea del dron")
+	# Con una ventana larga: así lo único que la puede vaciar es un choque
+	var window := feed.window
+	feed.window = 30.0
 	await take_off(60.0)
-	log.clear()
 	for i in 2:
 		sticks(0.4, 0.0, 1.0)
 		await frames(76)
 		sticks(0.4)
 		await frames(20)
-	check(chain.entries.size() == 2 and chain.get_points() == 350, "dos rolls encadenados = 175 x 2 (%d)" % chain.get_points())
+	var ids := feed.entries.map(func(e: TrickFeed.Entry) -> String: return String(e.trick.id))
+	check(ids == ["roll", "roll"], "dos rolls seguidos (%s)" % [ids])
 	sticks(0.0)
 	for i in ticks(600):
 		await get_tree().physics_frame
-		if not chain.is_open():
+		if not feed.is_open():
 			break
-	check(log == [["lost", 350, 2]], "chocar contra el piso la pierde (%s)" % [log])
+	await frames(4)
+	check(not feed.is_open() and drone.recharge.is_running(), "estrellarse contra el piso lo rompe y la vacía")
+	drone.recharge.stop()
+	drone.deploy(Transform3D(Basis.IDENTITY, BASE))
 	await take_off(60.0)
-	log.clear()
 	sticks(0.4, 0.0, 1.0)
 	await frames(76)
 	sticks(0.4)
 	await frames(10)
 	drone.flight_controller._on_disarm_input()
-	check(log == [["banked", 100, 1]], "desarmar la cobra (%s)" % [log])
+	check(feed.entries.size() == 1, "desarmar no la vacía (%d)" % feed.entries.size())
 	sticks(0.0)
-	await frames(200)
-	check(log.size() == 1, "y desarmado ya no pasa nada (%s)" % [log])
+	await frames(120)
+	check(feed.entries.size() == 1, "y desarmado, caer no la toca (%d)" % feed.entries.size())
+	feed.window = window
+	feed.clear()
 
-	print("== 8. El HUD de puntos")
+	print("== 8. El HUD de trucos")
 	var rig := (get_tree().current_scene as Level).local_rig
-	check(rig.trick_hud != null and rig.trick_hud._score == rig.player.trick_chain.total + chain.total and chain.total >= 100,
-			"el total suma las dos cadenas (%d)" % rig.trick_hud._score)
+	var hud := rig.trick_hud
+	feed.add(DroneManeuvers.ORBIT)
+	await get_tree().process_frame
+	check(hud != null and hud._block.visible and hud._names_last.text == tr("MANEUVER_ORBIT"),
+			"muestra la línea del dron (%s)" % hud._names_last.text)
+	feed.clear()
+	await frames(50)
+	check(not hud._block.visible, "y cuando se vacía no queda nada")
 	for action: String in STICKS:
 		Input.action_release(action)

@@ -6,13 +6,13 @@
 [ext_resource type="PackedScene" uid="uid://dmh4b4js6orhx" path="res://drone/mode_led.tscn" id="4"]
 [ext_resource type="PackedScene" uid="uid://bvqmyftvv13w6" path="res://drone/parts/propellers/propeller1.tscn" id="5"]
 [ext_resource type="PackedScene" uid="uid://bgtdc8niopper" path="res://assets/drone/parts/motors/motor1/Motor1.glb" id="7"]
-[ext_resource type="Script" path="res://core/tricks/trick_chain.gd" id="8_chain"]
+[ext_resource type="Script" path="res://core/tricks/trick_feed.gd" id="8_feed"]
 [ext_resource type="Script" path="res://drone/maneuvers/maneuver_detector.gd" id="9_maneuvers"]
 [ext_resource type="Script" path="res://core/outline.gd" id="10_outline"]
 
 [node name="Drone1" type="RigidBody3D" unique_id=45964212]
 collision_layer = 2
-collision_mask = 129
+collision_mask = 385
 mass = 0.7
 custom_integrator = true
 continuous_cd = true
@@ -22,14 +22,14 @@ projected_area = Vector3(0.0128, 0.0135, 0.0058)
 [node name="FlightController" type="Node3D" parent="." unique_id=1574393020]
 script = ExtResource("2_3q72h")
 
-[node name="TrickChain" type="Node" parent="."]
-script = ExtResource("8_chain")
+[node name="TrickFeed" type="Node" parent="."]
+script = ExtResource("8_feed")
 window = 4.0
 
-[node name="ManeuverDetector" type="Node" parent="." node_paths=PackedStringArray("drone", "chain")]
+[node name="ManeuverDetector" type="Node" parent="." node_paths=PackedStringArray("drone", "feed")]
 script = ExtResource("9_maneuvers")
 drone = NodePath("..")
-chain = NodePath("../TrickChain")
+feed = NodePath("../TrickFeed")
 
 [node name="LEDMode" parent="." unique_id=386680388 instance=ExtResource("4")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.015, 0.045)

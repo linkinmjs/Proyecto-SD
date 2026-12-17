@@ -1,9 +1,9 @@
 shader_type spatial;
-// El borde de una PlayZone: una cortina de rayas en diagonal que aparece cerca del jugador.
+// El borde de un AreaRect: una cortina de rayas en diagonal que aparece cerca del jugador.
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 
 uniform vec3 line_color : source_color = vec3(0.9, 0.67, 0.36);
-// Entero en el editor y mientras el jugador está afuera
+// Entero en el editor y cuando el área lo pide (una PlayZone, mientras el jugador está afuera)
 uniform bool always_visible = false;
 uniform vec3 player_position;
 // A qué distancia del jugador empieza a verse y a cuál se ve del todo (m)

@@ -35,6 +35,11 @@ const TUNABLES := {
 		["RUBBLE_FOOT_SPEED", 0.1, 1.0, 0.05],
 		["RUBBLE_BRAKE", 0.0, 60.0, 1.0],
 	],
+	"Piedras": [
+		["STONE_SPEED", 5.0, 50.0, 0.5],
+		["STONE_AIM_RANGE", 0.0, 50.0, 1.0],
+		["STONE_COOLDOWN", 0.0, 30.0, 0.5],
+	],
 	"Skate": [
 		["SKATE_MAX_FLAT_SPEED", 2.0, 30.0, 0.5],
 		["SKATE_MAX_SPRINT_SPEED", 2.0, 40.0, 0.5],
@@ -133,6 +138,7 @@ var _overrides: Dictionary = {}  # propiedad -> valor tocado en el panel
 var _ranges: Dictionary = {}     # propiedad -> HSlider
 var _mount_on_respawn: bool = true
 var _no_falls: bool = false
+var _invulnerable: bool = false
 var _syncing: bool = false
 
 var _hint: Label
@@ -236,6 +242,7 @@ func _on_player_ready(player: Player) -> void:
 			if _overrides.has(prop):
 				player.set(prop, _overrides[prop])
 	player.debug_disable_falls = _no_falls
+	player.debug_invulnerable = _invulnerable
 	_sync_ui_from_player()
 	if _panel.visible:
 		_rebuild_spawn_buttons()
@@ -307,6 +314,12 @@ func _on_reset_pressed() -> void:
 
 func _on_mount_toggled(on: bool) -> void:
 	_mount_on_respawn = on
+
+
+func _on_invulnerable_toggled(on: bool) -> void:
+	_invulnerable = on
+	if _has_player():
+		_player.debug_invulnerable = on
 
 
 func _on_no_falls_toggled(on: bool) -> void:
@@ -416,6 +429,7 @@ func _build_ui() -> void:
 	box.add_child(row)
 	box.add_child(_make_check("Reaparecer arriba de la patineta", _mount_on_respawn, _on_mount_toggled))
 	box.add_child(_make_check("Sin caídas (choques y trucos incompletos)", _no_falls, _on_no_falls_toggled))
+	box.add_child(_make_check("Invulnerable (enemigos y reloj)", _invulnerable, _on_invulnerable_toggled))
 	_time_scale_slider = _add_range_row(box, "Velocidad del juego", 0.05, 2.0, 0.05, _on_time_scale_changed)
 	_time_scale_slider.value = Engine.time_scale
 

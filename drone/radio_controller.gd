@@ -46,9 +46,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				elif Input.is_action_pressed(action) and (axis_value < bound_low or axis_value > bound_high):
 					Input.parse_input_event(simulate_action_event(action, false))
 	elif target.stowed:
-		# In the pilot's hands: it cannot be armed, recalled or change mode
+		# In the pilot's hands or recharging: it cannot be armed, given up or change mode
 		return
-	elif Input.is_action_just_pressed("respawn"):
+	# The event, not `Input.is_action_just_pressed()`: a switch of the radio left on counts as a
+	# button held down, and with it the action never becomes "just pressed" from the keyboard
+	elif event.is_action_pressed("respawn"):
 		reset_requested.emit()
 	elif event.is_action_pressed("cycle_flight_modes"):
 		mode_changed.emit()
@@ -57,11 +59,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			arm_input.emit()
 		else:
 			disarm_input.emit()
-	elif event.is_action("arm"):
-		if Input.is_action_just_pressed("arm"):
-			arm_input.emit()
-		elif Input.is_action_just_released("arm"):
-			disarm_input.emit()
+	elif event.is_action_pressed("arm"):
+		arm_input.emit()
+	elif event.is_action_released("arm"):
+		disarm_input.emit()
 
 
 func _physics_process(_delta: float) -> void:

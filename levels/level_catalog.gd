@@ -66,7 +66,7 @@ static func name_from_folder(id: String) -> String:
 	return text.left(1).to_upper() + text.substr(1)
 
 
-## Hoy están todos destrabados. Cuando se defina cómo se destraba un nivel (por puntos, por
+## Hoy están todos destrabados. Cuando se defina cómo se destraba un nivel (por ejemplo, por
 ## logros), se decide acá y en ningún otro lado.
 static func is_unlocked(_id: String) -> bool:
 	return true

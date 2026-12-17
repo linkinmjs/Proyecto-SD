@@ -127,13 +127,16 @@ func _floor_hole() -> void:
 		var how := "en patineta" if mount else "a pie"
 		await put(Vector3(0, 0.05, -10), mount)
 		await frames(90)
-		# Recién ahora: si no, la cadena se cobraría por tiempo durante la caída
-		pl.trick_chain.add(Trick.new(&"test", "TEST", 100))
+		# Con una ventana larga: así solo la vacía la vuelta, no el tiempo que dura la caída
+		var window := pl.trick_feed.window
+		pl.trick_feed.window = 60.0
+		pl.trick_feed.add(Trick.new(&"test", "TEST"))
 		var seconds := 1.5 + await until_back(4.0)
+		pl.trick_feed.window = window
 		print("  %s: vuelve a los %.2f s" % [how, seconds])
 		check(seconds < 4.0 and returns == [PlayerLimits.Reason.PIT], "%s cae por el hueco y vuelve" % how)
 		check(at_start() and pl.on_board == mount, "al punto de aparición, quieto y como estaba")
-		check(not pl.trick_chain.is_open() and pl.trick_chain.total == 0, "y pierde la cadena de trucos, sin cobrar la caída")
+		check(not pl.trick_feed.is_open(), "y se vacía la línea de trucos")
 		check(shade() > 0.9, "con la pantalla en negro")
 		await frames(60)
 		check(returns.size() == 1 and shade() < 0.01 and at_start(), "que se aclara, y se sigue jugando")

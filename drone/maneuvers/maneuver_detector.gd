@@ -1,7 +1,7 @@
 class_name ManeuverDetector
 extends Node
 ## Recognizes freestyle maneuvers from the motion of the drone alone (no stick input), and adds
-## them to its chain. A crash loses the chain; disarming cashes it in.
+## them to its feed. A crash clears the feed.
 ##
 ## Three independent trackers look at every physics tick:
 ## - Inversion: from upright to upside down and back. Which axis did each half tells flips,
@@ -25,6 +25,11 @@ const POWER_LOOP_MIN_RISE := 2.5
 const POWER_LOOP_MIN_DROP := 1.5
 ## Height a split-S loses or an Immelmann gains
 const HALF_LOOP_MIN_HEIGHT := 2.0
+
+## A flip or a roll dodges bullets and explosions while it turns at least this fast past the
+## point where it stops being upright, and for a moment after
+const EVADE_MIN_RATE := deg_to_rad(150.0)
+const EVADE_GRACE := 0.25
 
 const SPIN_MIN_RATE := deg_to_rad(90.0)
 const SPIN_MAX_PAUSE := 0.25
@@ -51,7 +56,7 @@ const DIVE_MAX_PAUSE := 0.2
 const CRASH_DELTA_V := 3.0
 
 @export var drone: Drone
-@export var chain: TrickChain
+@export var feed: TrickFeed
 
 var _has_previous := false
 var _previous_basis := Basis.IDENTITY
@@ -65,6 +70,8 @@ var _lowest_up := 1.0
 var _inversion_time := 0.0
 var _start_height := 0.0
 var _top_height := 0.0
+
+var _evade_left := 0.0
 
 # Yaw spin in progress
 var _spin := 0.0
@@ -107,20 +114,18 @@ func _physics_process(delta: float) -> void:
 		reset()
 	elif velocity.distance_to(_last_velocity) > CRASH_DELTA_V:
 		reset()
-		if chain:
-			chain.drop()
+		if feed:
+			feed.clear()
 	elif mode is FlightModeTurtle or mode is FlightModeRecover:
 		reset()
 	else:
 		track(drone.global_transform.orthonormalized(), velocity, delta)
 	_last_velocity = velocity
-	if chain:
-		# Halfway through a maneuver the chain waits for it
-		chain.held = _inverting or _diving
 
 
 ## Feeds one tick of motion. Separate from `_physics_process` so that any path can be fed.
 func track(xform: Transform3D, velocity: Vector3, delta: float) -> void:
+	_evade_left = maxf(_evade_left - delta, 0.0)
 	if _has_previous:
 		var turn := _rotation_vector(_previous_basis.transposed() * xform.basis)
 		_track_path(xform, velocity, delta)
@@ -131,10 +136,16 @@ func track(xform: Transform3D, velocity: Vector3, delta: float) -> void:
 	_has_previous = true
 
 
+## Whether it is in the middle of a flip or a roll: the moment when nothing can hit it.
+func is_evading() -> bool:
+	return _evade_left > 0.0
+
+
 ## Forgets everything in progress.
 func reset() -> void:
 	_has_previous = false
 	_inverting = false
+	_evade_left = 0.0
 	_diving = false
 	_reset_spin()
 	_reset_path()
@@ -142,14 +153,12 @@ func reset() -> void:
 
 func _detected(maneuver: Trick) -> void:
 	maneuver_detected.emit(maneuver)
-	if chain:
-		var _entry := chain.add(maneuver)
+	if feed:
+		var _entry := feed.add(maneuver)
 
 
 func _on_disarmed() -> void:
 	reset()
-	if chain:
-		chain.bank()
 
 
 ## Rotation as axis * angle (radians), in the drone's axes: x nose up, y nose left, z roll left.
@@ -178,6 +187,8 @@ func _track_inversion(xform: Transform3D, turn: Vector3, delta: float) -> void:
 		return
 	_turned += turn
 	_inversion_time += delta
+	if Vector2(turn.x, turn.z).length() >= EVADE_MIN_RATE * delta:
+		_evade_left = EVADE_GRACE
 	_top_height = maxf(_top_height, height)
 	if up < _lowest_up:
 		_lowest_up = up

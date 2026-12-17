@@ -1,12 +1,12 @@
 class_name SkateTrickDetector
 extends Node
-## Reconoce los trucos del jugador mirando sus estados y señales, y los suma a su cadena.
+## Reconoce los trucos del jugador mirando sus estados y señales, y los suma a su línea.
 ##
 ## - Trucos de aire (kickflip, etc.): al terminar el giro de la tabla.
 ## - Ollie y big air: al aterrizar, según cómo salió y cuánto voló.
-## - Grind (50-50, boardslide) y wallride: al empezar, y suman mientras duran.
+## - Grind (50-50, boardslide) y wallride: al empezar, y cuentan sus segundos mientras duran.
 ##
-## Caerse pierde la cadena; bajarse de la patineta la cobra.
+## Caerse vacía la línea.
 
 ## Menos que esto en el aire es un saltito, no un ollie
 const OLLIE_MIN_AIR := 0.25
@@ -18,7 +18,7 @@ const WALLRIDE_MIN_TIME := 0.2
 const WALLRIDE_GAP := 0.2
 
 @export var player: Player
-@export var chain: TrickChain
+@export var feed: TrickFeed
 
 var _airborne := false
 var _air_time := 0.0
@@ -26,8 +26,8 @@ var _air_time := 0.0
 var _popped := false
 var _flipped := false
 var _left_grind := false
-var _grind: TrickChain.Entry = null
-var _wallride: TrickChain.Entry = null
+var _grind: TrickFeed.Entry = null
+var _wallride: TrickFeed.Entry = null
 var _wall_time := 0.0
 var _wall_gap := 0.0
 
@@ -44,9 +44,8 @@ func _physics_process(delta: float) -> void:
 	if _airborne:
 		_air_time += delta
 	if _grind != null:
-		chain.sustain(_grind, delta)
+		feed.sustain(_grind, delta)
 	_update_wallride(delta)
-	chain.held = _airborne
 
 
 func _update_wallride(delta: float) -> void:
@@ -54,9 +53,9 @@ func _update_wallride(delta: float) -> void:
 		_wall_gap = 0.0
 		_wall_time += delta
 		if _wallride != null:
-			chain.sustain(_wallride, delta)
+			feed.sustain(_wallride, delta)
 		elif _wall_time >= WALLRIDE_MIN_TIME:
-			_wallride = chain.add(SkateTricks.WALLRIDE)
+			_wallride = feed.add(SkateTricks.WALLRIDE)
 	elif _wall_time > 0.0:
 		_wall_gap += delta
 		if _wall_gap > WALLRIDE_GAP:
@@ -70,12 +69,12 @@ func _on_jumped() -> void:
 
 func _on_flip_finished(flip: SkateTricks.Flip) -> void:
 	_flipped = true
-	chain.add(flip)
+	feed.add(flip)
 
 
 func _on_grind_started(_rail: GrindRail) -> void:
 	_end_air()
-	_grind = chain.add(SkateTricks.BOARDSLIDE if player.grind_sideways else SkateTricks.FIFTY_FIFTY)
+	_grind = feed.add(SkateTricks.BOARDSLIDE if player.grind_sideways else SkateTricks.FIFTY_FIFTY)
 
 
 func _on_grind_ended() -> void:
@@ -94,15 +93,13 @@ func _on_state_changed(state: String) -> void:
 				_popped = false
 		"Fallen":
 			_end_air()
-			chain.drop()
+			feed.clear()
 		"Grind":
 			pass   # lo maneja grind_started
 		_:
 			if player.on_board and _airborne:
 				_land()
 			_end_air()
-			if state in ["Idle", "Walk", "Sprint"]:
-				chain.bank()
 	_left_grind = false
 
 
@@ -111,9 +108,9 @@ func _land() -> void:
 	if player.wallride_active:
 		return
 	if _air_time >= BIG_AIR_MIN_AIR:
-		chain.add(SkateTricks.BIG_AIR)
+		feed.add(SkateTricks.BIG_AIR)
 	elif _popped and not _flipped and _air_time >= OLLIE_MIN_AIR:
-		chain.add(SkateTricks.OLLIE)
+		feed.add(SkateTricks.OLLIE)
 
 
 func _end_air() -> void:

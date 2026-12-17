@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://levels/props/search_spot/search_spot.gd" id="1_script"]
+
+[node name="BodySpot" type="StaticBody3D"]
+collision_layer = 128
+collision_mask = 0
+script = ExtResource("1_script")
+look = 1
+orbit_radius = 6.0

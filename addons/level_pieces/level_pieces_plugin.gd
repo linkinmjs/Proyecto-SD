@@ -405,7 +405,8 @@ func _commit_new(action: String, node: Node3D, parent: Node) -> void:
 	undo.create_action(action, UndoRedo.MERGE_DISABLE, scene)
 	undo.add_do_method(parent, &"add_child", node, true)
 	undo.add_do_property(node, &"owner", scene)
-	if node is GrindRail:
+	# Las que tienen partes para mover a mano: los extremos del riel, el nido, de dónde sale el dron
+	if not node.find_children("*", "Marker3D").is_empty():
 		undo.add_do_method(scene, &"set_editable_instance", node, true)
 	undo.add_do_reference(node)
 	undo.add_undo_method(parent, &"remove_child", node)

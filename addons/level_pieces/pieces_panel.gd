@@ -37,6 +37,22 @@ const LIMITS: Array[Array] = [
 	["Zona", "res://levels/blocks/zone.tscn", "El que sale tiene unos segundos para volver"],
 	["Pozo", "res://levels/blocks/pit.tscn", "El que lo toca vuelve a empezar"],
 ]
+## Lo que hay que conseguir y lo que se acciona: [nombre, escena, ayuda]
+const GOALS: Array[Array] = [
+	["Memoria SD", "res://levels/props/sd_card/sd_card.tscn", "Se agarra con E. Para que cuente, el nivel lleva un nodo Mission"],
+	["Salida", "res://levels/blocks/extraction.tscn", "Por dónde se extrae: quedarse adentro con al menos una memoria"],
+	["Escombros SD", "res://levels/props/search_spot/rubble_spot.tscn", "Se revisan orbitándolos con el dron. `has_card`: si esconden una memoria"],
+	["Cuerpo", "res://levels/props/search_spot/body_spot.tscn", "Se revisa orbitándolo con el dron, como los escombros"],
+	["Blanco", "res://levels/props/stone_switch/stone_switch.tscn", "Se acciona de una pedrada. En `opens` va lo que abre"],
+	["Compuerta", "res://levels/blocks/gate.tscn", "Un bloque que se hunde cuando un Blanco la acciona"],
+]
+## Lo que mata: [nombre, escena, ayuda]
+const DANGERS: Array[Array] = [
+	["Francotirador", "res://enemies/sniper_zone.tscn", "La zona que cubre. Tira desde su nodo Nest"],
+	["Cámara", "res://enemies/security_camera.tscn", "Si ve al jugador, manda un dron bomba desde su nodo DroneSpawn"],
+	["Dron bomba", "res://enemies/bomb_drone.tscn", "Vigila quieto y persigue al que ve"],
+	["Dron bebé", "res://enemies/lure_drone.tscn", "Llora para atraer y explota si se le acercan"],
+]
 const COLORS: Dictionary[Surface.Type, Color] = {
 	Surface.Type.PLAIN: Color("#C2C2C2"),
 	Surface.Type.WALLRIDE: Color("#D5002E"),
@@ -116,6 +132,16 @@ func _ready() -> void:
 	var limits := _add_grid(column)
 	for limit in LIMITS:
 		_add_tool(limits, limit[0], Tool.ADD, limit[1], limit[2])
+
+	_add_title(column, "Objetivo")
+	var goals := _add_grid(column)
+	for goal in GOALS:
+		_add_tool(goals, goal[0], Tool.ADD, goal[1], goal[2])
+
+	_add_title(column, "Peligros")
+	var dangers := _add_grid(column)
+	for danger in DANGERS:
+		_add_tool(dangers, danger[0], Tool.ADD, danger[1], danger[2])
 
 	_add_title(column, "Marcar")
 	var marks := _add_grid(column)

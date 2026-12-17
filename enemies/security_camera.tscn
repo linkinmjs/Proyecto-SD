@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://enemies/security_camera.gd" id="1_script"]
+
+[node name="SecurityCamera" type="StaticBody3D"]
+collision_layer = 256
+collision_mask = 0
+script = ExtResource("1_script")
+
+[node name="DroneSpawn" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 1)

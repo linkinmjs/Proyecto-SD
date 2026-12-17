@@ -20,6 +20,9 @@ enum View {PLAYER, DRONE}
 ## se ve entero. Más cerca el dron se encuentra solo.
 @export var outline_from := 5.0
 @export var outline_full := 8.0
+## Un dron que se cayó a esta profundidad por debajo del punto de aparición se da por perdido (m)
+const DRONE_LOST_DEPTH := 100.0
+const DRONE_READY := preload("res://assets/audio/game/item_ready.wav")
 
 var view := View.PLAYER
 
@@ -29,10 +32,14 @@ var view := View.PLAYER
 ## La señal de video: ensucia la vista del dron según lo lejos que esté de su piloto
 @onready var analog_video := $AnalogVideo as AnalogVideo
 @onready var radio := $RadioController as RadioController
-## Los puntos en pantalla; solo lo tiene el participante local
+## Los trucos en pantalla; solo lo tiene el participante local
 var trick_hud: TrickHud = null
 ## Los pozos y la zona de juego; también solo del local
 var limits: PlayerLimits = null
+## Quién lo tiene en la mira y qué está revisando el dron; solo del local
+var alert_hud: AlertHud = null
+## Patineta, dron y piedra, con lo que les falta para volver; solo del local
+var inventory_hud: InventoryHud = null
 ## Durante el calentamiento el contorno se dibuja siempre, para que su shader quede listo
 var _warming_up := false
 
@@ -45,10 +52,16 @@ func _ready() -> void:
 		trick_hud = TrickHud.new()
 		trick_hud.name = "TrickHud"
 		add_child(trick_hud)
-		trick_hud.watch(player.trick_chain)
-		trick_hud.watch(drone.trick_chain)
+		trick_hud.watch(player.trick_feed)
+		trick_hud.watch(drone.trick_feed)
 		limits = PlayerLimits.new(player)
 		add_child(limits)
+		alert_hud = AlertHud.new(player, drone)
+		add_child(alert_hud)
+		inventory_hud = InventoryHud.new()
+		inventory_hud.name = "InventoryHud"
+		add_child(inventory_hud)
+		var _discard := drone.stowed_changed.connect(_on_drone_stowed_changed)
 		set_view(View.PLAYER)
 	else:
 		_make_remote()
@@ -60,7 +73,17 @@ func is_local() -> bool:
 	return is_multiplayer_authority()
 
 
+func _physics_process(delta: float) -> void:
+	if drone.recharge.is_running():
+		drone.tick_recharge(delta)
+		if not drone.recharge.is_running():
+			Sfx.play(self, DRONE_READY)
+	elif not drone.stowed and drone.global_position.y < player.respawn_transform.origin.y - DRONE_LOST_DEPTH:
+		drone.break_down()
+
+
 func _process(_delta: float) -> void:
+	_update_inventory()
 	var distance := player.global_position.distance_to(drone.global_position)
 	analog_video.distance = distance
 	drone.outline.strength = 1.0 if _warming_up else outline_strength_at(distance)
@@ -69,7 +92,7 @@ func _process(_delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_local() or event.is_echo() or SceneTransition.is_busy():
 		return
-	if event.is_action_pressed(&"toggle_view"):
+	if event.is_action_pressed(&"toggle_view") and not player.dead:
 		get_viewport().set_input_as_handled()
 		toggle_view()
 
@@ -99,6 +122,34 @@ func set_view(new_view: View) -> void:
 	drone.hud.visible = on_drone
 	analog_video.set_active(on_drone)
 	view_changed.emit(view)
+
+
+## El dron salió del mundo: si se lo estaba mirando por la cámara, la pantalla vuelve al jugador.
+func _on_drone_stowed_changed(stowed: bool) -> void:
+	if stowed and view == View.DRONE:
+		set_view(View.PLAYER)
+
+
+func _update_inventory() -> void:
+	if inventory_hud == null:
+		return
+	var board := player.get_lost_board()
+	if board:
+		inventory_hud.show_item(InventoryHud.Item.BOARD, InventoryHud.State.COOLDOWN,
+				1.0 - board.time_left() / board.auto_return_timeout, board.time_left())
+	else:
+		inventory_hud.show_item(InventoryHud.Item.BOARD,
+				InventoryHud.State.IN_USE if player.on_board else InventoryHud.State.READY)
+	if drone.recharge.is_running():
+		inventory_hud.show_item(InventoryHud.Item.DRONE, InventoryHud.State.COOLDOWN,
+				drone.recharge.progress(), drone.recharge.time_left)
+	else:
+		inventory_hud.show_item(InventoryHud.Item.DRONE,
+				InventoryHud.State.READY if drone.stowed else InventoryHud.State.IN_USE)
+	var stone := player.stones.cooldown
+	inventory_hud.show_item(InventoryHud.Item.STONE,
+			InventoryHud.State.COOLDOWN if stone.is_running() else InventoryHud.State.READY,
+			stone.progress(), stone.time_left)
 
 
 ## Cuánto se marca el dron propio a esa distancia del jugador, de 0 a 1. Solo se marca desde
@@ -141,6 +192,7 @@ func _make_remote() -> void:
 	drone.hud.visible = false
 	# El contorno y la señal de video son para el piloto de ese dron, que no está acá
 	set_process(false)
+	set_physics_process(false)
 	analog_video.queue_free()
 	# Sin radio local nadie le escribe los sticks ni lo arma
 	radio.queue_free()

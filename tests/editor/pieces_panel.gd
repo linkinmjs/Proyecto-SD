@@ -1,18 +1,30 @@
 @tool
 # Panel de piezas del editor: crear, abrir huecos y marcar con clics en la vista 3D, cambiar
-# medidas, escalar con la herramienta de Godot, estirar una zona de juego, deshacer y guardar.
+# medidas, escalar con la herramienta de Godot, estirar una zona de juego, poner objetivos y
+# peligros, deshacer y guardar.
 # Correr con: tests/run_editor.sh tests/editor/pieces_panel.gd (ver tests/README.md)
 extends EditorPlugin
 
 const SCENE := "res://levels/_editor_test.tscn"
 const TEMPLATE := "res://levels/template/level_template.tscn"
 const PiecesPanel := preload("res://addons/level_pieces/pieces_panel.gd")
+const PieceShape := preload("res://addons/level_pieces/piece_shape.gd")
+## Las medidas que muestra el panel de los objetivos y peligros que se estiran; las demás son fijas
+const GOAL_MEASURES := {
+	"Salida": ["Ancho", "Largo"],
+	"Compuerta": ["Ancho", "Alto", "Largo"],
+	"Francotirador": ["Ancho", "Largo"],
+}
 
 var fails := 0
 var root: Viewport = null
 var holder: Control = null
 var camera: Camera3D = null
 var panel: PiecesPanel = null
+## Un objetivo o peligro de cada uno, que quedan para guardar (ver _goals y _save)
+var kept: Dictionary[String, Node3D] = {}
+## Dónde se dejó el nido del francotirador
+var nest_at := Vector3.INF
 
 
 func check(c: bool, m: String) -> void:
@@ -124,9 +136,25 @@ func field(text: String) -> SpinBox:
 	return null
 
 
-## Si el árbol de la escena le muestra el triángulo de aviso a ese nodo. El árbol se actualiza cada
-## medio segundo.
-func has_warning(node: Node) -> bool:
+## Los nombres de las medidas que muestra el panel.
+func shown_measures() -> Array:
+	var names := []
+	for box: SpinBox in panel.find_children("*", "SpinBox", true, false):
+		var label := (box.get_parent().get_child(0) as Label).text
+		if box.is_visible_in_tree() and label != "Grilla":
+			names.append(label)
+	return names
+
+
+func button(text: String) -> Button:
+	for b: Button in panel.find_children("*", "Button", true, false):
+		if b.text == text:
+			return b
+	return null
+
+
+## La fila de ese nodo en el árbol de la escena, o null. El árbol se actualiza cada medio segundo.
+func tree_item(node: Node) -> TreeItem:
 	await get_tree().create_timer(0.8).timeout
 	for tree: Tree in EditorInterface.get_base_control().find_children("*", "Tree", true, false):
 		var pending: Array[TreeItem] = []
@@ -136,10 +164,28 @@ func has_warning(node: Node) -> bool:
 			var item: TreeItem = pending.pop_back()
 			pending.append_array(item.get_children())
 			if item.get_metadata(0) is NodePath and item.get_metadata(0) == node.get_path():
-				for i in item.get_button_count(0):
-					if item.get_button(0, i) == EditorInterface.get_editor_theme().get_icon(&"NodeWarning", &"EditorIcons"):
-						return true
-	return false
+				return item
+	return null
+
+
+## El aviso que el árbol de la escena le muestra a ese nodo (el texto del triángulo), o "".
+func warning(node: Node) -> String:
+	var item: TreeItem = await tree_item(node)
+	if item:
+		for i in item.get_button_count(0):
+			if item.get_button(0, i) == EditorInterface.get_editor_theme().get_icon(&"NodeWarning", &"EditorIcons"):
+				var text := item.get_button_tooltip_text(0, i).strip_edges().replace("\n", " ")
+				return text if text else "(sin texto)"
+	return ""
+
+
+func has_warning(node: Node) -> bool:
+	return await warning(node) != ""
+
+
+## Si la pieza se apoya en el piso: la cara de abajo del lugar que ocupa, en y = 0.
+func on_floor(piece: Node3D) -> bool:
+	return absf((piece.global_transform * PieceShape.bounds(piece)).position.y) < 0.001
 
 
 func history() -> UndoRedo:
@@ -253,6 +299,7 @@ func _run() -> void:
 	await _round()
 	await _limits()
 	await _light()
+	await _goals()
 	await _save()
 
 	print("\nRESULTADO pieces_panel: %d fallas" % fails)
@@ -570,26 +617,7 @@ func _limits() -> void:
 	await click(at)
 	var zone := last() as PlayZone
 	check(zone != null and zone.owner == scene() and is_zero_approx(zone.global_position.y), "un clic pone la zona, a la altura del piso")
-	field("Ancho").value = 8.0
-	field("Largo").value = 6.0
-	await wait(4)
-	check(zone.size == Vector2(8, 6), "con sus medidas en el panel (%s)" % zone.size)
-	await shot("panel9")
-	# Los puntos rojos: se tira del de la derecha y la izquierda queda quieta
-	var left := zone.to_global(Vector3(-4, 0, 0))
-	await drag(to_screen(zone.to_global(Vector3(4, 0, 0))), to_screen(zone.to_global(Vector3(6, 0, 0))))
-	print("  estirada: ", zone.size, " en ", zone.position)
-	check(absf(zone.size.x - 10.0) < 0.3 and is_equal_approx(zone.size.y, 6.0), "se estira con los puntos rojos")
-	check(zone.to_global(Vector3(-zone.size.x * 0.5, 0, 0)).distance_to(left) < 0.01, "y el lado opuesto queda quieto")
-	await undo_once()
-	check(zone.size == Vector2(8, 6), "Ctrl+Z la vuelve")
-	var selection := EditorInterface.get_selection()
-	selection.clear()
-	await wait(4)
-	await click(zone.global_position)
-	check(not zone in selection.get_selected_nodes(), "un clic adentro no la elige: se puede trabajar en lo que encierra (%s)" % [selection.get_selected_nodes()])
-	await click(zone.to_global(Vector3(1.0, PlayZone.EDITOR_HEIGHT, 3.0)))
-	check(selection.get_selected_nodes() == [zone], "y un clic en la línea de arriba del borde, sí (%s)" % [selection.get_selected_nodes()])
+	await stretch(zone, "panel9")
 	await undo_once()
 	await undo_once()
 	await undo_once()
@@ -610,6 +638,41 @@ func _limits() -> void:
 			await shot("panel10" if kind == "Hueco" else "panel11")
 		await undo_once()
 		check(ground.get_child_count() == 0, "y Ctrl+Z lo cierra")
+
+
+## Lo que se hace con una zona (AreaRect) seleccionada: cambiarle el ancho y el largo en el panel,
+## estirarla con los puntos rojos y elegirla con un clic en el borde. Deja dos medidas para deshacer.
+func stretch(zone: AreaRect, shot_name := "") -> void:
+	field("Ancho").value = 8.0
+	field("Largo").value = 6.0
+	await wait(4)
+	check(zone.size == Vector2(8, 6), "con sus medidas en el panel (%s)" % zone.size)
+	if shot_name:
+		await shot(shot_name)
+	# Los puntos rojos: se tira del de la derecha y la izquierda queda quieta
+	var left := zone.to_global(Vector3(-4, 0, 0))
+	# Lo que lleva adentro, como el nido de un francotirador, tampoco se mueve
+	var inside: Dictionary[Node3D, Vector3] = {}
+	for child in zone.get_children():
+		if child is Node3D:
+			inside[child as Node3D] = (child as Node3D).global_position
+	await drag(to_screen(zone.to_global(Vector3(4, 0, 0))), to_screen(zone.to_global(Vector3(6, 0, 0))))
+	print("  estirada: ", zone.size, " en ", zone.position)
+	check(absf(zone.size.x - 10.0) < 0.3 and is_equal_approx(zone.size.y, 6.0), "se estira con los puntos rojos")
+	check(zone.to_global(Vector3(-zone.size.x * 0.5, 0, 0)).distance_to(left) < 0.01, "y el lado opuesto queda quieto")
+	for child in inside:
+		check(child.global_position.distance_to(inside[child]) < 0.01, "y %s, donde estaba (se corrió %.2f m)" % [child.name, child.global_position.distance_to(inside[child])])
+	await undo_once()
+	check(zone.size == Vector2(8, 6), "Ctrl+Z la vuelve")
+	for child in inside:
+		check(child.global_position.distance_to(inside[child]) < 0.01, "con %s en su lugar" % child.name)
+	var selection := EditorInterface.get_selection()
+	selection.clear()
+	await wait(4)
+	await click(zone.global_position)
+	check(not zone in selection.get_selected_nodes(), "un clic adentro no la elige: se puede trabajar en lo que encierra (%s)" % [selection.get_selected_nodes()])
+	await click(zone.to_global(Vector3(1.0, AreaRect.EDITOR_HEIGHT, 3.0)))
+	check(selection.get_selected_nodes() == [zone], "y un clic en la línea de arriba del borde, sí (%s)" % [selection.get_selected_nodes()])
 
 
 ## Qué parte de la vista 3D está quemada (blanca), de 0 a 1.
@@ -661,8 +724,112 @@ func _light() -> void:
 	await wait(10)
 
 
+func _goals() -> void:
+	print("== 9. Objetivos y peligros")
+	var block := blocks().get_child(0) as Block
+	# Donde se probó la zona de juego: lejos del riel
+	var at := block.global_position + Vector3(5, -block.size.y * 0.5, 3)
+	var scroll: ScrollContainer = panel.find_children("*", "ScrollContainer", true, false)[0]
+	var column := scroll.get_child(0) as Control
+	print("  botones: %.0f px de alto, %.0f a la vista" % [column.size.y, scroll.size.y])
+	check(column.size.y <= scroll.size.y or scroll.get_v_scroll_bar().is_visible_in_tree(), "el panel entra en su alto o se desplaza")
+	var pieces := blocks().get_child_count()
+	var kinds: Array = PiecesPanel.GOALS + PiecesPanel.DANGERS
+	for kind: Array in kinds:
+		await pick(kind[0])
+		var reached := scroll.get_global_rect().encloses(button(kind[0]).get_global_rect())
+		if kind[0] == "Francotirador":
+			await move_mouse(to_screen(at))
+			await shot("panel12")
+		await click(at)
+		var piece := last()
+		var placed: bool = piece != null and piece.scene_file_path == kind[1] and piece.owner == scene()
+		check(reached and placed and EditorInterface.get_selection().get_selected_nodes() == [piece], "%s: se llega al botón y un clic la pone en Blocks, seleccionada" % kind[0])
+		if not placed:
+			continue
+		check(on_floor(piece), "apoyada en el piso (y=%.2f)" % piece.global_position.y)
+		var expected: Array = GOAL_MEASURES.get(kind[0], [])
+		var named := panel._selected.text == String(piece.name)
+		if expected.is_empty():
+			check(PieceShape.is_fixed(piece) and named and shown_measures().is_empty(), "fija, sin medidas (%s)" % [shown_measures()])
+		else:
+			check(not PieceShape.is_fixed(piece) and named and shown_measures() == expected, "con sus medidas: %s" % ", ".join(PackedStringArray(shown_measures())))
+		var shown: String = await warning(piece)
+		check(shown == "", "sin avisos en el árbol" + (" (%s)" % shown if shown else ""))
+		var markers := piece.find_children("*", "Marker3D")
+		if not markers.is_empty():
+			var row: TreeItem = await tree_item(markers[0])
+			check(scene().is_editable_instance(piece) and row != null, "con los hijos editables: %s está en el árbol" % markers[0].name)
+		if piece is AreaRect:
+			await stretch(piece as AreaRect)
+			await undo_once()
+			await undo_once()
+		await undo_once()
+		check(not piece.is_inside_tree() and blocks().get_child_count() == pieces, "Ctrl+Z la saca")
+
+	# Una de cada, para guardarlas. Cada una en su lugar, detrás del bloque y lo bastante lejos para que
+	# desde la cámara no queden tapadas por él ni por el riel
+	var center := Vector3(block.global_position.x, 0.0, block.global_position.z)
+	var spots := {
+		"Memoria SD": Vector3(-8, 0, -11), "Escombros SD": Vector3(-4, 0, -11), "Cuerpo": Vector3(0, 0, -11),
+		"Blanco": Vector3(4, 0, -11), "Compuerta": Vector3(8, 0, -11),
+		"Cámara": Vector3(-8, 0, -17), "Dron bomba": Vector3(-4, 0, -17), "Dron bebé": Vector3(0, 0, -17),
+		"Salida": Vector3(4, 0, -19), "Francotirador": Vector3(0, 0, -27),
+	}
+	var floating := []
+	for kind: Array in kinds:
+		await pick(kind[0])
+		await click(center + (spots[kind[0]] as Vector3))
+		var piece := last()
+		if piece and piece.scene_file_path == kind[1] and not piece in kept.values():
+			kept[kind[0]] = piece
+			if not on_floor(piece):
+				floating.append("%s en %s" % [kind[0], piece.global_position])
+	check(kept.size() == kinds.size() and floating.is_empty(), "se ponen todas juntas, cada una apoyada en el piso (%d de %d) %s" % [kept.size(), kinds.size(), floating])
+	if kept.size() < kinds.size():
+		return
+	for zone: String in ["Salida", "Francotirador"]:
+		await select(kept[zone])
+		field("Ancho").value = 7.0
+		await wait(4)
+	# Lo mismo que hace el editor al soltar la herramienta de mover
+	var nest := kept["Francotirador"].get_node("Nest") as Marker3D
+	await select(nest)
+	nest_at = nest.position + Vector3(4, 3, 2)
+	var undo := get_undo_redo()
+	undo.create_action("Mover", UndoRedo.MERGE_DISABLE, nest)
+	undo.add_do_property(nest, &"position", nest_at)
+	undo.add_undo_property(nest, &"position", nest.position)
+	undo.commit_action()
+	await wait(6)
+	check(nest.position == nest_at and nest_at in (kept["Francotirador"] as AreaRect).editor_lines(), "el nido se mueve, y las líneas a las esquinas salen de él")
+	await shot("panel13")
+	await select(kept["Cámara"])
+	await shot("panel14")
+	EditorInterface.get_selection().clear()
+
+
+## Lo que la escena guardada dice de cada nodo: su ruta desde la raíz → los nombres de las
+## propiedades que guarda, en orden alfabético.
+func saved_nodes(text: String) -> Dictionary:
+	var nodes := {}
+	for section in text.split("\n["):
+		if not section.begins_with("node "):
+			continue
+		var lines := section.split("\n")
+		var node_name := lines[0].get_slice("name=\"", 1).get_slice("\"", 0)
+		var parent := lines[0].get_slice("parent=\"", 1).get_slice("\"", 0) if "parent=\"" in lines[0] else ""
+		var keys := PackedStringArray()
+		for line in lines.slice(1):
+			if " = " in line and line[0] != " " and line[0] != "\t":
+				keys.append(line.get_slice(" = ", 0))
+		keys.sort()
+		nodes[node_name if parent in ["", "."] else parent + "/" + node_name] = Array(keys)
+	return nodes
+
+
 func _save() -> void:
-	print("== 9. Guardar")
+	print("== 10. Guardar")
 	check(EditorInterface.save_scene() == OK, "guarda")
 	await wait(10)
 	var saved := FileAccess.get_file_as_string(SCENE)
@@ -672,5 +839,21 @@ func _save() -> void:
 	for node in copy.get_node("Blocks").get_children():
 		rail = node as GrindRail if node is GrindRail else rail
 	check(rail != null and is_equal_approx((rail.get_node("End") as Marker3D).position.y, 1.5), "y el largo del riel queda guardado")
+	if kept.size() == PiecesPanel.GOALS.size() + PiecesPanel.DANGERS.size():
+		# De los objetivos y peligros, solo dónde están y lo que se les cambió
+		var nodes := saved_nodes(saved)
+		var sniper := String(scene().get_path_to(kept["Francotirador"]))
+		for kind: String in kept:
+			var path := String(scene().get_path_to(kept[kind]))
+			var expected := ["size", "transform"] if kept[kind] is AreaRect else ["transform"]
+			var keys: Array = nodes.get(path, ["(no está)"])
+			var inner := nodes.keys().filter(func(other: String) -> bool:
+					return other.begins_with(path + "/") and other != sniper + "/Nest")
+			var editable := ("[editable path=\"%s\"]" % path) in saved
+			check(keys == expected and inner.is_empty() and editable == (kind in ["Francotirador", "Cámara"]),
+					"%s guarda %s%s" % [kind, ", ".join(PackedStringArray(keys + inner)), ", con los hijos editables" if editable else ""])
+		check(nodes.get(sniper + "/Nest") == ["transform"], "y del nido, solo su lugar (%s)" % [nodes.get(sniper + "/Nest")])
+		var nest := copy.get_node_or_null(NodePath(sniper + "/Nest")) as Marker3D
+		check(nest != null and nest.position.is_equal_approx(nest_at), "que se abre donde se lo dejó (%s)" % (nest.position if nest else Vector3.INF))
 	copy.free()
 	DirAccess.remove_absolute(SCENE)

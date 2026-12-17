@@ -115,7 +115,7 @@ func _ready() -> void:
 	await tap("toggle_arm")
 	check(not drone.flight_controller.state_armed, "guardado no se arma")
 	await tap("respawn")
-	check(drone.stowed, "guardado no responde a 'traer el dron'")
+	check(drone.stowed and not drone.recharge.is_running(), "guardado no se lo puede dar por perdido")
 
 	print("== 3. E en otro lugar lo deja en el piso, delante")
 	await stand_at(BASE + Vector3(12, 0, 0))
@@ -163,13 +163,40 @@ func _ready() -> void:
 	await frames(5)
 	check(pl.interactor.focus == drone.interactable, "sin la pared, sí (foco=%s)" % focus_name())
 
-	print("== 7. 'Traer el dron' lo apoya delante del jugador")
+	print("== 7. Dar el dron por perdido: se recarga y vuelve al inventario")
+	drone.recharge_seconds = 1.0
 	await put_drone(BASE + Vector3(30, 5.0, 30))
 	await tap("respawn")
+	check(drone.stowed and pl.carried_drone == null and drone.recharge.is_running(), "desaparece y empieza la recarga")
+	check(hint.text == tr("GAME_HINT_PLAYER_NO_DRONE") and hint.text != "GAME_HINT_PLAYER_NO_DRONE", "la ayuda de teclas no lo ofrece")
+	await tap("interact")
+	check(drone.stowed, "mientras tanto no hay dron para dejar")
 	await frames(60)
-	check(absf(flat_distance(drone.global_position, pl.global_position) - Drone.RECALL_DISTANCE) < 0.2,
-			"queda a %.2f m" % flat_distance(drone.global_position, pl.global_position))
-	check(pl.interactor.focus == drone.interactable, "y desde ahí ya se puede agarrar (foco=%s)" % focus_name())
+	check(pl.carried_drone == drone and not drone.recharge.is_running(), "al terminar lo tiene encima")
+	check(hint.text == tr("GAME_HINT_PLAYER_CARRYING"), "y la ayuda vuelve a ofrecer dejarlo")
+	await tap("interact")
+	await frames(40)
+	check(not drone.stowed and pl.interactor.focus == drone.interactable, "lo deja en el piso y se puede volver a agarrar (foco=%s)" % focus_name())
+
+	var held := InputEventJoypadButton.new()
+	held.button_index = JOY_BUTTON_BACK
+	held.pressed = true
+	for event in InputMap.action_get_events("respawn"):
+		if event is InputEventJoypadButton:
+			held.button_index = (event as InputEventJoypadButton).button_index
+	Input.parse_input_event(held)
+	await frames(6)
+	drone.recharge.stop()
+	drone.deploy(Transform3D(Basis.IDENTITY, BASE + Vector3(0, 0.1, -1.5)))
+	await frames(10)
+	await tap("respawn")
+	check(drone.stowed, "la tecla responde aunque el mando tenga apretado el botón de esa acción")
+	held = held.duplicate() as InputEventJoypadButton
+	held.pressed = false
+	Input.parse_input_event(held)
+	await frames(70)
+	await tap("interact")
+	await frames(40)
 
 	print("== 8. Sin lugar adelante, se deja hacia un costado y nunca dentro de la pared")
 	await tap("interact")

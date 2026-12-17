@@ -7,6 +7,15 @@
 [ext_resource type="PackedScene" path="res://levels/blocks/water.tscn" id="5_mxc8w"]
 [ext_resource type="PackedScene" path="res://levels/blocks/rubble.tscn" id="6_j48du"]
 [ext_resource type="PackedScene" path="res://levels/blocks/grass.tscn" id="7_8jbay"]
+[ext_resource type="PackedScene" path="res://levels/blocks/zone.tscn" id="sd_zone"]
+[ext_resource type="PackedScene" path="res://levels/blocks/extraction.tscn" id="sd_exit"]
+[ext_resource type="PackedScene" path="res://enemies/sniper_zone.tscn" id="sd_sniper"]
+[ext_resource type="PackedScene" path="res://enemies/security_camera.tscn" id="sd_camera"]
+[ext_resource type="PackedScene" path="res://enemies/bomb_drone.tscn" id="sd_bomb"]
+[ext_resource type="PackedScene" path="res://enemies/lure_drone.tscn" id="sd_lure"]
+[ext_resource type="PackedScene" path="res://levels/props/sd_card/sd_card.tscn" id="sd_card"]
+[ext_resource type="PackedScene" path="res://levels/props/search_spot/rubble_spot.tscn" id="sd_rubble_spot"]
+[ext_resource type="Script" path="res://game/mission.gd" id="sd_mission"]
 
 [node name="LevelTemplate" unique_id=871800764 instance=ExtResource("1_k1ttk")]
 
@@ -40,3 +49,127 @@ size = Vector3(10, 9, 1)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.25, 1, 0)
 operation = 2
 size = Vector3(8, 6, 1.2)
+
+[node name="Salida" parent="Blocks" index="7" instance=ExtResource("sd_exit")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 3)
+
+[node name="Limite" parent="Blocks" index="8" instance=ExtResource("sd_zone")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 0, -24)
+size = Vector2(76, 88)
+
+[node name="CuadraOeste" parent="Blocks" index="9" instance=ExtResource("2_epb64")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11, 3.5, -17)
+size = Vector3(10, 7, 10)
+color = 1
+
+[node name="CuadraEste" parent="Blocks" index="10" instance=ExtResource("2_epb64")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 3.5, -17)
+size = Vector3(10, 7, 10)
+color = 1
+
+[node name="CallejonSur" parent="Blocks" index="11" instance=ExtResource("2_epb64")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20, 3.5, -21.5)
+size = Vector3(8, 7, 1)
+color = 1
+
+[node name="CallejonFondo" parent="Blocks" index="12" instance=ExtResource("2_epb64")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24.5, 3.5, -31.5)
+size = Vector3(1, 7, 21)
+color = 1
+
+[node name="CallejonNorte" parent="Blocks" index="13" instance=ExtResource("2_epb64")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 3.5, -36)
+size = Vector3(18, 7, 12)
+color = 1
+
+[node name="Memoria1" parent="Blocks" index="14" instance=ExtResource("sd_card")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21, 0, -26)
+
+[node name="DronBebe" parent="Blocks" index="15" instance=ExtResource("sd_lure")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19.6, 0.3, -26)
+
+[node name="BaldioSur" parent="Blocks" index="16" instance=ExtResource("2_epb64")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25, 3.5, -21.5)
+size = Vector3(18, 7, 1)
+color = 1
+
+[node name="BaldioFondo" parent="Blocks" index="17" instance=ExtResource("2_epb64")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 34.5, 3.5, -31.5)
+size = Vector3(1, 7, 21)
+color = 1
+
+[node name="BaldioNorte" parent="Blocks" index="18" instance=ExtResource("2_epb64")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 3.5, -41)
+size = Vector3(28, 7, 2)
+color = 1
+
+[node name="Escombros" parent="Blocks" index="19" instance=ExtResource("sd_rubble_spot")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22, 0, -31)
+turns = 2.0
+
+[node name="Camara" parent="Blocks" index="20" instance=ExtResource("sd_camera")]
+transform = Transform3D(0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, 0.707107, 32.6, 4, -38.6)
+
+[node name="Perseguidor" parent="Blocks" index="21" instance=ExtResource("sd_bomb")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, -39)
+
+[node name="ZonaFrancotirador" parent="Blocks" index="22" instance=ExtResource("sd_sniper")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -48)
+size = Vector2(24, 12)
+
+[node name="Nest" parent="Blocks/ZonaFrancotirador" index="0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 38.4, 8, 0)
+
+[node name="Nido" parent="Blocks" index="23" instance=ExtResource("2_epb64")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 41, 3.5, -48)
+size = Vector3(6, 7, 12)
+color = 2
+
+[node name="CruceNoreste" parent="Blocks" index="24" instance=ExtResource("2_epb64")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22, 3.5, -58)
+size = Vector3(32, 7, 8)
+color = 1
+
+[node name="CruceNoroeste" parent="Blocks" index="25" instance=ExtResource("2_epb64")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 3.5, -58)
+size = Vector3(18, 7, 8)
+color = 1
+
+[node name="CruceFondo" parent="Blocks" index="26" instance=ExtResource("2_epb64")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24.5, 3.5, -52)
+size = Vector3(1, 7, 20)
+color = 1
+
+[node name="CalleFondo" parent="Blocks" index="27" instance=ExtResource("2_epb64")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 3.5, -63)
+size = Vector3(62, 7, 2)
+color = 1
+
+[node name="Tapa1" parent="Blocks" index="28" instance=ExtResource("2_epb64")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7, 1.2, -45.5)
+size = Vector3(0.6, 2.4, 3)
+color = 3
+
+[node name="Tapa2" parent="Blocks" index="29" instance=ExtResource("2_epb64")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.7, 1.2, -51)
+size = Vector3(0.6, 2.4, 3)
+color = 3
+
+[node name="Memoria3" parent="Blocks" index="30" instance=ExtResource("sd_card")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -58.5)
+
+[node name="Mission" type="Node" parent="." index="7"]
+script = ExtResource("sd_mission")
+time_limit = 300.0
+
+[node name="2_Dron_bebe" type="Marker3D" parent="DebugSpawns" index="1" groups=["debug_spawn"]]
+transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, -8, 0.01, -26)
+
+[node name="3_Baldio" type="Marker3D" parent="DebugSpawns" index="2" groups=["debug_spawn"]]
+transform = Transform3D(6.12323e-17, 0, -1, 0, 1, 0, 1, 0, 6.12323e-17, 8, 0.01, -26)
+
+[node name="4_Perseguidor" type="Marker3D" parent="DebugSpawns" index="3" groups=["debug_spawn"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, -18)
+
+[node name="5_Francotirador" type="Marker3D" parent="DebugSpawns" index="4" groups=["debug_spawn"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, -40)

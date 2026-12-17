@@ -2,20 +2,19 @@ class_name Drone
 extends RigidBody3D
 
 
-signal respawned
-## Emitted when the pilot puts the drone away (true) or sets it down again (false)
+## Emitted when the drone leaves the world (true: put away or lost) or comes back to it (false)
 signal stowed_changed(stowed: bool)
+## Something the pilot should read on screen (a translation key)
+signal notice(key: StringName)
 
 
 const HUD_SCENE := preload("res://drone/hud/hud.tscn")
-## A drone called back with `respawn` lands this far in front of its pilot
-const RECALL_DISTANCE := 2.5
 ## Radius of the area the pilot has to reach to pick the drone up
 const PICK_UP_RADIUS := 0.3
 
 var motors: Array[Motor] = []
 @onready var flight_controller := $FlightController as FlightController
-@onready var trick_chain := $TrickChain as TrickChain
+@onready var trick_feed := $TrickFeed as TrickFeed
 ## Off by default: whoever shows the drone on screen decides when it needs to stand out
 @onready var outline := $Outline as Outline
 var hud: HUD = null
@@ -24,13 +23,24 @@ var hud: HUD = null
 ## when it is called back. Set by whoever pairs them (the level, for now). Without a pilot
 ## anybody can pick it up and it respawns where it started.
 var pilot: Player = null
-## True while the pilot carries it: hidden, out of the physics world, unable to arm.
+## True while it is not in the world: hidden, no physics, unable to arm. Either its pilot
+## carries it or it was lost and `recharge` is running.
 var stowed := false
+## A lost drone (broken, shot, given up) comes back to its pilot's hands when this ends. Whoever
+## owns the drone makes it run with `tick_recharge()`: the drone itself is stopped meanwhile.
+var recharge := Cooldown.new()
+## What it is searching by flying around it, while it does (see SearchSpot)
+var scan: Node3D = null
 var interactable: Interactable = null
 
 var drone_transform := Transform3D.IDENTITY
 var drone_pos := Vector3.ZERO
 var drone_basis := Basis.IDENTITY
+
+## Hitting something faster than this breaks it. Below, it just bounces: knocking things down is
+## part of the job.
+@export_range(1.0, 60.0, 0.5, "suffix:m/s") var break_speed := 13.0
+@export_range(0.0, 120.0, 0.5, "suffix:s") var recharge_seconds := 12.0
 
 @export var projected_area := Vector3(0.1, 0.1, 0.1)
 @export var cd := Vector3(0.3, 1.3, 0.3)
@@ -42,9 +52,24 @@ var _start_transform := Transform3D.IDENTITY
 ## which is what makes the drone sound far away when it is watched from the ground.
 const SOUND_FULL_VOLUME_DISTANCE := 2.0
 
+## Continuous collision detection brakes the body one tick before it touches anything: the speed of
+## an impact is the one it had a few ticks earlier
+const IMPACT_TICKS := 4
+
+## Velocity at the end of the last ticks, the newest at the end
+var _recent_velocities: Array[Vector3] = []
+var _hit_hard := false
+
+@onready var maneuvers := $ManeuverDetector as ManeuverDetector
+
 
 func _ready() -> void:
 	_start_transform = global_transform
+	add_to_group(&"drone")
+	# Explosions reach it (see Blast)
+	add_to_group(&"blast_target")
+	contact_monitor = true
+	max_contacts_reported = 4
 	for shape: CollisionShape3D in $Frame.collision_shapes:
 		$Frame.remove_child(shape)
 		add_child(shape)
@@ -87,6 +112,8 @@ func _physics_process(_delta: float) -> void:
 	drone_pos = drone_transform.origin
 	drone_basis = drone_transform.basis
 	_update_sound_distance()
+	if _hit_hard:
+		break_down()
 
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
@@ -102,6 +129,13 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var bas := xform.basis
 	var lin_vel := state.linear_velocity
 	var ang_vel := state.angular_velocity
+
+	for i in state.get_contact_count():
+		var moving := state.get_contact_collider_velocity_at_position(i)
+		var normal := state.get_contact_local_normal(i)
+		for velocity in _recent_velocities:
+			if absf((velocity - moving).dot(normal)) > break_speed:
+				_hit_hard = true
 
 	for i in steps:
 		flight_controller.integrate_loop(dt, pos, bas)
@@ -147,6 +181,9 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	xform = xform.orthonormalized()
 	state.linear_velocity = lin_vel
 	state.angular_velocity = ang_vel
+	_recent_velocities.append(lin_vel)
+	if _recent_velocities.size() > IMPACT_TICKS:
+		_recent_velocities.remove_at(0)
 
 
 func _update_sound_distance() -> void:
@@ -172,18 +209,59 @@ func update_hud_data(delta: float) -> void:
 	hud.update_data(delta, pos, angles, velocity, left_stick, right_stick, rpm)
 
 
-## Calls the drone back: it lands in front of its pilot (where it started, without one),
-## disarmed. A stowed drone is already with the pilot, so nothing happens.
+## The pilot gives it up, wherever it is: the same as losing it.
 func _on_reset() -> void:
+	break_down()
+
+
+# --- Losing it ------------------------------------------------------------------------------
+
+func is_flying() -> bool:
+	return flight_controller.state_armed and not stowed
+
+
+## A bullet or an explosion reached it. In the middle of a flip it dodges. Returns whether it
+## broke.
+func take_hit() -> bool:
+	if stowed:
+		return false
+	if maneuvers.is_evading():
+		notice.emit(&"DRONE_EVADED")
+		return false
+	break_down()
+	return true
+
+
+func on_blast(_blast: Node3D) -> void:
+	var _broke := take_hit()
+
+
+## Loses it: it leaves the world and starts recharging.
+func break_down() -> void:
 	if stowed:
 		return
-	var respawn_transform := _start_transform
-	if is_instance_valid(pilot):
-		respawn_transform = pilot.get_drop_transform(RECALL_DISTANCE)
+	if flight_controller.state_armed:
+		flight_controller._on_disarm_input()
+	recharge.start(recharge_seconds)
+	_leave_world()
+	notice.emit(&"DRONE_LOST")
 
-	await get_tree().physics_frame
-	_place(respawn_transform)
-	respawned.emit()
+
+## Makes the recharge of a lost drone advance. At the end it is back in its pilot's hands (or
+## where it started, without a pilot).
+func tick_recharge(delta: float) -> void:
+	if not recharge.tick(delta):
+		return
+	if is_instance_valid(pilot):
+		pilot.receive_drone(self)
+	else:
+		deploy(_start_transform)
+	notice.emit(&"DRONE_READY")
+
+
+## What an enemy has to see to aim at it.
+func get_sight_points() -> Array[Vector3]:
+	return [global_position]
 
 
 # --- Carried by the pilot -------------------------------------------------------------------
@@ -193,18 +271,25 @@ func _on_reset() -> void:
 func stow() -> bool:
 	if stowed or flight_controller.state_armed:
 		return false
+	_leave_world()
+	return true
+
+
+func _leave_world() -> void:
 	stowed = true
+	scan = null
+	# Its feed stops with it and would stay on screen
+	trick_feed.clear()
 	visible = false
 	# With the default `disable_mode` (remove) a disabled body also leaves the physics world:
 	# no collisions, no forces, and the pick up area disappears with it
 	process_mode = Node.PROCESS_MODE_DISABLED
 	stowed_changed.emit(true)
-	return true
 
 
-## Sets a stowed drone down at `at`, at rest and disarmed.
+## Sets a stowed drone down at `at`, at rest and disarmed. A lost one has to recharge first.
 func deploy(at: Transform3D) -> void:
-	if not stowed:
+	if not stowed or recharge.is_running():
 		return
 	stowed = false
 	process_mode = Node.PROCESS_MODE_INHERIT
@@ -216,6 +301,8 @@ func deploy(at: Transform3D) -> void:
 func _place(at: Transform3D) -> void:
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
+	_recent_velocities.clear()
+	_hit_hard = false
 	global_transform = at
 	drone_transform = at
 	drone_pos = at.origin

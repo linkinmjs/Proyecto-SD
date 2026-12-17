@@ -1,4 +1,4 @@
-# Trucos de skate, cadena de puntos y minijuego de equilibrio del grind.
+# Trucos de skate, la línea de trucos y su HUD, y el minijuego de equilibrio del grind.
 # Correr con: tests/run_headless.sh tests/tricks.gd (ver tests/README.md)
 extends Node
 
@@ -9,10 +9,8 @@ const RAIL_TOP := 1.02
 
 var fails := 0
 var pl: Player
-var chain: TrickChain
+var feed: TrickFeed
 var rail: GrindRail
-var last_banked := 0
-var last_lost := 0
 
 
 func check(c: bool, m: String) -> void:
@@ -48,21 +46,19 @@ func state() -> String:
 	return String(pl.player_state_machine.state.name)
 
 
-## Los ids de la cadena abierta, en orden.
+## Los ids de la línea abierta, en orden.
 func ids() -> Array:
-	return chain.entries.map(func(e: TrickChain.Entry) -> String: return String(e.trick.id))
+	return feed.entries.map(func(e: TrickFeed.Entry) -> String: return String(e.trick.id))
 
 
-## Arriba de la tabla en `at`, quieto, mirando hacia -Z y con la cadena vacía.
+## Arriba de la tabla en `at`, quieto, mirando hacia -Z y con la línea vacía.
 func ride_at(at: Vector3) -> void:
 	for action in ["left", "right", "up", "down", "jump"]:
 		act(action, false)
 	pl.respawn_transform = Transform3D(Basis.IDENTITY, at)
 	pl.respawn(true)
 	await frames(15)
-	chain.bank()
-	last_banked = 0
-	last_lost = 0
+	feed.clear()
 
 
 ## En el aire sobre la tabla, en `at` y con esa velocidad.
@@ -114,13 +110,11 @@ func _ready() -> void:
 	await frames(20)
 	seed(7)
 	pl = get_tree().get_first_node_in_group("player") as Player
-	chain = pl.trick_chain
-	chain.banked.connect(func(points: int, _count: int) -> void: last_banked = points)
-	chain.lost.connect(func(points: int, _count: int) -> void: last_lost = points)
+	feed = pl.trick_feed
 	build_rail()
 	await frames(5)
 
-	await test_chain()
+	await test_feed()
 	await test_air_tricks()
 	await test_ollie()
 	await test_grind_tricks()
@@ -131,34 +125,45 @@ func _ready() -> void:
 	get_tree().quit(fails)
 
 
-func test_chain() -> void:
-	print("== 1. Cadena de puntos")
-	var c := TrickChain.new()
-	c.window = 0.5
-	add_child(c)
-	var log: Array = []
-	c.banked.connect(func(points: int, count: int) -> void: log.append(["banked", points, count]))
-	c.lost.connect(func(points: int, count: int) -> void: log.append(["lost", points, count]))
-	var a := Trick.new(&"a", "A", 100)
-	var b := Trick.new(&"b", "B", 50, 100.0)
-	c.add(a)
-	var held := c.add(b)
-	c.sustain(held, 2.0)
-	check(c.get_base_points() == 350 and c.get_multiplier() == 2 and c.get_points() == 700,
-			"100 + (50 + 2 s x 100) por 2 trucos = 700 (%d)" % c.get_points())
-	c.add(a)
-	check(c.entries[2].get_points() == 75, "repetir un truco rinde 75 %% (%d)" % c.entries[2].get_points())
-	c.held = true
-	await frames(60)
-	check(c.is_open(), "retenida no vence")
-	c.held = false
+func test_feed() -> void:
+	print("== 1. La línea de trucos y su HUD")
+	var f := TrickFeed.new()
+	f.window = 0.5
+	add_child(f)
+	var hud := TrickHud.new()
+	add_child(hud)
+	hud.watch(f)
+	var cleared := [0]
+	f.cleared.connect(func() -> void: cleared[0] += 1)
+	f.add(SkateTricks.KICKFLIP)
+	f.add(SkateTricks.KICKFLIP)
+	var grind := f.add(SkateTricks.FIFTY_FIFTY)
+	var line := hud._names_previous.text + hud._names_last.text
+	check(line == "%s x2 + %s" % [tr("TRICK_KICKFLIP"), tr("TRICK_FIFTY_FIFTY")] and hud._block.visible,
+			"el HUD muestra los nombres, con los repetidos juntos (%s)" % line)
+	check(hud._names_last.text == tr("TRICK_FIFTY_FIFTY") and not hud._seconds.visible, "  el último va aparte, todavía sin segundos")
+	# Sostenido un segundo, de a un tick: no se vacía aunque la ventana sea más corta
+	for i in ticks(60):
+		await get_tree().physics_frame
+		f.sustain(grind, 1.0 / Engine.physics_ticks_per_second)
+	await get_tree().process_frame
+	check(f.is_open() and cleared[0] == 0, "sostener un truco mantiene abierta la línea")
+	check(hud._seconds.visible and hud._seconds.text.strip_edges() == "1.0 %s" % tr("HUD_UNIT_S"),
+			"  y el HUD muestra sus segundos (%s)" % hud._seconds.text)
 	await frames(40)
-	check(not c.is_open() and log == [["banked", 1275, 3]] and c.total == 1275 and c.best == 1275,
-			"al vencer el tiempo se cobra (%s)" % [log])
-	c.add(a)
-	c.drop()
-	check(log[-1] == ["lost", 100, 1] and c.total == 1275, "perderla no suma (%s)" % [log[-1]])
-	c.queue_free()
+	check(not f.is_open() and f.entries.is_empty() and cleared[0] == 1, "sin otro truco se vacía sola")
+	check(hud._block.visible and hud._block.modulate.a < 1.0 and hud._names_last.text == tr("TRICK_FIFTY_FIFTY"),
+			"  y el HUD la desvanece (%.2f)" % hud._block.modulate.a)
+	await frames(45)
+	check(not hud._block.visible, "  hasta que no queda nada")
+	f.add(SkateTricks.OLLIE)
+	check(hud._block.visible and hud._block.modulate.a == 1.0 and hud._names_last.text == tr("TRICK_OLLIE") \
+			and hud._names_previous.text == "", "un truco nuevo vuelve a mostrarla, sola")
+	f.clear()
+	f.clear()
+	check(not f.is_open() and cleared[0] == 2, "clear la vacía de golpe, una sola vez")
+	hud.queue_free()
+	f.queue_free()
 
 
 func test_air_tricks() -> void:
@@ -188,7 +193,7 @@ func test_air_tricks() -> void:
 	check(state() == "Fallen" or pl.has_board_equipped == false, "aterrizar a mitad del giro es caída (%s)" % state())
 	check(ids().is_empty(), "y el truco no cuenta")
 
-	print("== 3. Dos trucos encadenados y cobrados al aterrizar")
+	print("== 3. Dos trucos seguidos, y la línea se vacía sola")
 	await launch(BASE + Vector3(0, 9, 60), Vector3(0, 0, -6))
 	await tap("jump")
 	await frames(30)
@@ -197,21 +202,20 @@ func test_air_tricks() -> void:
 	await tap("jump")
 	act("right", false)
 	await frames(30)
-	check(ids() == ["kickflip", "heelflip"] and chain.get_points() == 400, "kickflip + heelflip = 200 x 2 (%s, %d)" % [ids(), chain.get_points()])
+	check(ids() == ["kickflip", "heelflip"], "kickflip + heelflip (%s)" % [ids()])
 	await frames(60)
-	check(state() != "InAir" and chain.is_open(), "al aterrizar la cadena sigue abierta (%s)" % state())
-	var total := chain.total
+	check(state() != "InAir" and feed.is_open(), "al aterrizar la línea sigue abierta (%s)" % state())
 	await frames(150)
-	check(not chain.is_open() and chain.total == total + last_banked and last_banked >= 400, "y a los 2 s se cobra (+%d)" % last_banked)
+	check(not feed.is_open(), "y a los %.1f s sin otro truco se vacía" % feed.window)
 
-	print("== 4. Caerse pierde la cadena")
+	print("== 4. Caerse vacía la línea")
 	await launch(BASE + Vector3(0, 6, 60), Vector3(0, 0, -6))
 	await tap("jump")
 	await frames(30)
-	total = chain.total
+	var had := ids()
 	pl.player_state_machine.transition_to("Fallen", {"knockback": Vector3.FORWARD})
 	await frames(5)
-	check(last_lost == 100 and not chain.is_open() and chain.total == total, "se pierden los 100 en juego (%d)" % last_lost)
+	check(had == ["kickflip"] and not feed.is_open(), "el kickflip se borra al caer (%s)" % [had])
 
 
 func test_ollie() -> void:
@@ -250,14 +254,15 @@ func test_grind_tricks() -> void:
 	print("== 6. 50-50 y boardslide")
 	check(await start_grind(), "engancha el riel")
 	check(ids() == ["fifty_fifty"], "derecho = 50-50 (%s)" % [ids()])
-	var early := chain.get_points()
+	var early := feed.entries[0].seconds
 	await frames(60)
-	check(chain.get_points() > early + 80, "suma mientras dura (%d -> %d)" % [early, chain.get_points()])
+	var late := feed.entries[0].seconds
+	check(late > early + 0.8, "cuenta los segundos mientras dura (%.2f -> %.2f)" % [early, late])
 	var board := pl.skate_pivot.global_basis.z
 	check(absf(board.z) > 0.95, "la tabla va a lo largo del riel (%s)" % board.snapped(Vector3.ONE * 0.01))
 	await tap("jump")
 	await frames(6)
-	check(state() == "InAir" and chain.entries.size() == 1, "saltar del riel no agrega un ollie (%s)" % [ids()])
+	check(state() == "InAir" and feed.entries.size() == 1, "saltar del riel no agrega un ollie (%s)" % [ids()])
 	await tap("jump")
 	await frames(30)
 	check(ids() == ["fifty_fifty", "kickflip"], "kickflip a la salida se encadena (%s)" % [ids()])
@@ -295,8 +300,8 @@ func test_balance() -> void:
 	for i in 6:
 		alone.append(await ride_balance(20.0, func(_b: GrindBalance) -> float: return 0.0))
 		if i == 0:
-			check(state() == "Fallen" and not pl.has_board_equipped and not chain.is_open() and last_lost > 0,
-					"sin corregir se cae y pierde la cadena (%s, -%d)" % [state(), last_lost])
+			check(state() == "Fallen" and not pl.has_board_equipped and not feed.is_open(),
+					"sin corregir se cae y vacía la línea (%s)" % state())
 	print("  sin tocar nada: %s s" % [alone.map(func(t: float) -> String: return "%.1f" % t)])
 	check(alone.min() > 2.0 and alone.max() < 6.0, "sin corregir se aguanta entre 2 y 6 s (%.1f a %.1f)" % [alone.min(), alone.max()])
 

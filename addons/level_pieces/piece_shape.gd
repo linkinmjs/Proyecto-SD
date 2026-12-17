@@ -18,13 +18,19 @@ const HOLE_MARGIN := 0.1
 
 
 static func is_piece(node: Node) -> bool:
-	return is_box(node) or node is HalfPipe or node is GrindRail or node is PlayZone
+	return is_box(node) or node is HalfPipe or node is GrindRail or node is AreaRect or is_fixed(node)
 
 
 ## Las que ocupan la caja de `size` (Block, sus variantes y los terrenos). En casi todas, las
 ## medidas son las de esa caja; Tube y Arch tienen las suyas.
 static func is_box(node: Node) -> bool:
 	return node is Block or node is GroundPatch
+
+
+## Las que vienen con su tamaño y no se estiran (drones, cámaras, memorias): dicen ellas mismas cuánto
+## ocupan. No tienen medidas.
+static func is_fixed(node: Node) -> bool:
+	return node.has_method(&"piece_bounds")
 
 
 ## Si dos piezas tienen las mismas medidas y se pueden cambiar juntas.
@@ -34,7 +40,7 @@ static func same_measures(a: Node, b: Node) -> bool:
 	if a is Arch or b is Arch:
 		return a is Arch and b is Arch
 	return (is_box(a) and is_box(b)) or (a is HalfPipe and b is HalfPipe) or (a is GrindRail and b is GrindRail) \
-			or (a is PlayZone and b is PlayZone)
+			or (a is AreaRect and b is AreaRect)
 
 
 # =========================
@@ -55,8 +61,8 @@ static func measures(piece: Node3D) -> Array[Array]:
 	if piece is HalfPipe:
 		var pipe := piece as HalfPipe
 		return [["Ancho", pipe.width], ["Radio", pipe.radius], ["Fondo plano", pipe.flat_length], ["Plataforma", pipe.deck_length]]
-	if piece is PlayZone:
-		var zone := (piece as PlayZone).size
+	if piece is AreaRect:
+		var zone := (piece as AreaRect).size
 		return [["Ancho", zone.x], ["Largo", zone.y]]
 	if piece is GrindRail:
 		var from := _marker(piece, "Start").position
@@ -91,8 +97,8 @@ static func resize(piece: Node3D, index: int, value: float) -> Array[Array]:
 		return _resized(piece as CSGBox3D, size)
 	if piece is HalfPipe:
 		return [[piece, [&"width", &"radius", &"flat_length", &"deck_length"][index], value]]
-	if piece is PlayZone:
-		var zone := (piece as PlayZone).size
+	if piece is AreaRect:
+		var zone := (piece as AreaRect).size
 		zone[index] = value
 		return [[piece, &"size", zone]]
 	var start := _marker(piece, "Start")
@@ -136,8 +142,8 @@ static func absorb_scale(piece: Node3D, before: Transform3D) -> Array[Array]:
 		changes.append([piece, &"radius", _rounded_length(pipe.radius * factor.y)])
 		changes.append([piece, &"flat_length", _rounded_length(pipe.flat_length * factor.x)])
 		changes.append([piece, &"deck_length", _rounded_length(pipe.deck_length * factor.x)])
-	elif piece is PlayZone:
-		var zone := (piece as PlayZone).size * Vector2(factor.x, factor.z)
+	elif piece is AreaRect:
+		var zone := (piece as AreaRect).size * Vector2(factor.x, factor.z)
 		changes.append([piece, &"size", Vector2(_rounded_length(zone.x), _rounded_length(zone.y))])
 	elif piece is GrindRail:
 		for marker: Marker3D in [_marker(piece, "Start"), _marker(piece, "End")]:
@@ -172,6 +178,8 @@ static func _marker(rail: Node3D, marker: String) -> Marker3D:
 # =========================
 ## El lugar que ocupa, en coordenadas de la pieza. La cara de abajo es la que se apoya.
 static func bounds(piece: Node3D) -> AABB:
+	if is_fixed(piece):
+		return piece.call(&"piece_bounds")
 	if is_box(piece):
 		var size := (piece as CSGBox3D).size
 		return AABB(-size * 0.5, size)
@@ -180,9 +188,9 @@ static func bounds(piece: Node3D) -> AABB:
 		var angle := deg_to_rad(pipe.transition_deg)
 		var half := pipe.flat_length * 0.5 + pipe.radius * sin(angle) + pipe.deck_length
 		return AABB(Vector3(-half, 0.0, -pipe.width), Vector3(half * 2.0, pipe.radius * (1.0 - cos(angle)), pipe.width))
-	if piece is PlayZone:
-		var zone := (piece as PlayZone).size
-		return AABB(Vector3(-zone.x * 0.5, 0.0, -zone.y * 0.5), Vector3(zone.x, PlayZone.EDITOR_HEIGHT, zone.y))
+	if piece is AreaRect:
+		var zone := (piece as AreaRect).size
+		return AABB(Vector3(-zone.x * 0.5, 0.0, -zone.y * 0.5), Vector3(zone.x, AreaRect.EDITOR_HEIGHT, zone.y))
 	var from := _marker(piece, "Start").position
 	var to := _marker(piece, "End").position
 	var box := AABB(Vector3(from.x, 0.0, from.z), Vector3.ZERO).expand(from).expand(to)

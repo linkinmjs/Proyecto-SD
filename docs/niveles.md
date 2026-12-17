@@ -9,7 +9,7 @@ Cómo armar un nivel de prueba desde el editor de Godot con piezas que ya traen 
 3. Poner piezas con el panel **Piezas**, a la izquierda de la vista 3D. Quedan dentro del nodo `Blocks`.
 4. **F6** la corre directo, sin pasar por el menú. En el juego aparece sola en **Jugar**.
 
-El nivel base trae el piso (arriba en `y = 0`), un abismo 20 m más abajo, la luz, el cielo y un `PilotRig` con el jugador y el dron. Como el nivel nuevo es heredado, recibe solo lo que se le agregue más adelante al base.
+El nivel base trae el piso (arriba en `y = 0`), un abismo 20 m más abajo, la luz, el cielo y un `PilotRig` con el jugador y el dron. Como el nivel nuevo es heredado, recibe solo lo que se le agregue más adelante al base. No trae un nodo `Mission`: sin él, el nivel se recorre libre, como el sandbox. Para jugarlo por las memorias, ver [Un nivel con memorias](#un-nivel-con-memorias).
 
 Para saltar a un lugar desde el panel de debug (`Tab`), agregar un `Marker3D` en `DebugSpawns` y sumarlo al grupo `debug_spawn`.
 
@@ -19,7 +19,7 @@ El menú **Jugar** muestra todo lo que haya en `levels/<nombre>/<nombre>.tscn`: 
 
 - **Orden:** alfabético, con los números en orden (`level_2` antes que `level_10`). El sandbox va al final.
 - **Nombre:** sale de la carpeta: `level_3` se muestra como «Nivel 3» y `azotea_norte`, como «Azotea norte». Para ponerle otro, o traducirlo, se agrega la clave `LEVEL_AZOTEA_NORTE` en `localization/translations.csv`.
-- **Niveles bloqueados:** hoy están todos abiertos. Lo decide una sola función, `LevelCatalog.is_unlocked()` en `levels/level_catalog.gd`; ahí va la regla de puntos o logros cuando la definamos. El selector ya muestra apagado un nivel bloqueado.
+- **Niveles bloqueados:** hoy están todos abiertos. Lo decide una sola función, `LevelCatalog.is_unlocked()` en `levels/level_catalog.gd`; ahí va la regla para destrabarlos cuando la definamos. El selector ya muestra apagado un nivel bloqueado.
 
 ## El panel de piezas
 
@@ -33,12 +33,16 @@ Se muestra y se oculta con el botón **Piezas** de la barra de la vista 3D. Si e
 | Abrir una puerta, una ventana o un paso para el dron | **Hueco** o **Hueco redondo** y clic en la cara |
 | Abrir un pozo | Lo mismo, con clic en el piso |
 | Marcar hasta dónde se juega | **Zona** y clic en el piso (ver [Zona de juego y pozos](#zona-de-juego-y-pozos)) |
+| Poner una memoria, la salida, algo para revisar con el dron o un blanco | Elegirlo en **Objetivo** y hacer clic (ver [Un nivel con memorias](#un-nivel-con-memorias)) |
+| Poner un peligro | Elegirlo en **Peligros** y hacer clic (ver [Peligros](#peligros)) |
 | Marcar una cara | **Wallride** o **Transición** y clic en cada cara. **Normal** le saca la marca |
 | Marcar un borde | **Borde** y clic cerca del borde de arriba. Otro clic lo desmarca |
 | Soltar la herramienta | `Esc`, o clic otra vez en el botón |
 | Cambiar las medidas | Seleccionar la pieza y escribirlas en **Medidas**. Con varias del mismo tipo seleccionadas, cambian todas |
 
 La pieza nueva se apoya en lo que haya debajo del mouse: el piso u otra pieza. Con un clic en una pared, queda pegada a ella. El frente mira hacia la cámara y las esquinas caen en la **Grilla** del panel (0,5 m).
+
+Las piezas de **Objetivo** y **Peligros** que no son zonas ni la compuerta vienen con su tamaño: no tienen **Medidas**. Las que tienen un nodo hijo para mover (el nido del francotirador, de dónde sale el dron de la cámara) quedan con los hijos a la vista en el árbol; si se las arrastra desde FileSystem, clic derecho → Editable Children, como el riel.
 
 Todo se deshace con `Ctrl + Z`.
 
@@ -124,7 +128,7 @@ Los valores se tocan jugando, en el panel de debug (`Tab`), sección **Terrenos*
 
 ## Zona de juego y pozos
 
-Las dos cosas terminan igual por ahora: el jugador vuelve a su punto de aparición, como estaba (a pie o en patineta), y pierde la cadena de trucos.
+Las dos cosas terminan igual por ahora: el jugador vuelve a su punto de aparición, como estaba (a pie o en patineta), y se vacía la línea de trucos. No es morir: en un nivel con memorias no pierde las que lleva.
 
 ### Zona
 
@@ -142,13 +146,125 @@ Un rectángulo del que no hay que salir. Afuera aparece **VOLVÉ A LA ZONA** con
 - **Niveles sobre el vacío:** achicando `Floor` desde **Medidas** queda una plataforma, y alrededor, el abismo.
 - **A mano:** **Pozo**, en **Límites**, pone la misma oscuridad donde haga falta: el fondo de un hueco, una zanja entre dos bloques. Apenas se la toca, se reaparece.
 - Si se cae donde no hay nada, también vuelve: a los 100 m por debajo del punto de aparición.
-- El dron no se pierde: vuelve con su botón de siempre.
+- El dron que cae 100 m por debajo del punto de aparición del jugador se pierde, como si chocara: vuelve a las manos del jugador cuando termina de recargarse (12 s).
 
 Para probarlos, en el sandbox: teleport **12 Limites**.
+
+## Un nivel con memorias
+
+Un nivel se juega por las memorias SD si tiene un nodo `Mission`. Para el jugador, las reglas son:
+
+- Conseguir todas las memorias y extraerlas antes de que se acabe el tiempo.
+- Extraer con algunas las pone a salvo y empieza otra salida, con el reloj entero, por las que faltan. Las que ya salieron no vuelven a aparecer.
+- Morir, también porque se acabó el tiempo, las pierde todas, hasta las que estaban a salvo, y el nivel empieza de cero. Volver al menú también las olvida.
+
+Para armarlo:
+
+1. **La partida.** Clic derecho en la raíz del nivel → **Add Child Node** → `Mission`. En el inspector, `time_limit` es el tiempo de cada salida (240 s por defecto).
+2. **La salida.** **Salida**, en **Objetivo**, y clic en el piso donde aparece el jugador: se extrae por donde se entra. Mide 5 × 5 m y se estira como la [zona de juego](#zona). Hay que quedarse adentro `seconds` (3 s) con al menos una memoria encima; salir corta la cuenta. En el juego se ve siempre, como una cortina verde baja. Puede haber más de una.
+3. **Las memorias.** **Memoria SD**, en **Objetivo**. Flota girando a 60 cm del piso y la agarra el jugador con `E`; el dron nunca. Cuenta sola: no hay que anotarla en ningún lado.
+4. **Las escondidas.** **Escombros SD** y **Cuerpo** esconden una memoria que aparece al revisarlos con el dron. Cuentan igual que una suelta.
+
+### Escombros y cuerpos
+
+Se revisan orbitándolos con el dron armado. La carga suma el ángulo que el dron recorre alrededor de ellos con la nariz hacia el centro: quedarse quieto o ir y volver no carga, y para el otro lado vale igual.
+
+| | Escombros | Cuerpo |
+|---|---|---|
+| Archivo | `levels/props/search_spot/rubble_spot.tscn` | `levels/props/search_spot/body_spot.tscn` |
+| Hasta dónde se puede orbitar (`orbit_radius`) | 8 m | 6 m |
+| Dónde aparece la memoria | 2 m adelante | 1 m adelante |
+
+- **Vueltas:** `turns` (2). Se orbita desde 0,8 m del centro hasta `orbit_radius`, a no más de 8 m por arriba o por abajo, con la nariz a menos de unos 70° del centro.
+- **Salirse** menos de 1 s no cuesta nada; después se descarga a un cuarto de vuelta por segundo.
+- **En el juego** un aro en el piso marca hasta dónde se puede orbitar y se va llenando. Aparece cuando el dron llega a 8 m de ese borde. En pantalla se ven las vueltas.
+- **Adelante** es el frente de la pieza (+Z, la flecha azul). Ese lugar tiene que quedar libre y a mano del jugador.
+- **Vacíos:** con `has_card` apagado son un señuelo. No cuentan, y la revisión se corta al cuarto de vuelta con «Acá no hay nada»: equivocarse cuesta segundos, no la órbita entera.
+- Son sólidos y tapan la vista, como un bloque.
+
+Para probar un nivel sin morir está la casilla **Invulnerable** del panel de debug (`Tab`). Tampoco mata el reloj: llega a 0 y se queda ahí, y desde entonces no se puede extraer.
+
+## Peligros
+
+Están en **Peligros**, en el panel, y sus archivos en `enemies/`. Matan de un golpe: con partida, el nivel empieza de nuevo; sin partida, el jugador vuelve a su punto de aparición. Persiguen y apuntan a cualquier jugador, no a uno en particular.
+
+- **Lo que tapa** la vista, los tiros y las explosiones es lo sólido del nivel: bloques, compuertas, escombros y cuerpos para revisar. Los terrenos (agua, pasto, escombros) no tapan nada.
+- **Las piedras** (clic izquierdo o `Q`, una cada 4 s) van derecho hasta `STONE_AIM_RANGE` (20 m); más lejos caen antes. Actúan sobre lo primero que tocan: si pegan en el piso y rebotan, ya no sirven. Sus valores están en el panel de debug, sección **Piedras**.
+- **El dron del jugador** se pierde si lo alcanza un tiro o una explosión, salvo en medio de un flip o un roll, y vuelve a sus manos a los 12 s.
+
+### Distancias para diseñar
+
+| Qué | Cuánto |
+|---|---|
+| Jugador a pie / corriendo | 3 / 8 m/s |
+| Jugador en patineta / con sprint | 10 / 16 m/s |
+| Dron bomba | 8,6 m/s |
+| Francotirador: ve | Toda su zona, desde el nido; tira a los 3 s |
+| Cámara: ve | 14 m, en un cono de 40° que barre 80° |
+| Dron bomba: ve | 12 m, para todos lados |
+| Dron bomba: explota | Con el jugador a 1,8 m; alcanza 3,5 m |
+| Dron bebé: explota | Con el jugador a 3 m; alcanza 5,5 m |
+| Piedra: va derecho | Hasta 20 m |
+| Dron del jugador: se rompe | Chocando a más de 13 m/s |
+
+### Francotirador
+
+Un rectángulo, como la zona de juego, y un nido: el nodo hijo `Nest`, que se mueve a donde está el tirador (arriba de un edificio, al fondo de una calle). Viene de 12 × 8 m, con el nido a 8 m de alto y 20 m hacia atrás (−Z). Se estira como la zona de juego, y el nido queda donde estaba. En el editor, unas líneas van del nido a las esquinas.
+
+- Al que está adentro, a cualquier altura, y a la vista del nido lo apunta: se ve un láser que se afirma y se oyen tics cada vez más seguidos. A los `aim_seconds` (3 s) dispara y no falla.
+- Si lo pierde de vista, la puntería baja una vez y media más rápido de lo que subió. Después de un tiro tarda `reload_seconds` (2 s) en volver a apuntar.
+- Adentro de la zona se oye una radio. El borde rojo aparece al acercarse.
+- Sin jugadores a la vista le apunta a un dron en el aire (`aims_at_drones`, encendido). Un flip en el momento del tiro lo esquiva.
+- **Cómo se pasa:** de una cobertura a otra, cruzando rápido (en patineta se hacen 30 m en 3 s) o mandando el dron adelante para que le tire a él y cruzar mientras recarga. No se lo puede neutralizar.
+
+### Cámara
+
+Barre de lado a lado con un cono de visión que se ve en el juego: amarillo, y cada vez más rojo mientras ve a alguien. Mira hacia su frente (+Z, la flecha azul). El panel la pone a 3 m del piso; hay que girarla y, si hace falta, cambiarle la altura. En el editor se ve el cono con su alcance.
+
+| Parámetro | Por defecto | Qué es |
+|---|---|---|
+| `sight_range` | 14 m | Hasta dónde ve |
+| `fov` | 40° | Qué tan abierto es el cono |
+| `tilt` | 20° | Cuánto mira hacia abajo |
+| `sweep` | 80° | Cuánto gira de punta a punta. Con 0 queda fija |
+| `sweep_seconds`, `pause_seconds` | 4 s, 1 s | Lo que tarda de una punta a la otra y lo que espera en cada una |
+| `notice_seconds` | 0,8 s | Lo que tiene que ver al jugador para dar la alarma. Mientras duda, deja de barrer |
+| `alarm_seconds` | 8 s | Lo que dura la alarma; después vuelve a vigilar |
+| `blind_seconds` | 10 s | Lo que queda ciega por una piedra |
+
+Al dar la alarma crea un dron bomba en su nodo hijo `DroneSpawn` (2,5 m arriba y 1 m adelante) y lo manda a perseguir al jugador, lo esté viendo o no. Mientras ese dron exista no crea otro: le vuelve a mandar el mismo.
+
+**Cómo se pasa:** por fuera del cono, cuando mira para el otro lado o detrás de algo sólido. Una pedrada la deja ciega 10 s; se le pega en una esfera de 0,4 m de radio, más grande que la caja.
+
+### Dron bomba
+
+Vigila quieto en el aire, a la altura donde se lo deja (el panel lo pone a 2,5 m). Zumba, así que se lo oye cerca.
+
+- Ve a `sight_range` (12 m) para todos lados. Si ve a un jugador `notice_seconds` (0,5 s), sale a perseguirlo a `speed` (8,6 m/s).
+- Con el jugador a `trigger_distance` (1,8 m) y a la vista enciende la mecha: a los `fuse_seconds` (0,35 s) explota y alcanza `blast_radius` (3,5 m). Con la mecha encendida ya es tarde.
+- No usa mapa: pasa por donde pasó el jugador, y si una pared lo frena, sube. Si pasa `lose_seconds` (6 s) sin verlo, se queda vigilando donde está.
+- A pie o corriendo alcanza al jugador; en patineta se le escapa.
+- **Cómo se neutraliza:** una pedrada lo hace explotar; desde más de 3,5 m, sin peligro. Tocarlo con el dron también, pero el dron se pierde, salvo en medio de un flip. Una explosión cercana lo detona.
+
+### Dron bebé
+
+Un dron envuelto en una manta, tirado en el piso, que repite la grabación del llanto de un bebé; se oye fuerte hasta `cry_reach` (7 m). Si un jugador se le acerca a `trigger_distance` (3 m) sin una pared de por medio, enciende la mecha y a los 0,45 s explota con un radio de 5,5 m: ya no hay tiempo de alejarse.
+
+- La pista es el llanto: se repite siempre igual y suena a parlante. También se lo puede mandar a mirar con el dron.
+- **Cómo se neutraliza:** una pedrada desde más de 5,5 m, o tocarlo con el dron, que se pierde salvo en medio de un flip.
+
+### El nivel 1 como ejemplo
+
+`levels/level_1/level_1.tscn` tiene una partida de 300 s con tres memorias: una en el callejón del oeste, cuidada por un dron bebé que se saca con una piedra; otra entre escombros en el baldío del este, bajo una cámara; y la última al fondo, pasando un dron bomba que vigila la calle del medio y la zona de un francotirador con dos tapias para cubrirse. Los teleports 2 a 5 del panel de debug llevan a cada parte.
 
 ## Puertas, ventanas y huecos
 
 Los botones **Hueco** y **Hueco redondo** del panel abren uno de lado a lado, que después se mueve y se estira como cualquier pieza. Es otra pieza, **hija** de la de afuera y con `Operation` en **Subtraction**: lo que ocupa se le saca a la de afuera. Tiene que sobresalir un poco de las dos caras. Los hijos solo cambian la forma; las marcas se ponen en la pieza de afuera.
+
+Una puerta que se abre de una pedrada son dos piezas de **Objetivo**:
+
+- **Compuerta** (`levels/blocks/gate.tscn`): un bloque de 3 × 3 × 0,3 m que se estira como cualquiera. Cerrada tapa el paso y la vista; al abrirse se hunde en el piso en `open_seconds` (1 s).
+- **Blanco** (`levels/props/stone_switch/`): un disco de 0,4 m de radio que mira a su frente. En el inspector, `opens` es la lista de lo que abre. Se acciona una sola vez y se pone verde.
 
 ## Límites
 
@@ -170,6 +286,9 @@ Todavía no hay una herramienta para ir y volver. Esto es lo que se sabe, probad
 - **Superficie.** El jugador pregunta con `Surface.layers_of(objeto, normal)` (`core/surface.gd`) qué tocó. Una pieza responde por la cara que mira hacia esa normal; cualquier otro objeto, por su capa de física, como siempre.
 - **Terrenos.** `GroundPatch` crea al empezar el nivel un área en la capa `ground` con su tipo. El jugador pregunta con `Ground.at()` (`core/ground.gd`) qué hay bajo sus pies, y `GroundEffects` (`player/`) decide qué le hace. El aspecto está en `ground_look.gd` y los shaders `ground_*`; las matas y los cascotes son solo dibujo: no chocan ni se exportan.
 - **Límites.** `PlayerLimits` (`game/`), uno por participante, mira en cada tick si el jugador toca un pozo (un terreno más, `Ground.Type.PIT`) o si está afuera de las `PlayZone`. Cuando lo devuelve emite `sent_back` con el motivo: ahí se engancha lo que le pase de más, como perder una vida.
+- **Partida.** `Mission` (`game/mission.gd`) cuenta al empezar lo que hay en el grupo `sd_card_source`: las memorias sueltas y los escombros y cuerpos con `has_card`. A cada una la reconoce por su ruta en el nivel, y así sabe cuáles ya salieron. `ExtractionZone` y `SniperZone` son, como `PlayZone`, un `AreaRect` (`game/area_rect.gd`).
+- **Peligros.** Ven con `Sight` (`game/sight.gd`), que solo choca con la capa `terrain`. Los drones y las cámaras enemigos están en la capa `enemy`, que chocan el dron del jugador y las piedras.
+- **Piezas de tamaño fijo.** Las que no tienen **Medidas** le dicen al panel cuánto ocupan con `piece_bounds()`. Lo que reacciona a una piedra tiene `hit_by_stone()`, y lo que abre un blanco, `activate()`.
 - **Bordes.** Al empezar el nivel, cada borde marcado crea un `GrindRail` invisible. En el editor solo se ve la franja.
 - **Escena limpia.** Se guarda lo que se configuró y nada más: el material, la colisión, el recorte y los rieles se arman solos.
 - **Panel.** Es un plugin del editor, en `addons/level_pieces/`; el juego no lo usa. `pieces_panel.gd` son los botones, `piece_shape.gd` sabe las medidas de cada pieza y `level_pieces_plugin.gd` hace los cambios en la escena.
@@ -177,4 +296,4 @@ Todavía no hay una herramienta para ir y volver. Esto es lo que se sabe, probad
 
 Una pieza nueva extiende `Block` y redefine lo que cambia: `_outline()` (el contorno que queda), `_cut_profiles()` (lo que se le saca) y `_cut_axis()` (desde qué lado se recorta), `_edge_line()` (dónde van los bordes), `_front_from()` (qué cuenta como cara de frente) y `_hidden_properties()` (lo que no aplica). `ramp.gd` es el ejemplo más corto.
 
-Las pruebas son `tests/blocks.gd` (las piezas en el juego), `tests/round_pieces.gd` (tubos y puentes), `tests/ground.gd` (los terrenos), `tests/limits.gd` (la zona y los pozos), `tests/level_menu.gd` (el selector) y `tests/editor/pieces_panel.gd` (el panel).
+Las pruebas son `tests/blocks.gd` (las piezas en el juego), `tests/round_pieces.gd` (tubos y puentes), `tests/ground.gd` (los terrenos), `tests/limits.gd` (la zona y los pozos), `tests/mission.gd` (las memorias, la salida y la búsqueda con el dron), `tests/enemies.gd` (los peligros, las piedras, el blanco y la compuerta), `tests/level_menu.gd` (el selector) y `tests/editor/pieces_panel.gd` (el panel).

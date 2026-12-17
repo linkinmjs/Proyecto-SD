@@ -8,7 +8,8 @@ extends Node3D
 ## jugador, su dron, qué vista tiene) vive en el PilotRig, y acá solo se usa el local.
 ##
 ## Estructura que espera en la escena: `WorldEnvironment`, `DirectionalLight3D` y al menos un
-## PilotRig. Un nivel con reglas propias (una carrera de aros, enemigos) extiende esta clase.
+## PilotRig. Si además tiene un nodo Mission, se juega por las memorias SD: acá se lo arranca y se
+## hace lo que pasa al morir, al extraer y al completarlo.
 
 ## Lo emite `warm_up_view()` cuando terminó de mirar alrededor (lo espera SceneTransition)
 signal view_warmed_up
@@ -19,13 +20,21 @@ const HUD_THEME := preload("res://gui/theme/hud_theme.tres")
 ## Sobre el panel de debug (50), bajo los diálogos de confirmación (90) y el fundido (100)
 const MENU_LAYER := 60
 const WARM_UP_STEPS := 8
+const EXTRACT := preload("res://assets/audio/game/extract.wav")
+## Cuánto queda la pantalla en nieve después de morir
+const DEATH_SECONDS := 1.8
+## Cuánto se ve el aviso de que una parte de las memorias quedó a salvo
+const PARTIAL_SECONDS := 2.2
 
 ## El participante que juega en esta máquina
 var local_rig: PilotRig = null
+## La partida, si este nivel la tiene
+var mission: Mission = null
 
 var _pause_menu: PauseMenu = null
 var _menu_layer: CanvasLayer = null
 var _hint: Label = null
+var _signal_cut: SignalCut = null
 var _warming_up := false
 ## La opción de cielo de la que salió el cielo actual ("random" o un id de SkyCatalog)
 var _sky_choice := ""
@@ -39,6 +48,9 @@ func _ready() -> void:
 	if local_rig:
 		_discard = local_rig.view_changed.connect(_on_view_changed)
 		_discard = local_rig.drone.stowed_changed.connect(_on_drone_stowed_changed)
+		_discard = local_rig.player.carried_changed.connect(_update_hint)
+		_discard = local_rig.player.killed.connect(_on_player_killed)
+		_start_mission()
 	_update_hint()
 	_apply_mouse_mode()
 
@@ -62,6 +74,63 @@ func _find_local_rig() -> PilotRig:
 		if rig and rig.is_local() and is_ancestor_of(rig):
 			return rig
 	return null
+
+
+# --- Partida -------------------------------------------------------------------------------
+
+func _start_mission() -> void:
+	mission = Mission.of(self)
+	if mission == null:
+		return
+	var _discard := mission.extracted.connect(_on_extracted)
+	add_child(MissionHud.new(mission))
+	mission.begin(self, local_rig.player)
+
+
+## La muerte no se muestra: la señal se corta. Con partida se empieza todo de nuevo; sin partida
+## (el sandbox) se vuelve al punto de aparición.
+func _on_player_killed(_cause: StringName) -> void:
+	local_rig.set_view(PilotRig.View.PLAYER)
+	_signal_cut.cut(&"MISSION_FAILED" if mission else &"")
+	if mission:
+		mission.fail()
+	await get_tree().create_timer(DEATH_SECONDS, false).timeout
+	if not is_inside_tree():
+		return
+	if mission:
+		_reload()
+	else:
+		# Pudo haber reaparecido antes por otro lado (se cayó a un pozo ya muerto)
+		if local_rig.player.dead:
+			local_rig.player.respawn(local_rig.player.on_board)
+		_signal_cut.restore()
+
+
+func _on_extracted(complete: bool) -> void:
+	local_rig.player.invulnerable = true
+	Sfx.play(self, EXTRACT)
+	if complete:
+		_finish()
+		return
+	local_rig.alert_hud.show_notice(&"MISSION_PARTIAL")
+	await get_tree().create_timer(PARTIAL_SECONDS, false).timeout
+	if is_inside_tree():
+		_reload()
+
+
+func _finish() -> void:
+	get_tree().paused = true
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	var again: bool = await UI.confirm("MISSION_COMPLETE", "MISSION_REPLAY", "MENU_RETURN_TO_MAIN")
+	if again:
+		get_tree().paused = false
+		_reload()
+	else:
+		_on_return_to_menu()
+
+
+func _reload() -> void:
+	SceneTransition.change_scene(scene_file_path)
 
 
 # --- Cielo ---------------------------------------------------------------------------------
@@ -122,6 +191,8 @@ func _on_return_to_menu() -> void:
 		_pause_menu.queue_free()
 		_pause_menu = null
 	Engine.time_scale = 1.0
+	# Lo que estaba a salvo vale mientras se siga jugando este nivel
+	Mission.forget(scene_file_path)
 	SceneTransition.change_scene(MAIN_MENU_SCENE)
 
 
@@ -149,6 +220,9 @@ func _build_overlays() -> void:
 	_menu_layer.name = "MenuLayer"
 	_menu_layer.layer = MENU_LAYER
 	add_child(_menu_layer)
+	_signal_cut = SignalCut.new()
+	_signal_cut.name = "SignalCut"
+	add_child(_signal_cut)
 
 	# Una línea con las teclas de la vista actual, debajo de los HUD del jugador y del dron
 	var hint_layer := CanvasLayer.new()
@@ -183,6 +257,8 @@ func _update_hint() -> void:
 	var key := "GAME_HINT_PLAYER"
 	if local_rig.view == PilotRig.View.DRONE:
 		key = "GAME_HINT_DRONE"
-	elif local_rig.drone.stowed:
+	elif local_rig.player.carried_drone:
 		key = "GAME_HINT_PLAYER_CARRYING"
+	elif local_rig.drone.stowed:
+		key = "GAME_HINT_PLAYER_NO_DRONE"
 	_hint.text = tr(key)

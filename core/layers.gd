@@ -11,3 +11,4 @@ const WALLRIDE := 1 << 4      ## capa 5: muros para wallride
 const INTERACTABLE := 1 << 5  ## capa 6: áreas que se usan con `interact` (ver Interactable)
 const GROUND := 1 << 6        ## capa 7: áreas de agua, pasto o escombros (ver Ground)
 const TERRAIN := 1 << 7       ## capa 8: el mundo sólido
+const ENEMY := 1 << 8        ## capa 9: drones y cámaras enemigos (los chocan el dron y las piedras)

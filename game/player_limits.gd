@@ -4,8 +4,7 @@ extends CanvasLayer
 ## (Ground.Type.PIT) y cuando pasa demasiado tiempo afuera de la zona de juego (PlayZone), con una
 ## cuenta regresiva en pantalla.
 ##
-## Por ahora el único castigo es volver y perder la cadena de trucos; el que necesite algo más se
-## conecta a `sent_back`.
+## Por ahora el único castigo es volver; el que necesite algo más se conecta a `sent_back`.
 
 signal sent_back(reason: Reason)
 
@@ -20,6 +19,8 @@ const FADE_SECONDS := 0.6
 const BLOCK_TOP := 150.0
 const TITLE_FONT_SIZE := 30
 const COUNT_FONT_SIZE := 84
+## El rojo de los avisos: la cuenta regresiva para volver a la zona
+const WARNING_COLOR := Color("#FF5A4E")
 
 var player: Player
 ## Cuánto le queda para volver a la zona. INF si está adentro o si no hay zona.
@@ -73,7 +74,7 @@ func _process(_delta: float) -> void:
 
 
 func _send_back(reason: Reason) -> void:
-	player.trick_chain.drop()
+	player.trick_feed.clear()
 	# Vuelve como estaba: arriba de la patineta o a pie
 	player.respawn(player.on_board)
 	_shade.color.a = 1.0
@@ -121,7 +122,7 @@ func _add_label(text: String, font_size: int) -> Label:
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.add_theme_font_override(&"font", load(UIPalette.HUD_FONT_BOLD) as Font)
 	label.add_theme_font_size_override(&"font_size", font_size)
-	label.add_theme_color_override(&"font_color", TrickHud.LOST_COLOR)
+	label.add_theme_color_override(&"font_color", WARNING_COLOR)
 	label.add_theme_constant_override(&"outline_size", 8)
 	_message.add_child(label)
 	return label

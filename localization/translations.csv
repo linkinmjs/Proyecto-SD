@@ -55,6 +55,9 @@ CTRL_RESET,Restablecer,Reset to defaults
 CTRL_RESET_CONFIRM,¿Borrar la calibración y las asignaciones de este mando?,Erase the calibration and bindings of this controller?
 CTRL_TITLE,Controles,Controls
 CTRL_UNBOUND,Sin asignar,Unbound
+DRONE_EVADED,ESQUIVADO,DODGED
+DRONE_LOST,Dron perdido: se está recargando,Drone lost: recharging
+DRONE_READY,Dron listo,Drone ready
 ERR_AUDIO_OPEN,No se pudo abrir la configuración de audio. Se cargan los valores por defecto.,Could not open the audio configuration file. The default settings will be loaded.
 ERR_AUDIO_PARSE,No se pudo leer la configuración de audio. Se cargan los valores por defecto.,Failed to read the audio configuration file. The default settings will be loaded.
 ERR_CONTROLLER_NOT_FOUND,"No se encontró el mando %s.
@@ -65,9 +68,10 @@ ERR_GRAPHICS_OPEN,No se pudo abrir la configuración gráfica. Se cargan los val
 ERR_GRAPHICS_PARSE,No se pudo leer la configuración gráfica. Se cargan los valores por defecto.,Failed to read the graphics configuration file. The default settings will be loaded.
 ERR_SETTINGS_OPEN,No se pudo abrir el archivo de ajustes. Se cargan los valores por defecto.,"Error loading the settings file, the default settings will be loaded."
 ERR_SETTINGS_PARSE,No se pudo leer el archivo de ajustes. Se cargan los valores por defecto.,"Error parsing the settings file, the default settings will be loaded."
-GAME_HINT_DRONE,[C] Vista del jugador   [Enter] Armar   [M] Modo   [Retroceso] Traer dron   [Esc] Pausa,[C] Player view   [Enter] Arm   [M] Mode   [Backspace] Recall drone   [Esc] Pause
-GAME_HINT_PLAYER,[C] Vista del dron   [E] Agarrar el dron   [X] Patineta   [Esc] Pausa,[C] Drone view   [E] Pick up drone   [X] Skateboard   [Esc] Pause
-GAME_HINT_PLAYER_CARRYING,[E] Dejar el dron   [X] Patineta   [Esc] Pausa,[E] Set the drone down   [X] Skateboard   [Esc] Pause
+GAME_HINT_DRONE,[C] Vista del jugador   [Enter] Armar   [M] Modo   [Retroceso] Dar por perdido   [Esc] Pausa,[C] Player view   [Enter] Arm   [M] Mode   [Backspace] Give it up   [Esc] Pause
+GAME_HINT_PLAYER,[C] Vista del dron   [E] Agarrar   [X] Patineta   [Clic] Piedra   [Esc] Pausa,[C] Drone view   [E] Pick up   [X] Skateboard   [Click] Stone   [Esc] Pause
+GAME_HINT_PLAYER_CARRYING,[E] Dejar el dron   [X] Patineta   [Clic] Piedra   [Esc] Pausa,[E] Set the drone down   [X] Skateboard   [Click] Stone   [Esc] Pause
+GAME_HINT_PLAYER_NO_DRONE,[X] Patineta   [Clic] Piedra   [Esc] Pausa,[X] Skateboard   [Click] Stone   [Esc] Pause
 GAME_LANGUAGE,Idioma,Language
 GAME_MOUSE_SENSITIVITY,Sensibilidad del mouse,Mouse sensitivity
 GAME_SECTION_INTERFACE,INTERFAZ,INTERFACE
@@ -145,20 +149,20 @@ M or the A button switch to the next mode. Stabilized modes also hold altitude a
 HELP_HUD,"[b]HUD de orientación[/b]
 Se ve en la vista del dron. Arriba al centro, la brújula. En el centro, la mira y la línea de horizonte, que por defecto coincide con el horizonte real de la cámara. A los costados, las cintas de velocidad y altura; arriba a la derecha, sus valores. Arriba a la izquierda, el modo de vuelo. Todo se configura en Opciones > Juego y HUD.","[b]Orientation HUD[/b]
 Shown in the drone view. Top center, the compass. In the center, the crosshair and the horizon line, which by default matches the real horizon of the camera. On the sides, the speed and altitude tapes; top right, their values. Top left, the flight mode. Everything can be configured in Options > Game and HUD."
-HELP_INTRO,"[b]Este juego es un prototipo en desarrollo.[/b] Por ahora es un sandbox para andar en skate y volar un dron FPV en el mismo lugar.
-El simulador de vuelo está basado en [url=https://github.com/Cykyrios/GodotDrone][color={accent}]GodotDrone[/color][/url], de Cykyrios, con licencia GPL-3.0.","[b]This game is a work-in-progress prototype.[/b] For now it is a sandbox to skate and fly an FPV drone in the same place.
+HELP_INTRO,"[b]Este juego es un prototipo en desarrollo.[/b] En cada nivel hay que conseguir todas las memorias SD y sacarlas por la salida antes de que se acabe el tiempo: quedate unos segundos adentro con alguna encima. Las que sacás quedan a salvo y podés volver por las demás con el reloj entero; si morís, perdés todas, también las que estaban a salvo. El sandbox es para practicar sin reloj.
+El simulador de vuelo está basado en [url=https://github.com/Cykyrios/GodotDrone][color={accent}]GodotDrone[/color][/url], de Cykyrios, con licencia GPL-3.0.","[b]This game is a work-in-progress prototype.[/b] In each level you have to get every SD memory card and take them out through the exit before time runs out: stay inside it for a few seconds with at least one on you. The ones you take out are safe, and you can go back for the rest with a full clock; if you die, you lose them all, safe ones included. The sandbox is for practicing without a clock.
 The flight simulator is based on [url=https://github.com/Cykyrios/GodotDrone][color={accent}]GodotDrone[/color][/url] by Cykyrios, licensed under GPL-3.0."
 HELP_KEYBOARD,"[b]Teclas y botones[/b] (entre paréntesis, el botón del gamepad)
   •  C (Y) cambia entre la vista del jugador y la del dron
   •  Enter (LB) arma y desarma el dron
   •  M (A) cambia el modo de vuelo
-  •  Retroceso (Back) trae el dron al piso, delante del jugador
+  •  Retroceso (Back) da el dron por perdido: vuelve a tus manos cuando termina de recargarse
   •  Escape (Start) abre el menú de pausa
 Herramientas de desarrollo: Tab abre el panel de debug del jugador, R reinicia al jugador, F2 reinicia la escena y F1 fuerza una caída.","[b]Keys and buttons[/b] (gamepad button in parentheses)
   •  C (Y) switches between the player's view and the drone's
   •  Enter (LB) arms and disarms the drone
   •  M (A) cycles through flight modes
-  •  Backspace (Back) brings the drone back to the ground in front of the player
+  •  Backspace (Back) gives the drone up as lost: it comes back to your hands once it recharges
   •  Escape (Start) opens the pause menu
 Development tools: Tab opens the player debug panel, R resets the player, F2 restarts the scene and F1 forces a fall."
 HELP_MENU_NAVIGATION,"[b]Menús con un solo periférico[/b]
@@ -175,6 +179,8 @@ HELP_PLAYER,"[b]A pie y en skate[/b] (teclado y mouse)
   •  En agua, pasto o escombros no se patina: la patineta se frena, la guardás y seguís a pie, más lento
   •  E levanta la patineta del piso después de una caída
   •  E agarra el dron cuando lo tenés cerca y desarmado; con el dron encima, E lo deja en el piso delante tuyo
+  •  E agarra una memoria SD
+  •  Clic izquierdo o Q tira una piedra hacia donde mirás; para la siguiente hay que esperar unos segundos. Una pedrada hace explotar un dron enemigo, deja ciega una cámara o acciona un blanco
 La sensibilidad del mouse se ajusta en Opciones > Juego y HUD.","[b]On foot and on the skateboard[/b] (keyboard and mouse)
   •  W A S D to move and the mouse to look around
   •  Space jumps, Shift runs and Ctrl crouches
@@ -184,23 +190,30 @@ La sensibilidad del mouse se ajusta en Opciones > Juego y HUD.","[b]On foot and 
   •  You cannot skate on water, grass or rubble: the board slows down, you put it away and go on foot, slower
   •  E picks the skateboard up from the ground after a fall
   •  E picks the drone up when it is close and disarmed; while you carry it, E sets it down in front of you
+  •  E picks up an SD memory card
+  •  Left click or Q throws a stone where you are looking; you have to wait a few seconds for the next one. A stone blows up an enemy drone, blinds a camera or triggers a target
 Mouse sensitivity is set in Options > Game and HUD."
 HELP_TITLE,Ayuda,Help
-HELP_TRICKS,"[b]Trucos y puntos[/b]
-  •  En el aire, Espacio hace un truco según la dirección que mantengas: solo o con W, kickflip; con D, heelflip; con A, pop shove-it; con S, 360 flip, que da más puntos pero tarda más. Si aterrizás antes de que termine, te caés.
+HELP_TRICKS,"[b]Trucos[/b]
+  •  En el aire, Espacio hace un truco según la dirección que mantengas: solo o con W, kickflip; con D, heelflip; con A, pop shove-it; con S, 360 flip, que tarda más. Si aterrizás antes de que termine, te caés.
   •  Al caer sobre un riel o un borde, la tabla se desliza: derecho es un 50-50 y entrando cruzado, un boardslide. Mantené el equilibrio con A y D para que el marcador quede en el centro; cuanto más dura, más difícil se pone. Si llega a un extremo, te caés. Espacio salta del riel.
   •  Con el dron se reconocen flips, rolls, giros 360, picadas, split-S, Immelmann, órbitas y power loops.
-Los trucos seguidos se encadenan: los puntos se suman y se multiplican por la cantidad de trucos. Se cobran cuando pasa un momento sin hacer otro; si te caés (o chocás el dron), se pierden. Repetir el mismo truco rinde cada vez menos.","[b]Tricks and score[/b]
-  •  In the air, Space does a trick depending on the direction you hold: alone or with W, kickflip; with D, heelflip; with A, pop shove-it; with S, 360 flip, which is worth more points but takes longer. If you land before it finishes, you fall.
+  •  Orbitar con el dron unos escombros o un cuerpo, con la nariz hacia el centro, los revisa: el aro del piso marca hasta dónde podés alejarte y se va llenando. Si escondían una memoria, aparece al lado.
+  •  En medio de un flip o un roll, el dron esquiva tiros y explosiones.
+Los nombres de los trucos que hacés seguidos aparecen abajo del centro de la pantalla. La línea se borra cuando pasa un momento sin hacer otro, o si te caés o chocás el dron.","[b]Tricks[/b]
+  •  In the air, Space does a trick depending on the direction you hold: alone or with W, kickflip; with D, heelflip; with A, pop shove-it; with S, 360 flip, which takes longer. If you land before it finishes, you fall.
   •  When you land on a rail or a ledge, the board slides: straight on it is a 50-50, and coming in crossed, a boardslide. Keep your balance with A and D so the marker stays in the center; the longer it lasts, the harder it gets. If it reaches an end, you fall. Space jumps off the rail.
   •  The drone recognizes flips, rolls, 360 spins, dives, split-S, Immelmanns, orbits and power loops.
-Tricks done back to back are chained: their points add up and are multiplied by the number of tricks. They are cashed in after a moment without another trick; if you fall (or crash the drone), they are lost. Repeating the same trick is worth less each time."
+  •  Orbiting rubble or a body with the drone, nose toward the center, searches it: the ring on the ground shows how far out you can go and fills up. If a memory card was hidden there, it shows up next to it.
+  •  In the middle of a flip or a roll, the drone dodges shots and explosions.
+The names of the tricks you do back to back show up below the center of the screen. The line clears after a moment without another trick, or if you fall or crash the drone."
 HELP_VIEWS,"[b]Dos vistas[/b]
-La pantalla muestra la vista del jugador o la cámara FPV del dron: C o el botón Y del gamepad cambian de una a otra. Los dos se simulan siempre, aunque no los estés mirando. Los sticks vuelan el dron desde cualquier vista, así que también podés volarlo a la vista desde los ojos del jugador; el teclado y el mouse mueven al jugador solo mientras se ve su vista.","[b]Two views[/b]
-The screen shows either the player's view or the drone's FPV camera: C or the Y button on the gamepad switches between them. Both are always simulated, even when you are not looking at them. The sticks fly the drone from either view, so you can also fly it line of sight through the player's eyes; the keyboard and mouse only move the player while their view is on screen."
+La pantalla muestra la vista del jugador o la cámara FPV del dron: C o el botón Y del gamepad cambian de una a otra. Los dos se simulan siempre, aunque no los estés mirando. Los sticks vuelan el dron desde cualquier vista, así que también podés volarlo a la vista desde los ojos del jugador; el teclado y el mouse mueven al jugador solo mientras se ve su vista.
+Si el dron choca fuerte o lo alcanza un tiro o una explosión, se pierde: la pantalla vuelve al jugador y el dron vuelve a tus manos cuando termina de recargarse. El ícono de abajo a la derecha muestra cuánto falta.","[b]Two views[/b]
+The screen shows either the player's view or the drone's FPV camera: C or the Y button on the gamepad switches between them. Both are always simulated, even when you are not looking at them. The sticks fly the drone from either view, so you can also fly it line of sight through the player's eyes; the keyboard and mouse only move the player while their view is on screen.
+If the drone crashes hard or is hit by a shot or an explosion, it is lost: the screen goes back to the player and the drone returns to your hands once it recharges. The icon at the bottom right shows how long is left."
 HUD_ALT,ALT,ALT
 HUD_ALTITUDE,Altura,Altitude
-HUD_CHAIN_LOST,Cadena perdida,Chain lost
 HUD_COMPASS,Brújula,Compass
 HUD_COMPASS_E,E,E
 HUD_COMPASS_N,N,N
@@ -232,7 +245,6 @@ HUD_PRESET_FULL,Completo,Full
 HUD_PRESET_MINIMAL,Mínimo,Minimal
 HUD_PRESET_STANDARD,Estándar,Standard
 HUD_RPM,RPM de motores,Motor RPM
-HUD_SCORE,Puntos,Score
 HUD_SIDE_TAPES,Cintas laterales,Side tapes
 HUD_SPD,VEL,SPD
 HUD_SPEED,Velocidad,Speed
@@ -247,6 +259,7 @@ HUD_STICKS,Visor de sticks,Stick display
 HUD_UNIT_KMH,km/h,km/h
 HUD_UNIT_M,m,m
 HUD_UNIT_MPS,m/s,m/s
+HUD_UNIT_S,s,s
 HUD_VS,VS,VS
 HUD_ZONE_RETURN,VOLVÉ A LA ZONA,RETURN TO THE ZONE
 LEVELS_LOCKED,%s · bloqueado,%s · locked
@@ -272,6 +285,12 @@ MENU_QUIT_CONFIRM,¿Querés salir del juego?,Do you want to quit the game?
 MENU_RESUME,Continuar,Resume
 MENU_RETURN_CONFIRM,¿Volver al menú principal?,Return to the main menu?
 MENU_RETURN_TO_MAIN,Menú principal,Main menu
+MISSION_COMPLETE,Todas las memorias están afuera.,Every memory card is out.
+MISSION_EXTRACTING,Extrayendo %d %%,Extracting %d%%
+MISSION_FAILED,SEÑAL PERDIDA,SIGNAL LOST
+MISSION_GO_EXTRACT,Volvé a la salida,Get back to the exit
+MISSION_PARTIAL,A salvo. Faltan las demás,Safe. The others are still out there
+MISSION_REPLAY,Jugar de nuevo,Play again
 OPT_AUDIO,Audio,Audio
 OPT_CONTROLS,Controles,Controls
 OPT_GAME,Juego y HUD,Game and HUD
@@ -285,6 +304,7 @@ PLAYER_STATE_WALLRIDE,WALLRIDE,WALLRIDE
 PROMPT_BOARD_PICK_UP,[E] Levantar la patineta,[E] Pick up the skateboard
 PROMPT_DRONE_DISARM_FIRST,Desarmá el dron para agarrarlo,Disarm the drone to pick it up
 PROMPT_DRONE_PICK_UP,[E] Agarrar el dron,[E] Pick up the drone
+PROMPT_SD_PICK_UP,[E] Agarrar la memoria,[E] Pick up the memory card
 QUAD_ACRO_PLUS,Acro+,Acro+
 QUAD_BATTERY_WEIGHT,Peso de batería,Battery weight
 QUAD_CAMERA_ANGLE,Ángulo de cámara,Camera angle
@@ -384,6 +404,12 @@ QUAD_RESET_RATES,Restablecer rates,Reset rates
 QUAD_ROLL,Roll,Roll
 QUAD_TITLE,Ajustes del dron,Quad settings
 QUAD_YAW,Yaw,Yaw
+SCAN_EMPTY,Acá no hay nada,Nothing here
+SCAN_FOUND,Había una memoria,There was a memory card
+SCAN_PROGRESS,Vueltas: %.1f / %.0f,Orbits: %.1f / %.0f
+THREAT_CAMERA,TE VE UNA CÁMARA,A CAMERA SEES YOU
+THREAT_DRONE,TE PERSIGUE UN DRON,A DRONE IS AFTER YOU
+THREAT_SNIPER,EN LA MIRA,IN THE CROSSHAIRS
 TRICK_BIG_AIR,Big air,Big air
 TRICK_BOARDSLIDE,Boardslide,Boardslide
 TRICK_FIFTY_FIFTY,50-50,50-50

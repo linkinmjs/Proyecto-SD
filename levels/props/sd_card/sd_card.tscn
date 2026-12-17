@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://levels/props/sd_card/sd_card.gd" id="1_script"]
+
+[node name="SdCard" type="Node3D"]
+script = ExtResource("1_script")

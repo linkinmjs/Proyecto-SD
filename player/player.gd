@@ -16,6 +16,11 @@ var debug_disable_falls: bool = false
 # Falso mientras la vista está en el dron (visor FPV puesto): el jugador no lee teclado ni mouse,
 # pero su física sigue corriendo. Lo maneja set_view_active().
 var input_enabled: bool = true
+# Murió y todavía no reapareció: su cuerpo sigue en el mundo, pero nadie lo maneja
+var dead: bool = false
+# Nada lo mata: al extraer, y con la opción del panel de debug
+var invulnerable: bool = false
+var debug_invulnerable: bool = false
 # Punto al que vuelve el jugador con respawn() (se toma de la posición inicial)
 var respawn_transform: Transform3D
 
@@ -32,6 +37,9 @@ const WALLRIDE_LAYER_BIT := Layers.WALLRIDE  # muros, solo desde el aire
 const VERT_PROBE_LENGTH := 1.0      # desde el centro de la cápsula (0.91) hasta 9 cm bajo los pies
 var skate_physics: SkateGroundPhysics
 var ground_effects: GroundEffects
+var stones: StoneThrower
+# Los enemigos que lo tienen en la mira (los muestra AlertHud)
+var threats := Threats.new()
 const FLOOR_SNAP_LENGTH := 0.4      # probar 0.2–0.8
 
 # =========================
@@ -53,6 +61,11 @@ const FLOOR_SNAP_LENGTH := 0.4      # probar 0.2–0.8
 @export var GRASS_BRAKE: float = 12.0
 @export var RUBBLE_FOOT_SPEED: float = 0.65
 @export var RUBBLE_BRAKE: float = 22.0
+
+# Piedras (ver StoneThrower)
+@export var STONE_SPEED: float = 22.0
+@export var STONE_AIM_RANGE: float = 20.0           # hasta acá (m) pega donde se mira; más lejos, cae antes
+@export var STONE_COOLDOWN: float = 4.0
 
 @export var MOUSE_SENSITIVITY: float = 0.08
 @export var CAMERA_SURFACE_FOLLOW: float = 0.5      # 0 = horizonte fijo, 1 = la vista sigue la normal entera
@@ -111,7 +124,7 @@ var _crouch_tween: Tween
 @onready var vert_probe: RayCast3D = $VertProbe
 @onready var grind_sensor: Area3D = $GrindSensor
 @onready var interactor: Interactor = $Interactor
-@onready var trick_chain: TrickChain = $TrickChain
+@onready var trick_feed: TrickFeed = $TrickFeed
 
 # Audios
 @onready var skating: AudioStreamPlayer3D = $Sfx/Skating
@@ -275,6 +288,8 @@ var _charge_flash: ColorRect
 signal jump_charge_full
 ## Volvió a su punto de aparición
 signal respawned
+## Lo mataron. `cause`: qué fue (sniper, blast, time). Qué pasa después lo decide el nivel.
+signal killed(cause: StringName)
 
 
 # Escena de la tabla suelta que aparece al caerse
@@ -302,11 +317,14 @@ var carried_drone: Drone = null
 # =========================
 func _ready() -> void:
 	add_to_group("player")
+	# Las explosiones lo alcanzan (ver Blast)
+	add_to_group(&"blast_target")
 	respawn_transform = global_transform
 	interactor.setup(self, camera)
 	skate_physics = SkateGroundPhysics.new(self)
 	ground_effects = GroundEffects.new(self)
 	grind_balance = GrindBalance.new(self)
+	stones = StoneThrower.new(self)
 	floor_snap_length = FLOOR_SNAP_LENGTH
 	safe_margin = 0.02            # probar 0.01–0.05
 	skate_max_speed_current = SKATE_MAX_FLAT_SPEED
@@ -343,7 +361,7 @@ func _apply_game_settings() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	# Con el mouse libre (menú de debug abierto) o con la vista en el dron no se mueve la cámara
-	if event is InputEventMouseMotion and input_enabled and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if event is InputEventMouseMotion and _is_listening() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		# Yaw SOLO en Head (no en el cuerpo)
 		head.rotate_y(deg_to_rad(-event.relative.x * MOUSE_SENSITIVITY))
 
@@ -402,6 +420,8 @@ func _physics_process(delta: float) -> void:
 	_update_input_direction()
 	_update_jump_charge(delta)
 	_update_interaction()
+	stones.update(delta)
+	threats.tick(delta)
 
 	_update_speed_label()
 
@@ -586,21 +606,25 @@ func foot_speed_factor() -> float:
 
 
 ## Lectura de acciones del jugador. Todo el código del jugador pasa por acá (y no por Input
-## directo) para que la entrada se pueda apagar mientras la vista está en el dron.
+## directo) para que la entrada se pueda apagar mientras la vista está en el dron o está muerto.
+func _is_listening() -> bool:
+	return input_enabled and not dead
+
+
 func action_pressed(action: StringName) -> bool:
-	return input_enabled and Input.is_action_pressed(action)
+	return _is_listening() and Input.is_action_pressed(action)
 
 
 func action_just_pressed(action: StringName) -> bool:
-	return input_enabled and Input.is_action_just_pressed(action)
+	return _is_listening() and Input.is_action_just_pressed(action)
 
 
 func action_just_released(action: StringName) -> bool:
-	return input_enabled and Input.is_action_just_released(action)
+	return _is_listening() and Input.is_action_just_released(action)
 
 
 func input_axis(negative: StringName, positive: StringName) -> float:
-	return Input.get_axis(negative, positive) if input_enabled else 0.0
+	return Input.get_axis(negative, positive) if _is_listening() else 0.0
 
 
 ## Activa o desactiva la vista del jugador: su cámara, su HUD y la lectura de teclado y mouse.
@@ -916,6 +940,11 @@ func obtain_world_board() -> void:
 	reset_skate_pose()
 
 
+## La tabla perdida: vuelve sola cuando termina su cuenta. null si la tiene.
+func get_lost_board() -> WorldBoard:
+	return _world_board if is_instance_valid(_world_board) else null
+
+
 func _discard_world_board() -> void:
 	if is_instance_valid(_world_board):
 		_world_board.queue_free()
@@ -938,11 +967,16 @@ func _update_interaction() -> void:
 func pick_up_drone(drone: Drone) -> bool:
 	if carried_drone != null or not drone.stow():
 		return false
+	receive_drone(drone)
+	return true
+
+
+## Pasa a llevar encima un dron que ya está fuera del mundo: lo guardó, o se terminó de recargar.
+func receive_drone(drone: Drone) -> void:
 	carried_drone = drone
 	# El dron manda: si vuelve al mundo por otro camino, el jugador deja de llevarlo
 	drone.stowed_changed.connect(_on_carried_drone_stowed_changed)
 	carried_changed.emit()
-	return true
 
 
 ## Apoya en el piso, frente al jugador, el dron que lleva encima.
@@ -1258,11 +1292,36 @@ func stop_rolling_sound() -> void:
 
 
 # =========================
+# Muerte
+# =========================
+## Lo mata. Devuelve false si no se podía (ya estaba muerto, o es invulnerable).
+func kill(cause: StringName) -> bool:
+	if dead or invulnerable or debug_invulnerable:
+		return false
+	dead = true
+	threats.clear()
+	killed.emit(cause)
+	return true
+
+
+## Lo alcanzó una explosión (ver Blast).
+func on_blast(_blast: Node3D) -> void:
+	var _killed := kill(&"blast")
+
+
+## Las partes que un enemigo tiene que ver para apuntarle: el pecho y la cabeza. Agachado bajan.
+func get_sight_points() -> Array[Vector3]:
+	return [collision_shape.global_position, camera.global_position]
+
+
+# =========================
 # Reaparición
 # =========================
 ## Devuelve al jugador a respawn_transform: sin velocidad, con la patineta recuperada
 ## y, si mount_board es true, arriba de la patineta.
 func respawn(mount_board: bool = true) -> void:
+	dead = false
+	threats.clear()
 	# Su tabla tirada en el mundo se descarta: el jugador vuelve con ella
 	_discard_world_board()
 	has_board_equipped = true

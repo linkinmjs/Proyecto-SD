@@ -33,6 +33,11 @@ func _process(delta: float) -> void:
 		_return_to_owner()
 
 
+## Cuánto falta para que vuelva sola.
+func time_left() -> float:
+	return maxf(auto_return_timeout - _elapsed, 0.0)
+
+
 func _on_interacted(_by: Node3D) -> void:
 	_return_to_owner()
 

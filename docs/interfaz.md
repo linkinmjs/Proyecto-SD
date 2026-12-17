@@ -81,4 +81,4 @@ El cursor sigue al control con foco, o al que está bajo el mouse. Si la pantall
 
 ## El HUD va aparte
 
-`gui/theme/hud_theme.tres` define por su cuenta todo lo que usan el HUD del jugador, el del dron y los trucos, y sus fuentes son las constantes `HUD_*` de la paleta. Así, cambiar los menús no cambia lo que se ve jugando. Cuando le toque al HUD, se parte de ahí.
+`gui/theme/hud_theme.tres` define por su cuenta todo lo que usan el HUD del jugador, el del dron, los trucos, la partida (`MissionHud`), los avisos (`AlertHud`) y el corte de señal al morir (`SignalCut`), y sus fuentes son las constantes `HUD_*` de la paleta. El inventario (`InventoryHud`) dibuja sus casilleros a mano, con la misma fuente y los colores en sus propias constantes. Así, cambiar los menús no cambia lo que se ve jugando. Cuando le toque al HUD, se parte de ahí.

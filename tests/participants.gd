@@ -126,7 +126,7 @@ func _ready() -> void:
 	check(local.drone.stowed and not remote.drone.stowed, "y E guarda el propio")
 	await tap("respawn")
 	await frames(30)
-	check(remote.drone.global_position.distance_to(BASE + Vector3(20, 0.1, -1.5)) < 0.5, "'traer el dron' no mueve el ajeno")
+	check(remote.drone.global_position.distance_to(BASE + Vector3(20, 0.1, -1.5)) < 0.5, "dar el propio por perdido no toca el ajeno")
 
 	print("== 6. Cada uno con su patineta")
 	pl.respawn(true)

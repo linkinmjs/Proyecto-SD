@@ -14,7 +14,7 @@
 [ext_resource type="PackedScene" uid="uid://bectmn5k03nf" path="res://player/state_machine/player_state_machine.tscn" id="12_jevs6"]
 [ext_resource type="Theme" uid="uid://cf465axlen6ii" path="res://gui/theme/hud_theme.tres" id="20_hudtheme"]
 [ext_resource type="Script" path="res://core/interaction/interactor.gd" id="21_interactor"]
-[ext_resource type="Script" path="res://core/tricks/trick_chain.gd" id="22_chain"]
+[ext_resource type="Script" path="res://core/tricks/trick_feed.gd" id="22_feed"]
 [ext_resource type="Script" path="res://player/tricks/skate_trick_detector.gd" id="23_tricks"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_ev8tb"]
@@ -266,12 +266,12 @@ player = NodePath("..")
 camera_3d = NodePath("../Tilt/Head/Camera3D")
 label_state = NodePath("../CanvasLayer/Debug/VBoxContainer/StateLabel")
 
-[node name="TrickChain" type="Node" parent="."]
-script = ExtResource("22_chain")
+[node name="TrickFeed" type="Node" parent="."]
+script = ExtResource("22_feed")
 
-[node name="SkateTrickDetector" type="Node" parent="." node_paths=PackedStringArray("player", "chain")]
+[node name="SkateTrickDetector" type="Node" parent="." node_paths=PackedStringArray("player", "feed")]
 script = ExtResource("23_tricks")
 player = NodePath("..")
-chain = NodePath("../TrickChain")
+feed = NodePath("../TrickFeed")
 
 [editable path="PlayerStateMachine"]

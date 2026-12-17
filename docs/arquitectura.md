@@ -10,40 +10,44 @@ Qué es el juego, qué se siente y qué evitamos está en [identidad.md](identid
 
 | Carpeta | Qué tiene | Depende de |
 |---|---|---|
-| `core/` | Piezas transversales que no saben de skate ni de vuelo: capas de física (`layers.gd`), qué se patina de cada superficie (`surface.gd`), qué terreno se pisa (`ground.gd`), interacción (`interaction/`), la cadena de puntos (`tricks/`) y el contorno para encontrar objetos (`outline.gd`). Acá irán vida, stamina e inventario. | nada |
-| `player/` | El jugador: `player.gd`, la física del skate (`skate_ground_physics.gd`), la máquina de estados (`state_machine/`), los trucos (`tricks/`), el equilibrio del grind (`grind_balance.gd`), lo que le hace cada terreno (`ground_effects.gd`) y la patineta (`skateboard/`). | `core/` |
-| `drone/` | El dron: física y `drone.gd`, controlador de vuelo, cámara FPV y su señal de video (`fpv_camera/`), radio, las maniobras que reconoce (`maneuvers/`) y su HUD de vuelo (`hud/`). | `core/`, `player/` (solo para saber quién es su piloto) |
-| `game/` | Lo que une las piezas en una partida. Hoy, `PilotRig`: un participante con su jugador, su dron y su radio, `TrickHud`, los puntos en pantalla, y hasta dónde se puede ir: `PlayZone`, el área de juego, y `PlayerLimits`, que devuelve al jugador si sale de ella o se cae a un pozo. | `player/`, `drone/` |
-| `levels/` | `level.gd` (lo común a todos los niveles), `level_catalog.gd` (qué niveles hay, para el selector del menú), el sandbox y los demás niveles, el nivel base para empezar otros (`template/`), las piezas para bocetar (`blocks/`), los props y los cielos. Cómo armar un nivel está en [niveles.md](niveles.md). | `game/`, `gui/` |
+| `core/` | Piezas transversales que no saben de skate ni de vuelo: capas de física (`layers.gd`), qué se patina de cada superficie (`surface.gd`), qué terreno se pisa (`ground.gd`), interacción (`interaction/`), la línea de trucos (`tricks/`), el contorno para encontrar objetos (`outline.gd`), las cuentas regresivas (`cooldown.gd`), la cuenta de una órbita (`orbit_scan.gd`) y los sonidos sueltos (`sfx.gd`). Acá irán vida, stamina e inventario. | nada |
+| `player/` | El jugador: `player.gd` (también cómo muere), la física del skate (`skate_ground_physics.gd`), la máquina de estados (`state_machine/`), los trucos (`tricks/`), el equilibrio del grind (`grind_balance.gd`), lo que le hace cada terreno (`ground_effects.gd`), la patineta (`skateboard/`), las piedras (`stone.gd`, `stone_thrower.gd`) y quién lo tiene en la mira (`threats.gd`). | `core/` |
+| `drone/` | El dron: física y `drone.gd` (también cómo se rompe y se recarga), controlador de vuelo, cámara FPV y su señal de video (`fpv_camera/`), radio, las maniobras que reconoce (`maneuvers/`) y su HUD de vuelo (`hud/`). | `core/`, `player/` (solo para saber quién es su piloto) |
+| `game/` | Lo que une las piezas en una partida: `PilotRig`, un participante con su jugador, su dron y su radio; `Mission`, las memorias y el reloj, con `MissionHud` y la salida (`ExtractionZone`); `SignalCut`, el corte de señal al morir; `Sight`, quién ve a quién; los HUD del participante local (`TrickHud`, `AlertHud`, `InventoryHud`), y hasta dónde se puede ir: `PlayZone`, el área de juego, y `PlayerLimits`, que devuelve al jugador si sale de ella o se cae a un pozo. Las zonas son un `AreaRect`. | `player/`, `drone/` |
+| `enemies/` | Lo que mata: el francotirador (`sniper_zone.gd`), la cámara de seguridad, los drones enemigos (`enemy_drone.gd`, la base; `bomb_drone.gd`, el perseguidor; `lure_drone.gd`, el dron bebé) y la explosión (`blast.gd`). | `game/` y lo que conoce `game/` |
+| `levels/` | `level.gd` (lo común a todos los niveles, también qué pasa al morir y al extraer), `level_catalog.gd` (qué niveles hay, para el selector del menú), el sandbox y los demás niveles, el nivel base para empezar otros (`template/`), las piezas para bocetar (`blocks/`, también la salida y la compuerta), los props (también la memoria SD, los escombros y el cuerpo que se revisan con el dron y el blanco para las piedras) y los cielos. Cómo armar un nivel está en [niveles.md](niveles.md). | `game/`, `gui/` |
 | `gui/` | Menús, pantalla de arranque, tema visual. El estilo y cómo armar una pantalla nueva están en [interfaz.md](interfaz.md). | autoloads |
 | `autoloads/` | Servicios globales: ajustes, audio, controles, gráficos, transición de escenas, herramientas de debug. | — |
-| `assets/` | Arte, audio, fuentes, shaders y materiales. Sin lógica. | — |
+| `assets/` | Arte, audio, fuentes, shaders y materiales. Sin lógica. Los sonidos de `audio/enemies/` y `audio/game/` son provisorios. | — |
 | `asset_import/` | El script que procesa los modelos `.glb` del dron cuando Godot los importa. | — |
 | `localization/` | `translations.csv`, con español e inglés. | — |
-| `addons/` | Herramientas del editor; el juego no las usa. Hoy, el panel para armar niveles con las piezas (`level_pieces/`). | `levels/blocks/` |
+| `addons/` | Herramientas del editor; el juego no las usa. Hoy, el panel para armar niveles con las piezas (`level_pieces/`). | Las piezas que pone: `levels/`, `game/` (las zonas) y `enemies/` |
 | `tests/` | Pruebas que corren el juego sin ventana y, en `editor/`, las de las herramientas del editor. Godot no importa esta carpeta. | — |
 | `docs/` | Este documento y [pendientes.md](pendientes.md). Godot tampoco la importa. | — |
 
-La regla de dependencias es la tabla leída de arriba hacia abajo: `core/` no conoce a nadie, las entidades conocen a `core/`, `game/` conoce a las entidades y los niveles conocen a `game/`. Un nivel nunca nombra a `Player` ni a `Drone`.
+La regla de dependencias es la tabla leída de arriba hacia abajo: `core/` no conoce a nadie, las entidades (`player/`, `drone/`) conocen a `core/`, `game/` conoce a las entidades, `enemies/` conoce a `game/` y los niveles conocen a `game/`. Hacia arriba, nunca: un nivel no nombra a `Player` ni a `Drone`, y `player/` no conoce a `enemies/`. Cuando algo tiene que avisarle a otra cosa que no conoce, lo hace por un grupo o un método con nombre fijo (ver [Convenciones entre piezas](#convenciones-entre-piezas)): la piedra no sabe qué es una cámara, solo llama a `hit_by_stone()`.
 
 ## Cómo se arma una partida
 
 ```
 Pantalla de arranque → Menú principal → Selector de niveles → SceneTransition → Nivel
                                                                                   │
-Level (levels/level.gd)          cielo, pausa, ayuda de teclas, calentamiento de shaders
- ├─ WorldEnvironment, luz, Map…  el mundo
+Level (levels/level.gd)          cielo, pausa, ayuda de teclas, calentamiento de shaders, muerte y extracción
+ ├─ WorldEnvironment, luz, Map…  el mundo, con sus memorias y sus peligros
+ ├─ Mission (game/)              si el nivel se juega por las memorias: el reloj y lo que se consiguió
+ ├─ MissionHud, SignalCut        los agrega Level: la partida en pantalla y el corte de señal al morir
  └─ PilotRig (game/)             un participante
      ├─ Player                   se mueve con teclado y mouse
      ├─ Drone + FPVCamera        se vuela con joystick o radio
      ├─ AnalogVideo              ensucia la vista del dron según la distancia al jugador
      ├─ RadioController          lee los sticks y se los pasa al dron
-     └─ TrickHud, PlayerLimits   solo el participante local: puntos, zona de juego y pozos
+     ├─ TrickHud, PlayerLimits   solo el participante local: trucos, zona de juego y pozos
+     └─ AlertHud, InventoryHud   también solo del local: avisos, y patineta, dron y piedra
 ```
 
-- **`Level`** es lo que comparten todos los niveles. Busca al participante local (`local_rig`) y lo usa para la ayuda de teclas y el calentamiento. Un nivel con reglas propias extiende esta clase.
+- **`Level`** es lo que comparten todos los niveles. Busca al participante local (`local_rig`) y lo usa para la ayuda de teclas y el calentamiento. Si el nivel tiene un nodo `Mission`, la arranca y decide qué pasa al morir y al extraer (ver [Partida, peligros y muerte](#partida-peligros-y-muerte)). Un nivel con reglas propias extiende esta clase.
 - **`PilotRig`** decide qué vista está en pantalla (`toggle_view`) y empareja al dron con su piloto. El jugador y el dron se simulan los dos siempre.
-- **`Player`** lee su entrada solo por `action_pressed()`, `action_just_pressed()` e `input_axis()`. Con la vista en el dron esas funciones devuelven "nada" y el cuerpo sigue simulándose.
+- **`Player`** lee su entrada solo por `action_pressed()`, `action_just_pressed()` e `input_axis()`. Con la vista en el dron, o muerto, esas funciones devuelven "nada" y el cuerpo sigue simulándose.
 
 ## Reglas al agregar cosas
 
@@ -55,7 +59,7 @@ Level (levels/level.gd)          cielo, pausa, ayuda de teclas, calentamiento de
 6. **Componentes antes que herencia.** Lo que varias entidades van a compartir (ser interactuable, tener vida) es un nodo hijo con señales, no una clase base.
 7. **Los autoloads son servicios, no estado de la partida.** El estado de una partida vive en el nivel y en los participantes.
 8. **Valores de movimiento ajustables:** `@export` en `Player` y una fila en `DebugTools.TUNABLES`, así se tocan jugando con `Tab`.
-9. **Idioma del código:** español en `player/`, `core/`, `game/`, `levels/`, `addons/`, `tests/` y `docs/`; inglés en lo heredado del simulador (`drone/`, `gui/`, casi todos los autoloads). No se mezclan dentro de un archivo.
+9. **Idioma del código:** español en `player/`, `core/`, `game/`, `enemies/`, `levels/`, `addons/`, `tests/` y `docs/`; inglés en lo heredado del simulador (`drone/`, `gui/`, casi todos los autoloads). No se mezclan dentro de un archivo.
 10. **Cada cambio de física o de juego pasa por la batería de `tests/`**, y cada mecánica nueva trae su prueba.
 
 ## Interacción
@@ -65,7 +69,7 @@ Level (levels/level.gd)          cielo, pausa, ayuda de teclas, calentamiento de
 - **`Interactable`**: un `Area3D` que se le agrega a cualquier objeto. Tiene el cartel (`prompt_key`), quién lo puede usar (`filter`) y cuándo (`condition`). Emite `interacted(by)`.
 - **`Interactor`**: el sensor del jugador. Elige lo que está de frente y cerca, sin exigir mirar al piso; lo que está pegado entra aunque esté de espaldas; lo que queda detrás de una pared no.
 
-Hoy lo usan el dron (se guarda con `E` si está desarmado, y con `E` se deja en el piso) y la patineta caída. Un objeto nuevo necesita un `Interactable` hijo y conectarse a su señal; no hay que tocar al jugador.
+Hoy lo usan el dron (se guarda con `E` si está desarmado, y con `E` se deja en el piso), la patineta caída y la memoria SD. Un objeto nuevo necesita un `Interactable` hijo y conectarse a su señal; no hay que tocar al jugador.
 
 ## Sticks del dron y calibración
 
@@ -80,18 +84,18 @@ Todo lo que vuela o muestra los sticks los lee con `Controls.get_channel()`: el 
 
 `PilotRig` mide en cada cuadro la distancia entre el jugador y su dron, y con eso maneja dos cosas:
 
-- **`AnalogVideo`** (`drone/fpv_camera/`): la vista del dron pasa por un video análogo. Con buena señal la imagen es blanda, tiene grano leve y una ráfaga de interferencia cada 4 a 10 s. Desde `clear_range` (100 m) la señal empeora con la distancia y en `lost_range` (300 m) queda casi solo nieve. Solo cambia la imagen: los sticks responden a cualquier distancia. Cubre también el HUD de vuelo, que viaja en la misma señal; los trucos, la ayuda de teclas y los menús van en capas de arriba y quedan limpios.
+- **`AnalogVideo`** (`drone/fpv_camera/`): la vista del dron pasa por un video análogo. Con buena señal la imagen es blanda, tiene grano leve y una ráfaga de interferencia cada 4 a 10 s. Desde `clear_range` (100 m) la señal empeora con la distancia y en `lost_range` (300 m) queda casi solo nieve. Solo cambia la imagen: los sticks responden a cualquier distancia. Cubre también el HUD de vuelo, que viaja en la misma señal; los trucos, la partida, los avisos, el inventario, la ayuda de teclas y los menús van en capas de arriba y quedan limpios.
 - **`Outline`** (`core/outline.gd`): el contorno que late, el mismo componente de la patineta suelta. El del dron solo está en la vista del jugador, aparece entre `outline_from` (5 m) y `outline_full` (8 m) y no atraviesa paredes. Para marcar otro objeto alcanza con agregarle un nodo `Outline` hijo; si está hecho de muchas piezas chicas, con `silhouette_only`.
 
 Los valores de los dos se tocan en el inspector, en `game/pilot_rig.tscn`.
 
-## Trucos, maniobras y puntos
+## Trucos y maniobras
 
-Tres piezas separadas, para poder tocar una sin las otras:
+No dan puntos: el juego solo muestra el nombre de lo que se hizo. Son tres piezas separadas, para poder tocar una sin las otras:
 
 1. **Reconocer.** `SkateTrickDetector` (en el jugador) y `ManeuverDetector` (en el dron) miran qué pasó y lo nombran. El del skate usa los estados y señales de `Player`. El del dron usa solo su movimiento, no los sticks: sirve igual en cualquier modo de vuelo y se le pueden pasar trayectorias armadas a mano (`track()`).
-2. **Puntuar y encadenar.** `TrickChain` (en `core/tricks/`) no sabe de skate ni de vuelo. Hay una por jugador y una por dron.
-3. **Mostrar.** `TrickHud` observa las dos cadenas y muestra la del último evento. El total es la suma.
+2. **Juntar.** `TrickFeed` (en `core/tricks/`) es la línea de los últimos trucos y no sabe de skate ni de vuelo. Hay una por jugador y una por dron.
+3. **Mostrar.** `TrickHud` observa las dos líneas y muestra la del último truco.
 
 ### Qué se reconoce
 
@@ -100,8 +104,8 @@ Tres piezas separadas, para poder tocar una sin las otras:
 | Kickflip, heelflip, pop shove-it, 360 flip | Espacio en el aire: solo o con W, con D, con A, con S. Cuenta al terminar el giro; aterrizar antes es caída |
 | Ollie | Salto limpio que aterriza sin otro truco |
 | Big air | Más de 1,5 s en el aire (un salto cargado en plano dura 1,3) |
-| 50-50 / boardslide | Riel entrando derecho / cruzado más de `GRIND_BOARDSLIDE_ANGLE_DEG` (30°). Suma por segundo |
-| Wallride | Más de 0,2 s sobre el muro. Suma por segundo |
+| 50-50 / boardslide | Riel entrando derecho / cruzado más de `GRIND_BOARDSLIDE_ANGLE_DEG` (30°). Cuenta los segundos |
+| Wallride | Más de 0,2 s sobre el muro. Cuenta los segundos |
 
 | Dron (`DroneManeuvers`) | Cómo |
 |---|---|
@@ -112,12 +116,12 @@ Tres piezas separadas, para poder tocar una sin las otras:
 | Órbita | Una vuelta cerrada y redonda con la nariz hacia el centro (radio de 1,5 a 40 m) |
 | Picada | 10 m o más cayendo con la nariz abajo |
 
-### Cómo puntúa la cadena
+### La línea de trucos
 
-- Vale la **suma de los puntos por la cantidad de trucos**. Los puntos de cada uno están en los catálogos.
-- Repetir un truco en la misma cadena rinde 100 %, 75 %, 50 %, 25 % y 10 % (`TrickChain.REPEAT_FACTORS`).
-- Se **cobra** si pasa `window` sin otro truco (2 s en skate, 4 s en el dron), al bajarse de la tabla o al desarmar. En el aire, en un riel o a mitad de una maniobra el tiempo no corre.
-- Se **pierde** al caerse o al chocar el dron (un cambio de velocidad de más de 3 m/s en un tick: los motores no llegan a 1).
+- En pantalla van los nombres unidos por un «+», los repetidos seguidos juntos («Roll x2») y el último destacado. Si el último se sostiene (grind, wallride), lleva sus segundos al lado.
+- Se **vacía sola** si pasa `window` sin otro truco (2,5 s en skate, 4 s en el dron). Sostener un grind o un wallride la mantiene abierta.
+- Se **vacía de golpe** (`clear()`) al caerse, al chocar el dron (un cambio de velocidad de más de 3 m/s en un tick: los motores no llegan a 1), cuando el dron sale del mundo (guardado o perdido) o al volver al punto de aparición. Bajarse de la tabla o desarmar no la tocan.
+- Al vaciarse, en pantalla se desvanece.
 
 Un truco nuevo es una línea en el catálogo, su nombre en `translations.csv` y, si no es de los que ya se detectan, su regla en el detector. Un truco de aire nuevo solo necesita los dos primeros y una tecla en `SkateTricks.pick_flip`.
 
@@ -135,6 +139,83 @@ Los valores (`GRIND_BALANCE_*`) están en el panel de debug, sección **Equilibr
 | 2,5 | 2,3 | 6,3 |
 
 El riel largo del sandbox (60 m) dura unos 6 s a velocidad de crucero.
+
+## Partida, peligros y muerte
+
+Cómo armar un nivel con memorias y peligros, con los valores de cada uno, está en [niveles.md](niveles.md#un-nivel-con-memorias). Acá va cómo está hecho.
+
+### La partida
+
+Un nivel con un nodo `Mission` (`game/mission.gd`) se juega por las memorias SD; sin él se recorre libre, como el sandbox. Las reglas:
+
+- Hay que conseguir todas las memorias y extraerlas antes de que se acabe `time_limit` (240 s por defecto). Se extrae quedándose `seconds` (3 s) dentro de una `ExtractionZone` con al menos una memoria encima; salir de la zona corta la cuenta.
+- Extraer con algunas las pone a salvo y empieza otra salida, con el reloj entero, por las que faltan. Con todas afuera, el nivel está completo.
+- Morir, también porque se acabó el tiempo, pierde todas, hasta las que estaban a salvo. Volver al menú también las olvida.
+
+Cómo está hecho:
+
+- `Level` la arranca con el jugador local (`begin`). `Mission` cuenta lo que está en el grupo `sd_card_source` y a cada memoria le pone de id su ruta desde el nivel (`card_id`). Así sabe cuáles ya están a salvo en la salida siguiente: esas no aparecen, y el lugar que escondía una queda revisado.
+- Lo que está a salvo vive en una variable estática de `Mission`, por escena: sobrevive a volver a cargar el nivel, pero no a cerrar el juego.
+- El reloj no corre durante la pantalla de carga ni en pausa. `MissionHud` lo muestra arriba al centro, en las dos vistas, con una tarjetita por memoria y cuánto va la extracción.
+- `Level` hace lo que se ve. Después de una extracción parcial muestra un aviso y vuelve a cargar el nivel; con todas afuera pausa el juego y pregunta si jugar de nuevo o volver al menú. Desde que extrae, el jugador es invulnerable.
+- Las memorias sueltas (`SdCard`) las agarra el jugador con `E`, nunca el dron. Las escondidas aparecen al revisar un `SearchSpot` (escombros o un cuerpo) orbitándolo con el dron armado. `OrbitScan` (`core/`) suma el ángulo que el dron recorre alrededor del centro con la nariz hacia adentro, así que quedarse quieto o ir y volver no carga. Uno vacío se corta al cuarto de vuelta: equivocarse cuesta segundos, no la órbita entera.
+
+### Cómo se muere
+
+- `Player.kill(cause)` lo deja `dead` y emite `killed(cause)`. Las causas hoy son `sniper`, `blast` y `time`. No hace nada si ya estaba muerto o si es invulnerable: `invulnerable` lo pone `Level` al extraer, y `debug_invulnerable`, la casilla **Invulnerable** del panel de debug.
+- Muerto no lee la entrada ni cambia de vista, y los enemigos dejan de verlo. El cuerpo sigue en el mundo.
+- La muerte no se muestra: `Level` vuelve a la vista del jugador y `SignalCut` corta la imagen a nieve, como una señal de video que se pierde, durante `DEATH_SECONDS` (1,8 s). Con partida se vuelve a cargar el nivel; sin partida, el jugador reaparece en su punto de aparición.
+- Caerse a un pozo o quedarse afuera de la zona de juego no es morir: `PlayerLimits` lo devuelve al punto de aparición, haya partida o no.
+
+### El dron que se pierde
+
+`Drone.break_down()` saca al dron del mundo como cuando se guarda (`stowed`), lo desarma y arranca `recharge`, un `Cooldown` de `recharge_seconds` (12 s). Al terminar, vuelve a las manos de su piloto (`Player.receive_drone`). Esa espera es toda la penalidad. Se pierde:
+
+- Chocando a más de `break_speed` (13 m/s, contando solo la velocidad hacia lo que choca). Más despacio rebota: voltear cosas es parte del trabajo.
+- Si lo alcanza un tiro o una explosión (`take_hit`), salvo en medio de un flip o un roll. `ManeuverDetector.is_evading()` da verdadero mientras el dron, ya inclinado más de unos 66°, gira a 150°/s o más, y hasta 0,25 s después.
+- Si toca un dron enemigo: lo hace explotar, y la explosión lo alcanza.
+- Cayendo 100 m por debajo del punto de aparición de su piloto (`PilotRig.DRONE_LOST_DEPTH`).
+- Con Retroceso, que lo da por perdido. Para tenerlo de vuelta sin esperar hay que ir a buscarlo y agarrarlo con `E`.
+
+La recarga la hace correr el `PilotRig` dueño (`tick_recharge`), porque el dron fuera del mundo está detenido. Si se lo estaba mirando por su cámara, la pantalla vuelve al jugador. `InventoryHud` muestra lo que falta.
+
+### Enemigos
+
+Están en `enemies/` y buscan entre **todos** los jugadores vivos y los drones que están en el mundo (`Sight.players()` y `Sight.drones()`), nunca "el jugador". Matan de un golpe: no hay vida.
+
+- **`SniperZone`**: un `AreaRect` con un nodo hijo `Nest`, el nido. Al que está adentro y a la vista del nido lo apunta, y a los `aim_seconds` dispara y no falla. Sin jugadores a la vista le apunta a un dron en el aire.
+- **`SecurityCamera`**: barre de lado a lado con un cono de visión. Si ve a un jugador `notice_seconds`, crea un `BombDrone` en su nodo hijo `DroneSpawn` y lo manda a perseguirlo. Una piedra la deja ciega.
+- **`EnemyDrone`**: la base de los drones enemigos: el cuerpo, la mecha y la explosión. No se los derriba: se los hace explotar lejos, con una piedra, con otra explosión o tocándolos con el dron.
+- **`BombDrone`**: vigila quieto y persigue al que ve. No usa mapa de navegación: mientras no lo ve, sigue las huellas que fue dejando el jugador, y sube si una pared lo frena. Si pasa `lose_seconds` sin verlo, se queda vigilando donde está.
+- **`LureDrone`**: tirado en el piso, repite el llanto de un bebé y explota si un jugador se le acerca.
+- **`Blast`**: la explosión. Alcanza a lo que está en el grupo `blast_target`, dentro de su radio y sin una pared de por medio.
+
+Quién ve a quién lo resuelve `Sight` (`game/sight.gd`). Lo que se puede ver dice qué partes suyas asoman (`get_sight_points()`: el pecho y la cabeza del jugador, el centro de un dron) y alcanza con que una quede a la vista. Solo tapa la capa `TERRAIN`. La capa `ENEMY` (9) es la de los drones y las cámaras enemigos: la chocan el dron del jugador y las piedras, y no tapa la vista.
+
+Cada enemigo que tiene a un jugador en la mira lo avisa en cada tick con `player.threats.report(self, clave, nivel)` (`player/threats.gd`); el que deja de avisar se olvida a los 0,1 s. `AlertHud` muestra la amenaza más avanzada con un cartel y un aro que se cierra sobre el centro de la vista. También muestra cuánto va la órbita del dron y sus avisos cortos (`Drone.notice`: «Dron perdido», «Esquivado»).
+
+### Convenciones entre piezas
+
+Lo que no se conoce se habla por grupos y métodos con nombre fijo:
+
+| Grupo o método | Lo tienen | Lo usa |
+|---|---|---|
+| Grupo `blast_target`, con `on_blast(blast)` y `get_sight_points()` | `Player` (muere), `Drone` (se rompe, salvo en un flip), `EnemyDrone` (explota a los 0,12 s) | `Blast` |
+| `hit_by_stone()` | `EnemyDrone` (explota), `SecurityCamera` (queda ciega), `StoneSwitch` (se acciona) | `Stone`, solo en el primer golpe |
+| `get_sight_points() -> Array[Vector3]` | `Player`, `Drone`, `EnemyDrone` | `Sight`: los enemigos para ver, las explosiones para alcanzar |
+| Grupo `sd_card_source`, con la propiedad `card_id` | `SdCard`, y `SearchSpot` si tiene `has_card` | `Mission`, para contarlas |
+| `activate()` | `Gate` | `StoneSwitch`, sobre todo lo que tenga en `opens` |
+| `piece_bounds() -> AABB` | Lo que viene con su tamaño: la memoria, los escombros y el cuerpo, el blanco, la cámara, los drones enemigos | El panel de piezas, para apoyarlo y mostrar su silueta |
+| Grupos `player` y `drone` | `Player`, `Drone` | `Sight.players()`, `Sight.drones()` |
+
+Una pieza nueva que reacciona a las piedras o a las explosiones solo necesita el método (y el grupo); no hay que tocar a la piedra ni a `Blast`.
+
+### Qué es de cada participante
+
+- **De cada jugador:** si está muerto o es invulnerable, sus amenazas (`threats`) y la recarga de sus piedras (`stones`).
+- **De cada dron:** su recarga (`recharge`) y lo que está revisando (`scan`). La recarga la hace correr el `PilotRig` local; en uno remoto no corre.
+- **Solo del participante local:** `TrickHud`, `PlayerLimits`, `AlertHud` e `InventoryHud`, en el `PilotRig`, y `MissionHud` y `SignalCut`, en el nivel. Los bordes de las zonas y la radio del francotirador se muestran para el jugador con autoridad en esta máquina.
+- **Del nivel, pero hoy atado al local:** `Mission` sigue a un solo jugador y guarda en esta máquina lo que está a salvo, y morir o extraer vuelven a cargar el nivel entero. En red eso tiene que cambiar (ver [Qué falta](#qué-falta-en-orden)).
 
 ## Multijugador
 
@@ -164,10 +245,11 @@ El costo de este reparto es que un jugador podría hacer trampa con su propia po
 - Un participante remoto no tiene cámara, HUD, entrada ni radio, y su cuerpo se dibuja para los demás.
 - El nivel no conoce a `Player` ni a `Drone`.
 - Dron y patineta tienen dueño; nada barre "todas las tablas del nivel".
+- Los enemigos buscan entre todos los jugadores y drones del nivel, y cada jugador lleva sus propias amenazas.
 - `DebugTools` toma solo al jugador local.
 - Toda interacción pasa por `Interactable.interact(by)`: es un solo punto para convertir en mensaje de red.
 
-`tests/participants.gd` pone dos participantes en el mismo nivel, uno con autoridad ajena, y verifica todo lo anterior.
+`tests/participants.gd` pone dos participantes en el mismo nivel, uno con autoridad ajena, y verifica todo lo anterior menos lo de los enemigos, que todavía no se prueba con dos jugadores.
 
 ### Qué falta, en orden
 
@@ -175,8 +257,9 @@ El costo de este reparto es que un jugador podría hacer trampa con su propia po
 2. **Aparición de participantes.** Un `MultiplayerSpawner` en el nivel que cree un `PilotRig` por conexión en un punto de aparición, con la autoridad de esa conexión. El rig puesto a mano en el sandbox pasa a crearse igual.
 3. **Sincronización.** Un `MultiplayerSynchronizer` en el rig. Del jugador: posición, hacia dónde mira, estado, si va en skate, si está agachado, pose de la tabla. Del dron: posición, rotación, armado, guardado, revoluciones de los motores (para el sonido y las hélices).
 4. **Cuerpos remotos sin simular.** El jugador remoto no corre su máquina de estados y el dron remoto queda congelado: los dos se mueven interpolando lo que llega.
-5. **Mundo del anfitrión.** Soltar y levantar la patineta, guardar y dejar el dron, y todo lo nuevo (enemigos, objetos, aros) se piden al anfitrión.
+5. **Mundo del anfitrión.** Soltar y levantar la patineta, guardar y dejar el dron, agarrar una memoria y tirar una piedra se piden al anfitrión. Los enemigos, las explosiones y las compuertas los simula él, y lo nuevo (objetos, aros) también.
 6. **Lo que hoy es global y en red no puede serlo:**
+   - La partida: `Mission` sigue solo al jugador local y guarda en esta máquina lo que está a salvo, y morir o extraer vuelven a cargar el nivel entero. En red la lleva el anfitrión, y lo que le pasa a un jugador no puede recargar la escena de todos.
    - La pausa detiene todo el árbol: en red solo abre el menú.
    - `Engine.time_scale` del panel de debug: solo sin red.
    - El cielo aleatorio: lo elige el anfitrión.
@@ -185,13 +268,16 @@ El costo de este reparto es que un jugador podría hacer trampa con su propia po
 ## Cómo entra cada sistema planeado
 
 ### Vida y stamina
-Dos componentes en `core/stats/`: `Health` y `Stamina`, nodos hijos con `changed` y `depleted`. El jugador los lleva; los estados consultan `stamina.try_spend()` para correr, empujar o saltar; el HUD escucha las señales. Los enemigos y el dron (como "batería") reutilizan los mismos componentes. En red, la vida la decide el anfitrión.
+Dos componentes en `core/stats/`: `Health` y `Stamina`, nodos hijos con `changed` y `depleted`. El jugador los lleva; los estados consultan `stamina.try_spend()` para correr, empujar o saltar; el HUD escucha las señales. El dron puede usar el mismo componente como "batería". Los peligros de hoy no lo necesitan: un tiro o una explosión matan de una vez (ver [Cómo se muere](#cómo-se-muere)). En red, la vida la decide el anfitrión.
 
 ### Inventario
-`core/inventory/` con `ItemData` (un recurso: id, nombre, ícono, si se apila) e `Inventory` (un nodo en el jugador, con slots y señales). Lo que hoy son variables sueltas pasa a ser slots:
+Hoy `InventoryHud` (`game/`) muestra la patineta, el dron y la piedra, cada uno a mano, en uso o con lo que le falta para volver. `PilotRig` le pasa el estado en cada cuadro, y cada espera es un `Cooldown` (`core/`).
+
+Lo que sigue es `core/inventory/` con `ItemData` (un recurso: id, nombre, ícono, si se apila) e `Inventory` (un nodo en el jugador, con slots y señales). Lo que hoy son variables sueltas pasa a ser slots:
 
 - `Player.carried_drone` → slot del dron.
 - `Player.has_board_equipped` → slot de la patineta.
+- `Player.stones` → slot de la piedra.
 - Insumos (batería, ruedas) → ítems apilables. Una batería recarga el componente de batería del dron; las ruedas modifican los valores de rodadura que ya son ajustables.
 
 Los objetos del mundo para juntar son un `Interactable` más un `ItemData`.
@@ -201,9 +287,6 @@ Un prop `levels/props/drone_gate/` (un `Area3D` que detecta la capa `drone`) y u
 
 ### Parkour en skate
 Es diseño de niveles con los bloques de `levels/blocks/` más el mismo `Course`, con disparadores que detectan la capa `player` en vez de `drone`. El punto de reaparición ya es por jugador (`Player.respawn_transform`), así que un checkpoint solo tiene que actualizarlo.
-
-### Enemigos
-Carpeta `enemies/`, una capa de física nueva y el componente `Health`. Buscan objetivos entre **todos** los jugadores y drones del nivel, no "el jugador". Los crea el nivel y, en red, los simula el anfitrión.
 
 ## Decisiones abiertas
 

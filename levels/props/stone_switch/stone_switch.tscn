@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://levels/props/stone_switch/stone_switch.gd" id="1_script"]
+
+[node name="StoneSwitch" type="StaticBody3D"]
+collision_layer = 128
+collision_mask = 0
+script = ExtResource("1_script")
