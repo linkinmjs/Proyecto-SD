@@ -64,7 +64,7 @@ func _ready() -> void:
 	var active_device := -1
 	connected_joypads = Input.get_connected_joypads()
 	for joypad in connected_joypads:
-		if Input.get_joy_guid(joypad) == Controls.active_controller_guid:
+		if Controls.same_controller(Input.get_joy_guid(joypad), Controls.active_controller_guid):
 			active_controller_found = true
 			active_device = joypad
 			break
@@ -72,7 +72,7 @@ func _ready() -> void:
 		var default_controller_found := false
 		if default_controller >= 0:
 			for joypad in connected_joypads:
-				if Input.get_joy_guid(joypad) == Controls.default_controller_guid:
+				if Controls.same_controller(Input.get_joy_guid(joypad), Controls.default_controller_guid):
 					default_controller_found = true
 					default_controller = joypad
 					active_device = joypad
@@ -215,8 +215,8 @@ func _on_controller_selected(id: int) -> void:
 		return
 	if connected_joypads[id] != active_controller:
 		active_controller = connected_joypads[id]
-		var checkbutton_pressed: bool = (Input.get_joy_guid(active_controller) \
-				== Controls.default_controller_guid)
+		var checkbutton_pressed := Controls.same_controller(Input.get_joy_guid(active_controller),
+				Controls.default_controller_guid)
 		controller_checkbutton.button_pressed = checkbutton_pressed
 		var _discard := Controls.update_active_device(active_controller)
 		update_input_map.call_deferred()
@@ -272,9 +272,9 @@ func update_input_map() -> void:
 
 
 func save_input_map() -> void:
-	var section := "controls_" + Controls.active_controller_guid
 	var config := ConfigFile.new()
 	var err := config.load(Controls.input_map_path)
+	var section := Controls.controller_section(config, Controls.active_controller_guid)
 	if err == OK or err == ERR_FILE_NOT_FOUND:
 		for action in Controls.action_list:
 			var action_name: String = action.action_name

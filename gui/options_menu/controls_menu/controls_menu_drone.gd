@@ -30,7 +30,11 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	transform = Transform3D.IDENTITY.rotated(Vector3.UP, -yaw * ANGLE) \
+	throttle = (Controls.get_channel(&"throttle") + 1.0) / 2.0
+	yaw = Controls.get_channel(&"yaw")
+	pitch = -Controls.get_channel(&"pitch")
+	roll = Controls.get_channel(&"roll")
+	transform =Transform3D.IDENTITY.rotated(Vector3.UP, -yaw * ANGLE) \
 			.rotated(Vector3.RIGHT, pitch * ANGLE).rotated(Vector3.FORWARD, roll * ANGLE)
 	$Motor1/Motor_Rotor.rotate_object_local(Vector3.UP, min(-(throttle * RPM - yaw + pitch + roll) * RPM * delta, 0))
 	$Motor1/Propeller1.rotate_object_local(Vector3.UP, min(-(throttle * RPM - yaw + pitch + roll) * RPM * delta, 0))
@@ -40,15 +44,3 @@ func _process(delta: float) -> void:
 	$Motor3/Propeller3.rotate_object_local(Vector3.UP, min(-(throttle * RPM - yaw - pitch - roll) * RPM * delta, 0))
 	$Motor4/Motor_Rotor.rotate_object_local(Vector3.UP, max((throttle * RPM + yaw - pitch + roll) * RPM * delta, 0))
 	$Motor4/Propeller4.rotate_object_local(Vector3.UP, max((throttle * RPM + yaw - pitch + roll) * RPM * delta, 0))
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventJoypadMotion:
-		if event.is_action("throttle_up") or event.is_action("throttle_down"):
-			throttle = (event.get_action_strength("throttle_up") - event.get_action_strength("throttle_down")) / 2.0 + 0.5
-		elif event.is_action("yaw_left") or event.is_action("yaw_right"):
-			yaw = event.get_action_strength("yaw_right") - event.get_action_strength("yaw_left")
-		elif event.is_action("pitch_up") or event.is_action("pitch_down"):
-			pitch = event.get_action_strength("pitch_up") - event.get_action_strength("pitch_down")
-		elif event.is_action("roll_left") or event.is_action("roll_right"):
-			roll = event.get_action_strength("roll_right") - event.get_action_strength("roll_left")

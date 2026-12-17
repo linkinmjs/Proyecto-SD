@@ -7,6 +7,12 @@ extends MenuScreen
 ## controller numbers its axes does not matter, so a gamepad and a radio with its channels in
 ## AETR order (roll, pitch, throttle, yaw) are calibrated the same way.
 ##
+## After the movements, the sticks are let go and it measures where yaw, pitch and roll rest:
+## not every controller rests at 0 (a DJI radio rests at -0.05), and Controls.get_channel()
+## measures them from there. That step comes last because Godot only knows where an axis is
+## once the controller sends it, and a radio whose sticks rest still sends nothing until they
+## move.
+##
 ## Then the sticks can be tried with the new calibration already applied (the transmitter of
 ## the controls menu copies them), any axis can be inverted, and it is saved. Leaving without
 ## saving puts the previous calibration back.
@@ -15,15 +21,19 @@ extends MenuScreen
 ## The step being shown, or -1 when the calibration closes.
 signal calibration_step_changed(step: int)
 
-enum Step {THROTTLE, YAW, PITCH, ROLL, REVIEW}
+enum Step {THROTTLE, YAW, PITCH, ROLL, CENTER, REVIEW}
 
 ## How long the movement must be held before the step takes it.
 const HOLD_TIME := 0.4
 ## How far the axis must be deflected, and how much it must have moved during the step. An
 ## axis resting at an end (a switch, a trigger) never moves, so it is never taken.
 const TRAVEL := 0.6
+## A stick let go: no farther than this from the middle, and moving less than STILL while the
+## bar fills.
+const REST_RANGE := 0.3
+const STILL := 0.02
 const STEP_TEXTS: Array[String] = ["CAL_STEP_THROTTLE", "CAL_STEP_YAW", "CAL_STEP_PITCH",
-		"CAL_STEP_ROLL"]
+		"CAL_STEP_ROLL", "CAL_STEP_CENTER"]
 const CHANNEL_NAMES: Array[String] = ["CAL_CHANNEL_THROTTLE", "CAL_CHANNEL_YAW",
 		"CAL_CHANNEL_PITCH", "CAL_CHANNEL_ROLL"]
 
@@ -52,8 +62,11 @@ var _high := {}
 ## The movement being held: device, axis and sign.
 var _candidate := Vector3i(-1, -1, 0)
 var _held := 0.0
-## Events of the flight actions before calibrating, to put back when leaving without saving.
-var _previous := {}
+## Where the centered channels were when the sticks were let go (channel -> axis value).
+var _rest_start := {}
+## The calibration before calibrating, to put back when leaving without saving.
+var _previous_channels := {}
+var _previous_device := -1
 var _saved := false
 var _axis_labels: Array[Label] = []
 var _bars: Array[GUIControllerAxis] = []
@@ -68,9 +81,8 @@ func _ready() -> void:
 	super()
 	# The sticks are what is being calibrated: they must not drive the menu meanwhile
 	StickNavigation.suspended = true
-	for channel in Controls.FLIGHT_CHANNELS:
-		for action: StringName in Controls.CHANNEL_ACTIONS[channel]:
-			_previous[action] = InputMap.action_get_events(action)
+	_previous_channels = Controls.flight_channels.duplicate(true)
+	_previous_device = Controls.flight_device
 	bind_back_button(button_cancel)
 	var _discard := button_retry.pressed.connect(_on_retry_pressed)
 	_discard = button_save.pressed.connect(_on_save_pressed)
@@ -95,6 +107,9 @@ func _process(delta: float) -> void:
 		return
 	if step == Step.REVIEW:
 		_update_review()
+		return
+	if step == Step.CENTER:
+		_process_rest(delta)
 		return
 	for joypad in Input.get_connected_joypads():
 		if not _devices.has(joypad):
@@ -124,6 +139,7 @@ func _go_to(new_step: int) -> void:
 	step = new_step
 	_candidate = Vector3i(-1, -1, 0)
 	_held = 0.0
+	_rest_start = {}
 	hold_bar.value = 0.0
 	for d in _devices:
 		_reset_range(d)
@@ -145,6 +161,8 @@ func _go_to(new_step: int) -> void:
 	else:
 		step_count.text = tr("CAL_STEP_COUNT") % [step + 1, Step.REVIEW]
 		instruction.text = STEP_TEXTS[step]
+		if step == Step.CENTER:
+			hint.text = "CAL_HINT_CENTER"
 		initial_focus = button_cancel
 	grab_initial_focus.call_deferred()
 	calibration_step_changed.emit(step)
@@ -181,6 +199,44 @@ func _take(found: Vector3i) -> void:
 	channels[Controls.FLIGHT_CHANNELS[step]] = {"axis": found.y, "sign": found.z}
 	UI.play("click")
 	_go_to(step + 1)
+
+
+## The sticks let go: every centered channel near the middle and still for HOLD_TIME. Then each
+## one's axis value is its rest point.
+func _process_rest(delta: float) -> void:
+	var rest := _rest_values()
+	if not rest.is_empty() and _is_still(rest):
+		_held += delta
+	else:
+		_rest_start = rest
+		_held = 0.0
+	hold_bar.value = minf(_held / HOLD_TIME, 1.0)
+	if _held < HOLD_TIME:
+		return
+	for channel: StringName in rest:
+		channels[channel]["center"] = rest[channel]
+	UI.play("click")
+	_go_to(Step.REVIEW)
+
+
+## Where the axis of each centered channel is, or nothing if a stick is held away from the middle.
+func _rest_values() -> Dictionary:
+	var rest := {}
+	for channel in Controls.CENTERED_CHANNELS:
+		var value := Input.get_joy_axis(device, int(channels[channel]["axis"]) as JoyAxis)
+		if absf(value) > REST_RANGE:
+			return {}
+		rest[channel] = value
+	return rest
+
+
+func _is_still(rest: Dictionary) -> bool:
+	if _rest_start.size() != rest.size():
+		return false
+	for channel: StringName in rest:
+		if absf(float(rest[channel]) - float(_rest_start[channel])) > STILL:
+			return false
+	return true
 
 
 func _is_taken(axis: int) -> bool:
@@ -232,8 +288,7 @@ func _build_review() -> void:
 ## Each bar fills to the right with its stick up (throttle, pitch) or right (yaw, roll).
 func _update_review() -> void:
 	for i in Controls.FLIGHT_CHANNELS.size():
-		var actions: Array = Controls.CHANNEL_ACTIONS[Controls.FLIGHT_CHANNELS[i]]
-		_bars[i].value = Input.get_axis(actions[1], actions[0])
+		_bars[i].value = Controls.get_channel(Controls.FLIGHT_CHANNELS[i])
 
 
 func _on_invert_toggled(_pressed: bool, i: int) -> void:
@@ -262,7 +317,4 @@ func _before_back() -> void:
 
 
 func _restore_previous() -> void:
-	for action: StringName in _previous:
-		InputMap.action_erase_events(action)
-		for event: InputEvent in _previous[action]:
-			InputMap.action_add_event(action, event)
+	Controls.apply_flight_channels(_previous_channels, _previous_device)

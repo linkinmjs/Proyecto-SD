@@ -123,7 +123,7 @@ func _update_controller() -> void:
 		_controller_dot.color = UIPalette.SUCCESS
 		var device := joypads[0]
 		for joypad in joypads:
-			if Input.get_joy_guid(joypad) == Controls.active_controller_guid:
+			if Controls.same_controller(Input.get_joy_guid(joypad), Controls.active_controller_guid):
 				device = joypad
 				break
 		_controller_label.text = Input.get_joy_name(device)

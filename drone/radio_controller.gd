@@ -72,10 +72,11 @@ func _physics_process(_delta: float) -> void:
 
 
 func read_input() -> void:
-	var power := (Input.get_axis("throttle_down", "throttle_up") + 1) / 2
-	var pitch := Input.get_axis("pitch_down", "pitch_up")
-	var roll := Input.get_axis("roll_left", "roll_right")
-	var yaw := Input.get_axis("yaw_left", "yaw_right")
+	var power := (Controls.get_channel(&"throttle") + 1) / 2
+	# The pitch stick up is negative pitch: nose down
+	var pitch := -Controls.get_channel(&"pitch")
+	var roll := Controls.get_channel(&"roll")
+	var yaw := Controls.get_channel(&"yaw")
 	input.power = power
 	input.yaw = yaw
 	input.roll = roll

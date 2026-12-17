@@ -14,12 +14,22 @@ const CHANNEL_ACTIONS: Dictionary[StringName, Array] = {
 	&"pitch": [&"pitch_down", &"pitch_up"],
 	&"roll": [&"roll_right", &"roll_left"],
 }
+## The channels whose stick comes back to the middle on its own. The calibration measures where
+## they rest; the throttle has no rest point (on a radio it stays where it is left).
+const CENTERED_CHANNELS: Array[StringName] = [&"yaw", &"pitch", &"roll"]
+## Dead band around the rest point of a centered channel, as a fraction of the stick's travel.
+const CENTER_DEADBAND := 0.02
 
 var input_map_path := "%s/InputMap.cfg" % [Global.config_dir]
 var active_controller_guid := ""
 var default_controller_guid := ""
 
 var action_list: Array[ControllerAction] = []
+
+## The calibration on the flight actions (channel -> calibration, see apply_flight_channels())
+## and the controller it is for. Empty: the actions have the events of the project settings.
+var flight_channels := {}
+var flight_device := -1
 
 
 func _ready() -> void:
@@ -84,32 +94,69 @@ func load_input_map(update_controller: bool = false) -> String:
 	if active_device < 0:
 		var active_name: String = config.get_value("controls", "active_controller_name", "")
 		return tr("ERR_CONTROLLER_NOT_FOUND") % [active_name]
-	var section := "controls_%s" % [active_controller_guid]
+	var section := controller_section(config, active_controller_guid)
 	apply_flight_channels(read_flight_channels(config, section), active_device)
 	_load_action_bindings(config, section, active_device)
 	restore_keyboard_shortcuts()
 	return ""
 
 
-## The connected controller with that GUID, or -1.
+## The connected controller with that GUID, or -1. If none has exactly that GUID, one that is
+## the same controller (see same_controller()) counts.
 func find_device(guid: String) -> int:
 	if guid.is_empty():
 		return -1
+	var same := -1
 	for device in Input.get_connected_joypads():
-		if Input.get_joy_guid(device) == guid:
+		var device_guid := Input.get_joy_guid(device)
+		if device_guid == guid:
 			return device
-	return -1
+		if same < 0 and same_controller(device_guid, guid):
+			same = device
+	return same
+
+
+## Whether two GUIDs are the same controller. SDL puts a checksum of the controller's name in
+## the GUID (its third and fourth bytes), and Windows does not always give a controller the same
+## name: a DJI radio comes as "DJI HID Interface" or just "HID Interface". So that part is left
+## out of the comparison.
+static func same_controller(guid_a: String, guid_b: String) -> bool:
+	if guid_a.is_empty() or guid_b.is_empty():
+		return false
+	return guid_a == guid_b or _without_name_checksum(guid_a) == _without_name_checksum(guid_b)
+
+
+static func _without_name_checksum(guid: String) -> String:
+	if guid.length() != 32:
+		return guid
+	return guid.substr(0, 4) + "0000" + guid.substr(8)
+
+
+## The section of `config` for the controller with that GUID: the one saved under that GUID, else
+## one saved under another GUID of the same controller, else the one to create.
+static func controller_section(config: ConfigFile, guid: String) -> String:
+	var section := "controls_%s" % [guid]
+	if config.has_section(section):
+		return section
+	for other in config.get_sections():
+		if other.begins_with("controls_") and same_controller(other.trim_prefix("controls_"), guid):
+			return other
+	return section
 
 
 # --- Flight axes ---------------------------------------------------------------------------
-# A channel's calibration is {"axis": int, "sign": int}: the joypad axis it reads and the sign
-# that axis takes with the stick up (throttle, pitch) or right (yaw, roll). In the file they are
-# the keys `<channel>_axis` and `<channel>_sign` of the controller's section.
+# A channel's calibration is {"axis": int, "sign": int, "center": float}: the joypad axis it
+# reads, the sign that axis takes with the stick up (throttle, pitch) or right (yaw, roll) and,
+# for the centered channels, the value the axis has with the stick let go. In the file they are
+# the keys `<channel>_axis`, `<channel>_sign` and `<channel>_center` of the controller's section.
+# A calibration saved before the center was measured has no center: it is taken as 0.
 
 ## Puts `channels` (channel -> calibration) on the flight actions, for `device` only. A channel
 ## that is not in `channels` gets the events of the project settings back: Mode 2 on a standard
 ## gamepad, for any device.
 func apply_flight_channels(channels: Dictionary, device: int) -> void:
+	flight_channels = channels.duplicate(true)
+	flight_device = device
 	for channel in FLIGHT_CHANNELS:
 		var actions: Array = CHANNEL_ACTIONS[channel]
 		for i in actions.size():
@@ -139,6 +186,9 @@ func read_flight_channels(config: ConfigFile, section: String) -> Dictionary:
 				"axis": int(config.get_value(section, axis_key)),
 				"sign": 1 if int(config.get_value(section, sign_key)) > 0 else -1,
 			}
+			var center_key := "%s_center" % [channel]
+			if config.has_section_key(section, center_key):
+				channels[channel]["center"] = float(config.get_value(section, center_key))
 	return channels
 
 
@@ -154,15 +204,50 @@ func save_flight_channels(channels: Dictionary, device: int) -> Error:
 	config.set_value("controls", "active_controller_guid", active_controller_guid)
 	config.set_value("controls", "active_controller_name",
 			Input.get_joy_name(device) if connected else "")
-	var section := "controls_%s" % [active_controller_guid]
+	var section := controller_section(config, active_controller_guid)
 	for channel: StringName in channels:
 		var calibration: Dictionary = channels[channel]
 		config.set_value(section, "%s_axis" % [channel], int(calibration["axis"]))
 		config.set_value(section, "%s_sign" % [channel], int(calibration["sign"]))
+		var center_key := "%s_center" % [channel]
+		if calibration.has("center"):
+			config.set_value(section, center_key, float(calibration["center"]))
+		elif config.has_section_key(section, center_key):
+			config.erase_section_key(section, center_key)
 	err = config.save(input_map_path)
 	if err != OK:
 		Global.log_error(err, "Could not save calibration data to file.")
 	return err
+
+
+## Where the stick of a flight channel is, from -1 to 1: positive up (throttle, pitch) or right
+## (yaw, roll). Everything that flies or shows the sticks reads them through here.
+##
+## A calibrated channel reads its axis straight from the controller. The centered ones are
+## measured from the rest point the calibration found, each side stretched so the end of the
+## stick is still 1, with CENTER_DEADBAND around it: a stick that rests a little off the middle
+## (a DJI radio rests at -0.05) does not move the drone. Without a calibration it reads the
+## actions as they are: the events of the project settings, or what a test presses.
+func get_channel(channel: StringName) -> float:
+	if not flight_channels.has(channel) or flight_device < 0:
+		var actions: Array = CHANNEL_ACTIONS[channel]
+		return Input.get_axis(actions[1], actions[0])
+	var calibration: Dictionary = flight_channels[channel]
+	var axis_sign := float(calibration["sign"])
+	var value := Input.get_joy_axis(flight_device, int(calibration["axis"]) as JoyAxis)
+	if not CENTERED_CHANNELS.has(channel):
+		return clampf(value * axis_sign, -1.0, 1.0)
+	var center := float(calibration.get("center", 0.0))
+	# Godot gives exactly 0 until the controller sends a first value for the axis, and a radio
+	# whose sticks rest still sends none until they move: until then the stick is at rest.
+	if value == 0.0:
+		value = center
+	var travel := 1.0 - center if value > center else 1.0 + center
+	var deflection := clampf((value - center) / travel, -1.0, 1.0) if travel > 0.0 else 0.0
+	if absf(deflection) <= CENTER_DEADBAND:
+		return 0.0
+	return signf(deflection) * axis_sign * (absf(deflection) - CENTER_DEADBAND) \
+			/ (1.0 - CENTER_DEADBAND)
 
 
 func _project_events(action: StringName) -> Array[InputEvent]:
@@ -220,13 +305,15 @@ func create_action_list() -> void:
 func reset_controller_bindings() -> void:
 	var config := ConfigFile.new()
 	var err := config.load(input_map_path)
-	var section := "controls_%s" % [active_controller_guid]
+	var section := controller_section(config, active_controller_guid)
 	if err == OK and config.has_section(section):
 		config.erase_section(section)
 		err = config.save(input_map_path)
 		if err != OK:
 			Global.log_error(err, "Error while resetting controller bindings.")
 	InputMap.load_from_project_settings()
+	flight_channels = {}
+	flight_device = -1
 	for action in action_list:
 		action.unbind()
 	restore_keyboard_shortcuts()

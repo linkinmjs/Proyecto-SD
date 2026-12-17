@@ -67,6 +67,15 @@ Level (levels/level.gd)          cielo, pausa, ayuda de teclas, calentamiento de
 
 Hoy lo usan el dron (se guarda con `E` si está desarmado, y con `E` se deja en el piso) y la patineta caída. Un objeto nuevo necesita un `Interactable` hijo y conectarse a su señal; no hay que tocar al jugador.
 
+## Sticks del dron y calibración
+
+Todo lo que vuela o muestra los sticks los lee con `Controls.get_channel()`: el `RadioController`, el transmisor y el dron del menú de controles, la revisión de la calibración. Devuelve de -1 a 1, positivo arriba (acelerador, pitch) o a la derecha (yaw, roll).
+
+- **Sin calibración** lee las acciones de vuelo con el mapeo del proyecto (Mode 2 de un gamepad).
+- **Con calibración** (`CalibrationMenu`) lee el eje del mando directo. Por canal se guarda el eje, el signo y, para yaw, pitch y roll, el centro: dónde descansa el stick suelto. No todos los mandos descansan en 0 (una radio DJI queda en -0.05), y sin el centro el dron gira solo. Alrededor del centro hay una banda muerta de `CENTER_DEADBAND`.
+- Godot da 0 justo para un eje hasta que el mando manda su primer valor, y una radio quieta no manda nada hasta que se mueve el stick. Por eso el centro se mide al final de la calibración, y un eje en 0 justo cuenta como en reposo.
+- La calibración va en `InputMap.cfg`, en la sección del GUID del mando. El GUID de SDL lleva una suma del nombre, y Windows no siempre le da el mismo nombre al mando (la radio DJI aparece como "DJI HID Interface" o como "HID Interface"), así que los GUID se comparan sin esa parte (`Controls.same_controller()`).
+
 ## Señal de video y contorno del dron
 
 `PilotRig` mide en cada cuadro la distancia entre el jugador y su dron, y con eso maneja dos cosas:

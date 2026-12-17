@@ -1,6 +1,6 @@
 extends WorldEnvironment
-## The transmitter of the controls menu. It copies the sticks through the flight actions, so
-## it shows the calibration in use; during a calibration step it shows instead the movement
+## The transmitter of the controls menu. It copies the sticks through Controls.get_channel(),
+## so it shows the calibration in use; during a calibration step it shows instead the movement
 ## that step asks for.
 
 
@@ -20,22 +20,14 @@ var accept_input := true
 var _hint: Tween = null
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if not event is InputEventJoypadMotion or not accept_input:
+func _process(_delta: float) -> void:
+	if not accept_input:
 		return
 	# Vertical sticks: positive is down. Horizontal sticks: positive is right.
-	if event.is_action("throttle_up") or event.is_action("throttle_down"):
-		set_channel(Axis.THROTTLE,
-				event.get_action_strength("throttle_down") - event.get_action_strength("throttle_up"))
-	elif event.is_action("yaw_left") or event.is_action("yaw_right"):
-		set_channel(Axis.YAW,
-				event.get_action_strength("yaw_right") - event.get_action_strength("yaw_left"))
-	elif event.is_action("pitch_up") or event.is_action("pitch_down"):
-		set_channel(Axis.PITCH,
-				event.get_action_strength("pitch_up") - event.get_action_strength("pitch_down"))
-	elif event.is_action("roll_left") or event.is_action("roll_right"):
-		set_channel(Axis.ROLL,
-				event.get_action_strength("roll_right") - event.get_action_strength("roll_left"))
+	set_channel(Axis.THROTTLE, -Controls.get_channel(&"throttle"))
+	set_channel(Axis.YAW, Controls.get_channel(&"yaw"))
+	set_channel(Axis.PITCH, -Controls.get_channel(&"pitch"))
+	set_channel(Axis.ROLL, Controls.get_channel(&"roll"))
 
 
 ## Tilts the stick of `channel`: -1 to 1, positive down or right.
@@ -48,16 +40,17 @@ func set_channel(channel: int, value: float) -> void:
 	skeleton.set_bone_pose_rotation(stick, Quaternion(axis, deg_to_rad(MAX_ANGLE * value)))
 
 
-## Plays in a loop the movement of a calibration step (see CalibrationMenu.Step). Any other
-## step, the review or -1 (closed), goes back to copying the sticks.
+## Plays in a loop the movement of a calibration step (see CalibrationMenu.Step). The step that
+## asks to let go of the sticks shows them still in the middle. The review or -1 (closed) goes
+## back to copying the sticks.
 func show_calibration_step(step: int) -> void:
 	if _hint:
 		_hint.kill()
 		_hint = null
 	for channel in Axis.size():
 		set_channel(channel, 0.0)
-	accept_input = step < 0 or step >= Axis.size()
-	if accept_input:
+	accept_input = step < 0 or step == CalibrationMenu.Step.REVIEW
+	if accept_input or step >= Axis.size():
 		return
 	# Throttle and pitch are asked up (negative), yaw and roll right (positive)
 	var target := -1.0 if step == Axis.THROTTLE or step == Axis.PITCH else 1.0
