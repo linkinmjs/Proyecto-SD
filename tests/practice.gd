@@ -52,7 +52,11 @@ func _ready() -> void:
 	check(not panel.current and rig.view == PilotRig.View.PLAYER and rig.player.auto_step_off, "salir a libre")
 	print("RESULTADO practice: %d fallas" % fails)
 	get_tree().unload_current_scene()
-	await wait(0.5)
+	# El mezclador usa tiempo real incluso con --fixed-fps. Dejar que retire
+	# los sonidos pendientes después de soltar el nivel.
+	for frame in 30:
+		OS.delay_msec(10)
+		await get_tree().process_frame
 	get_tree().quit(fails)
 
 
