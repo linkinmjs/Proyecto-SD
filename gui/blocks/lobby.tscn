@@ -1,0 +1,158 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://gui/blocks/lobby.gd" id="1"]
+[ext_resource type="Script" path="res://gui/blocks/preview.gd" id="2"]
+
+[node name="Lobby" type="MarginContainer"]
+process_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Content" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 140
+alignment = 1
+
+[node name="Actions" type="VBoxContainer" parent="Content"]
+layout_mode = 2
+custom_minimum_size = Vector2(750, 0)
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="Kicker" type="Label" parent="Content/Actions"]
+layout_mode = 2
+theme_type_variation = &"SectionLabel"
+theme_override_colors/font_color = Color(0.32, 0.93, 0.81, 1)
+text = "BLOCK_KICKER"
+
+[node name="Brand" type="Label" parent="Content/Actions"]
+layout_mode = 2
+theme_type_variation = &"DisplayLabel"
+text = "PROYECTO SD"
+
+[node name="Gap" type="Control" parent="Content/Actions"]
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+
+[node name="Host" type="Button" parent="Content/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MenuItemButton"
+text = "BLOCK_HOST"
+alignment = 0
+
+[node name="JoinRow" type="HBoxContainer" parent="Content/Actions"]
+layout_mode = 2
+theme_override_constants/separation = 28
+
+[node name="Join" type="Button" parent="Content/Actions/JoinRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MenuItemButton"
+text = "BLOCK_JOIN"
+alignment = 0
+
+[node name="Address" type="LineEdit" parent="Content/Actions/JoinRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(315, 0)
+layout_mode = 2
+placeholder_text = "BLOCK_IP"
+max_length = 45
+clear_button_enabled = true
+select_all_on_focus = true
+
+[node name="Solo" type="Button" parent="Content/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MenuItemButton"
+text = "BLOCK_PLAY_SOLO"
+alignment = 0
+
+[node name="Status" type="Label" parent="Content/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(720, 70)
+theme_override_colors/font_color = Color(0.68, 0.81, 0.87, 1)
+text = "BLOCK_CONNECT_HINT"
+autowrap_mode = 2
+vertical_alignment = 1
+
+[node name="Rule" type="ColorRect" parent="Content/Actions"]
+custom_minimum_size = Vector2(646, 2)
+layout_mode = 2
+color = Color(0.24, 0.33, 0.4, 1)
+
+[node name="Gap2" type="Control" parent="Content/Actions"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 8)
+
+[node name="Options" type="Button" parent="Content/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MenuItemButton"
+theme_override_font_sizes/font_size = 34
+text = "MENU_OPTIONS"
+alignment = 0
+
+[node name="Quad" type="Button" parent="Content/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MenuItemButton"
+theme_override_font_sizes/font_size = 34
+text = "MENU_QUAD_SETTINGS"
+alignment = 0
+
+[node name="Help" type="Button" parent="Content/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MenuItemButton"
+theme_override_font_sizes/font_size = 34
+text = "MENU_HELP"
+alignment = 0
+
+[node name="Quit" type="Button" parent="Content/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MenuItemButton"
+theme_override_font_sizes/font_size = 34
+text = "MENU_QUIT"
+alignment = 0
+
+[node name="Mixer" type="VBoxContainer" parent="Content"]
+layout_mode = 2
+custom_minimum_size = Vector2(650, 0)
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="Header" type="HBoxContainer" parent="Content/Mixer"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Content/Mixer/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"HeadingLabel"
+text = "BLOCK_CREATURE"
+
+[node name="Spin" type="Button" parent="Content/Mixer/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"GhostButton"
+text = "BLOCK_SPIN"
+
+[node name="Preview" type="Control" parent="Content/Mixer"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(650, 440)
+mouse_filter = 2
+texture_filter = 1
+script = ExtResource("2")
+
+[node name="Selectors" type="VBoxContainer" parent="Content/Mixer"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 10

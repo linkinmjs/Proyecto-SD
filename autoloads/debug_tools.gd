@@ -190,7 +190,7 @@ func _process(_delta: float) -> void:
 
 func _input(event: InputEvent) -> void:
 	# En _input (y no _unhandled_input) para que funcione aunque un control del panel tenga el foco
-	if not _has_player():
+	if BlockNet.online or not _has_player():
 		return
 	if event.is_action_pressed("debug_menu"):
 		_set_panel_open(not _panel.visible)
@@ -202,7 +202,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _has_player():
+	if BlockNet.online or not _has_player():
 		return
 	if event.is_action_pressed("debug_reset"):
 		respawn_player()

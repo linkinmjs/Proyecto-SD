@@ -10,7 +10,7 @@ extends Control
 
 signal finished
 
-const MAIN_MENU_SCENE := "res://gui/main_menu.tscn"
+const MAIN_MENU_SCENE := "res://gui/blocks/lobby.tscn"
 
 const FONT := preload("res://gui/boot/Withheld Data.otf")
 ## Same share of the screen height as in the original game (64 px on a 648 px viewport)

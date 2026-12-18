@@ -12,7 +12,12 @@ const SIZE := Vector3(0.26, 0.34, 0.03)
 const REACH := 0.4
 const SPIN := 1.2
 
+## En cooperativo el anfitrión confirma la recogida antes de quitarla del mundo.
+signal pickup_requested(by: Node3D)
+
 var card_id := ""
+## En los interiores el fondo claro pide una silueta con contactos en lugar del destello.
+var high_contrast := false
 
 var _look: Node3D = null
 
@@ -29,7 +34,10 @@ func _process(delta: float) -> void:
 	_look.rotate_y(SPIN * delta)
 
 
-func _on_interacted(_by: Node3D) -> void:
+func _on_interacted(by: Node3D) -> void:
+	if pickup_requested.has_connections():
+		pickup_requested.emit(by)
+		return
 	Sfx.play(get_parent(), PICKUP)
 	var mission := Mission.of(self)
 	if mission:
@@ -63,12 +71,23 @@ func _build() -> void:
 	material.emission_energy_multiplier = 65.0
 	body.material = material
 	_look.add_child(body)
+	if high_contrast:
+		_look.scale = Vector3.ONE * 1.75
+		material.emission_enabled = false
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.albedo_color = Color("#192338")
+		var contacts := StandardMaterial3D.new()
+		contacts.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		contacts.albedo_color = Color("#ffbe46")
+		for i in 5:
+			_contact(Vector3(-0.065 + i * 0.039, 0.095, 0), Vector3(0.024, 0.105, 0.035), contacts)
+		_contact(Vector3(0, -0.075, 0), Vector3(0.215, 0.105, 0.035), contacts)
 	if Engine.is_editor_hint():
 		return
 	var light := OmniLight3D.new()
 	light.light_color = UIPalette.ACCENT
 	light.omni_range = 3.0
-	light.light_intensity_lumens = 3800.0
+	light.light_intensity_lumens = 8.0 if high_contrast else 3800.0
 	light.light_energy = 6.0
 	_look.add_child(light)
 
@@ -83,3 +102,14 @@ func _build() -> void:
 	interactable.add_child(shape)
 	interactable.interacted.connect(_on_interacted)
 	add_child(interactable)
+
+
+func _contact(at: Vector3, dimensions: Vector3, finish: Material) -> void:
+	var box := BoxMesh.new()
+	box.size = dimensions
+	box.material = finish
+	var mesh := MeshInstance3D.new()
+	mesh.layers = FieldCamera.MARKS
+	mesh.mesh = box
+	mesh.position = at
+	_look.add_child(mesh)

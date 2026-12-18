@@ -31,6 +31,11 @@ var mat: ShaderMaterial = preload("res://drone/fpv_camera/fpv_camera.tres").dupl
 
 
 func _ready() -> void:
+	# Un dron remoto no necesita reservar las cinco texturas del ojo de pez.
+	if not is_multiplayer_authority():
+		set_process(false)
+		set_physics_process(false)
+		return
 	var _discard := Graphics.fisheye_resolution_changed.connect(_on_fisheye_resolution_changed)
 	_discard = Graphics.fisheye_msaa_changed.connect(_on_fisheye_msaa_changed)
 	_discard = QuadSettings.settings_updated.connect(_apply_quad_fov)

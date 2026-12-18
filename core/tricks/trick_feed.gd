@@ -4,7 +4,7 @@ extends Node
 ## reconoce los trucos (`SkateTrickDetector`, `ManeuverDetector`) se los pasa y le avisa si hubo
 ## una caída o un choque.
 ##
-## No vale nada: es solo informativa. Si pasan `window` segundos sin otro truco se vacía sola, y
+## El evento de puntos escucha `trick_added`. La línea se vacía sola tras `window` segundos y
 ## una caída, un choque o volver al punto de aparición la vacían de golpe (`clear`).
 
 ## Se sumó un truco a la línea

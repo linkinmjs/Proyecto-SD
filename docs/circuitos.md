@@ -1,5 +1,7 @@
 # Sandbox y campaña
 
+> Guía de la versión histórica de `develop`. Para el circuito cooperativo, consultá [Proyecto SD](../README.md).
+
 En **Jugar → Sandbox**, elegí una pista con los números de la fila superior. **F3** abre o cierra la lista, **R** repite la pista y **0** vuelve a la entrada. **Tab** conserva los puntos de prueba anteriores, incluidos los tubos, las pendientes y los terrenos.
 
 ![Entrada y lista de pistas del sandbox](capturas/sandbox.png)

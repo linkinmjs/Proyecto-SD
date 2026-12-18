@@ -45,15 +45,20 @@ func _ready() -> void:
 	_apply_sky()
 	var _discard := GameSettings.game_settings_updated.connect(_on_game_settings_updated)
 	_build_overlays()
-	local_rig = _find_local_rig()
+	_attach_local(_find_local_rig())
+	_apply_mouse_mode()
+
+
+## Un invitado recibe su rig cuando el anfitrión le confirma la plaza.
+func _attach_local(rig: PilotRig) -> void:
+	local_rig = rig
 	if local_rig:
-		_discard = local_rig.view_changed.connect(_on_view_changed)
+		var _discard := local_rig.view_changed.connect(_on_view_changed)
 		_discard = local_rig.drone.stowed_changed.connect(_on_drone_stowed_changed)
 		_discard = local_rig.player.carried_changed.connect(_update_hint)
 		_discard = local_rig.player.killed.connect(_on_player_killed)
 		_start_mission()
 	_update_hint()
-	_apply_mouse_mode()
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -91,6 +91,18 @@ for probe in "$@"; do
 	sed -i '/^_Probe=/d' "$COPY/project.godot"
 	sed -i 's#^DebugTools=.*#&\n_Probe="*res://_probe.gd"#' "$COPY/project.godot"
 	echo "=== $name"
+	if [ "$name" = "coop_network" ]; then
+		# Perfiles independientes y tiempo real para los dos pares ENet.
+		mkdir -p "$WORK/userdata/guest"
+		"$GODOT" --headless --path "$COPY" "$SCENE" -- host >"$WORK/logs/host.log" 2>&1 &
+		host_pid=$!
+		APPDATA="$USERDATA/guest" XDG_DATA_HOME="$USERDATA/guest" "$GODOT" --headless --path "$COPY" "$SCENE" -- guest >"$WORK/logs/guest.log" 2>&1
+		guest_code=$?
+		wait "$host_pid"
+		total=$((total + $? + guest_code))
+		cat "$WORK/logs/host.log" "$WORK/logs/guest.log" | tee "$WORK/logs/$name.log" | grep -E "$FILTER" || true
+		continue
+	fi
 	# Salida completa en $WORK/logs/<probe>.log; en pantalla solo checks, resultados y errores de script
 	"$GODOT" --headless --path "$COPY" "${render_args[@]}" "$SCENE" 2>&1 | tee "$WORK/logs/$name.log" | { grep -E "$FILTER" || true; }
 	code=${PIPESTATUS[0]}

@@ -1,6 +1,6 @@
 # Arquitectura del proyecto
 
-Cómo está organizado el juego, qué reglas seguimos al agregar cosas y cómo entra cada sistema que tenemos planeado, en especial el multijugador.
+El circuito usa la física de la campaña y un flujo de partida nuevo. La sección [Multijugador](#multijugador) describe la sala por IP y el cambio de bloque. Las secciones sobre extracción y campaña corresponden a las escenas históricas.
 
 El proyecto es la fusión de dos juegos: uno de skate en primera persona y un simulador de dron FPV. Corre en Godot 4.7 con GodotPhysics3D a 120 ticks por segundo (Jolt rompe el wallride; el porqué está en [tests/README.md](../tests/README.md)).
 
@@ -28,6 +28,19 @@ Qué es el juego, qué se siente y qué evitamos está en [identidad.md](identid
 La regla de dependencias es la tabla leída de arriba hacia abajo: `core/` no conoce a nadie, las entidades (`player/`, `drone/`) conocen a `core/`, `game/` conoce a las entidades, `enemies/` conoce a `game/` y los niveles conocen a `game/`. Hacia arriba, nunca: un nivel no nombra a `Player` ni a `Drone`, y `player/` no conoce a `enemies/`. Cuando algo tiene que avisarle a otra cosa que no conoce, lo hace por un grupo o un método con nombre fijo (ver [Convenciones entre piezas](#convenciones-entre-piezas)): la piedra no sabe qué es una cámara, solo llama a `hit_by_stone()`.
 
 ## Cómo se arma una partida
+
+El arranque abre `gui/blocks/lobby.tscn`. Crear una sala, unirse y jugar solo desembocan en `levels/loop/run.tscn`. El anfitrión usa `BlockProgress` y crea un `BlockMap` por vez.
+
+```text
+BlockRun (Level)
+ ├─ Passage (BlockKit)          extremos del pasillo y compuertas
+ ├─ BlockMap                    geometría, activadores, memorias y guardianes
+ ├─ BlockHud                    objetivo del equipo y ayuda contextual
+ └─ BlockPilot por conexión     apariencia, posición y autoridad
+     └─ PilotRig                piloto, tabla, dron y radio
+```
+
+### Escenas históricas
 
 ```
 Pantalla de arranque → Menú principal → Selector de niveles → SceneTransition → Nivel
@@ -136,7 +149,7 @@ Los valores de los dos se tocan en el inspector, en `game/pilot_rig.tscn`.
 
 ## Trucos y maniobras
 
-No dan puntos: el juego solo muestra el nombre de lo que se hizo. Son tres piezas separadas, para poder tocar una sin las otras:
+En el parque, `BlockRun` escucha `TrickFeed.trick_added` para sumar puntos al evento compartido. Fuera del parque sigue funcionando la línea informativa. El sistema se divide en tres piezas.
 
 1. **Reconocer.** `SkateTrickDetector` (en el jugador) y `ManeuverDetector` (en el dron) miran qué pasó y lo nombran. El del skate usa los estados y señales de `Player`. El del dron usa solo su movimiento, no los sticks: sirve igual en cualquier modo de vuelo y se le pueden pasar trayectorias armadas a mano (`track()`).
 2. **Juntar.** `TrickFeed` (en `core/tricks/`) es la línea de los últimos trucos y no sabe de skate ni de vuelo. Hay una por jugador y una por dron.
@@ -264,55 +277,33 @@ Una pieza nueva que reacciona a las piedras o a las explosiones solo necesita el
 - **De cada jugador:** si está muerto o es invulnerable, sus amenazas (`threats`) y la recarga de sus piedras (`stones`).
 - **De cada dron:** su recarga (`recharge`) y lo que está revisando (`scan`). La recarga la hace correr el `PilotRig` local; en uno remoto no corre.
 - **Solo del participante local:** `TrickHud`, `PlayerLimits`, `AlertHud` e `InventoryHud`, en el `PilotRig`, y `MissionHud` y `SignalCut`, en el nivel. Los bordes de las zonas y la radio del francotirador se muestran para el jugador con autoridad en esta máquina.
-- **Del nivel, pero hoy atado al local:** `Mission` sigue a un solo jugador y guarda en esta máquina lo que está a salvo, y morir o extraer vuelven a cargar el nivel entero. En red eso tiene que cambiar (ver [Qué falta](#qué-falta-en-orden)).
+- **Campaña histórica.** `Mission` sigue al jugador local y guarda las memorias extraídas. El circuito usa `BlockProgress` para compartir el avance del bloque.
 
 ## Multijugador
 
-Es el objetivo más importante a futuro, así que la estructura ya está pensada para eso. Lo que sigue es qué opciones hay, cuál recomiendo y qué falta.
+### Conexión y pilotos
 
-### Opciones de conexión
+`BlockNet` mantiene la conexión ENet a través del cambio de escena. Hay un anfitrión y hasta tres invitados por IP en el puerto UDP 27147. En solitario se usa el par sin conexión de Godot. El estado del circuito vive en el nivel.
 
-| Opción | Cómo se juega | A favor | En contra |
-|---|---|---|---|
-| **Anfitrión + invitados por IP** (ENet, lo que trae Godot) | Uno crea la partida, los demás se conectan a su IP | Gratis, sin servicios externos, lo más rápido de tener andando | Fuera de la red local hay que abrir un puerto o usar una VPN |
-| **Anfitrión + invitados por Steam** (GodotSteam) | Invitación desde la lista de amigos | Sin abrir puertos, salas e invitaciones resueltas | Requiere publicar en Steam y que todos lo tengan |
-| **Servidor dedicado** | Todos se conectan a un servidor nuestro | El servidor manda: sirve para rankings confiables y partidas públicas | Cuesta plata y mantenimiento; hay que reescribir el movimiento con predicción |
-| **Servicio en la nube solo para lo asincrónico** (por ejemplo Firebase) | No hay partida compartida en vivo | Tablas de tiempos, fantasmas de recorridos, salas | No sirve para ver a otro jugador moverse en tiempo real |
+Cada invitado se presenta una vez cargado el nivel. El anfitrión le asigna una plaza libre y envía las apariencias y el progreso actual. Si una presentación llega durante la carga del anfitrión, queda en espera. Los mensajes de juego se envían a los participantes ya admitidos. Al desconectarse un invitado se libera su plaza. Al cerrar el anfitrión se vuelve a la pantalla inicial.
 
-**Recomendación:** empezar con anfitrión + invitados por ENet. Es lo mismo que después se enchufa a Steam cambiando solo la capa de conexión, y alcanza para probar todo el juego en red local.
+`BlockPilot` instancia un `PilotRig` con la autoridad de su dueño. Cada piloto simula su propio cuerpo, skate, dron e inventario. Envía la pose a 20 Hz por un canal ordenado sin reintentos. El anfitrión agrega el identificador del emisor y la retransmite. En las otras máquinas se interpolan posición, altura, giro de la cabeza, tabla y dron. El jugador remoto tiene la simulación desactivada y el dron está congelado. La cámara remota omite las texturas del ojo de pez.
 
-### Quién manda sobre qué
+`Creature` compone piezas de 24 × 24 de Kenney. La sala intercambia índices de forma, color y rostro. La cámara de cada máquina calcula el lado visible y si se ve la cara. El cuerpo propio está en la capa 2 para que salga en FPV y quede fuera de la vista en primera persona.
 
-- **Cada jugador simula a su propio personaje y a su propio dron**, y les cuenta a los demás dónde están. La física del skate y la del dron son finas y sensibles al retraso: si las resolviera el anfitrión, todos los invitados sentirían el control con demora.
-- **El anfitrión manda sobre el mundo compartido:** enemigos, objetos para juntar, aros de una carrera, vida.
+### Objetivos y confianza
 
-El costo de este reparto es que un jugador podría hacer trampa con su propia posición. Para jugar entre amigos no importa. Si algún día hay rankings públicos, se validan los tiempos en el anfitrión o se pasa a servidor dedicado.
+El anfitrión resuelve activadores, puntos, tiempo, estado de las SD, guardianes y salida a partir de las posiciones y acciones. Los cambios viajan por un canal fiable. Las memorias se identifican por índice y cuentan una vez aunque las pidan a la vez. El anfitrión comprueba alcance y línea de visión antes de aceptar una recogida o impacto. El número de bloque descarta pedidos atrasados. El número de intento evita sumar un truco del evento anterior.
 
-### Qué ya está preparado
+Esta versión está pensada para un grupo de confianza. Los clientes informan sus poses, trucos e impactos. Las trayectorias de las piedras y las tablas sueltas se simulan localmente. El resultado sobre los guardianes y la pose de la tabla montada se comparten. No hay migración del anfitrión ni descubrimiento de salas.
 
-- Un participante es un `PilotRig`, y `is_local()` sale de la autoridad de red del nodo. Sin red siempre es el local.
-- Un participante remoto no tiene cámara, HUD, entrada ni radio, y su cuerpo se dibuja para los demás.
-- El nivel no conoce a `Player` ni a `Drone`.
-- Dron y patineta tienen dueño; nada barre "todas las tablas del nivel".
-- Los enemigos buscan entre todos los jugadores y drones del nivel, y cada jugador lleva sus propias amenazas.
-- `DebugTools` toma solo al jugador local.
-- Toda interacción pasa por `Interactable.interact(by)`: es un solo punto para convertir en mensaje de red.
+### Ciclo de vida de los bloques
 
-`tests/participants.gd` pone dos participantes en el mismo nivel, uno con autoridad ajena, y verifica todo lo anterior menos lo de los enemigos, que todavía no se prueba con dos jugadores.
+Las piezas de la sala se generan en `BlockMap.build()`. Para sumar un objetivo, agregá su tipo, nombre y condición de victoria en `BlockProgress`, el recorrido en `BlockMap`, su detección en `BlockRun` y la consigna en `BlockHud` y `translations.csv`. Las reglas de tiempo y puntaje están en `game/blocks/block_progress.gd`.
 
-### Qué falta, en orden
+La entrada está en Z = 0 y la salida en Z = −48. Los dos extremos del pasillo tienen las mismas medidas. Cuando todos entran, la puerta se cierra y se esperan 1,25 segundos. Se retira el nodo de la sala anterior, se crea el siguiente y se desplazan los pilotos 58 metros en Z conservando su posición relativa y su rumbo. Así las coordenadas siguen acotadas al repetir el circuito. Los drones desplegados vuelven a la zona de lanzamiento y los que estaban guardados o recargándose mantienen ese estado.
 
-1. **Conexión y sala.** Un autoload `Net` (crear partida, unirse, lista de conectados) y su pantalla en el menú.
-2. **Aparición de participantes.** Un `MultiplayerSpawner` en el nivel que cree un `PilotRig` por conexión en un punto de aparición, con la autoridad de esa conexión. El rig puesto a mano en el sandbox pasa a crearse igual.
-3. **Sincronización.** Un `MultiplayerSynchronizer` en el rig. Del jugador: posición, hacia dónde mira, estado, si va en skate, si está agachado, pose de la tabla. Del dron: posición, rotación, armado, guardado, revoluciones de los motores (para el sonido y las hélices).
-4. **Cuerpos remotos sin simular.** El jugador remoto no corre su máquina de estados y el dron remoto queda congelado: los dos se mueven interpolando lo que llega.
-5. **Mundo del anfitrión.** Soltar y levantar la patineta, guardar y dejar el dron, agarrar una memoria y tirar una piedra se piden al anfitrión. Los enemigos, las explosiones y las compuertas los simula él, y lo nuevo (objetos, aros) también.
-6. **Lo que hoy es global y en red no puede serlo:**
-   - La partida: `Mission` sigue solo al jugador local y guarda en esta máquina lo que está a salvo, y morir o extraer vuelven a cargar el nivel entero. En red la lleva el anfitrión, y lo que le pasa a un jugador no puede recargar la escena de todos.
-   - La pausa detiene todo el árbol: en red solo abre el menú.
-   - `Engine.time_scale` del panel de debug: solo sin red.
-   - El cielo aleatorio: lo elige el anfitrión.
-   - Los ajustes del dron (`QuadSettings`) son de cada máquina y se aplican solo al dron propio.
+Las pruebas `tests/coop.gd` y `tests/coop_network.gd` cubren una vuelta individual y una sesión de dos procesos, respectivamente. Ver [cómo ejecutarlas](../tests/README.md).
 
 ## Cómo entra cada sistema planeado
 

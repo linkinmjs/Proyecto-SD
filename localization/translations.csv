@@ -208,13 +208,13 @@ HELP_TRICKS,"[b]Trucos[/b]
   •  En el aire, Espacio hace un truco según la dirección que mantengas: solo o con W, kickflip; con D, heelflip; con A, pop shove-it; con S, 360 flip, que tarda más. Si aterrizás antes de que termine, te caés.
   •  Al caer sobre un riel o un borde, la tabla se desliza: derecho es un 50-50 y entrando cruzado, un boardslide. Mantené el equilibrio con A y D para que el marcador quede en el centro; cuanto más dura, más difícil se pone. Si llega a un extremo, te caés. Espacio salta del riel.
   •  Con el dron se reconocen flips, rolls, giros 360, picadas, split-S, Immelmann, órbitas y power loops.
-  •  Orbitar con el dron unos escombros o un cuerpo, con la nariz hacia el centro, los revisa: el aro del piso marca hasta dónde podés alejarte y se va llenando. Si escondían una memoria, aparece al lado.
+  •  En el parque el equipo tiene 45 segundos para llegar a 600 puntos. El primer truco inicia el reloj. Al agotarse el tiempo se puede volver a intentar.
   •  En medio de un flip o un roll, el dron esquiva tiros y explosiones.
 Los nombres de los trucos que hacés seguidos aparecen abajo del centro de la pantalla. La línea se borra cuando pasa un momento sin hacer otro, o si te caés o chocás el dron.","[b]Tricks[/b]
   •  In the air, Space does a trick depending on the direction you hold: alone or with W, kickflip; with D, heelflip; with A, pop shove-it; with S, 360 flip, which takes longer. If you land before it finishes, you fall.
   •  When you land on a rail or a ledge, the board slides: straight on it is a 50-50, and coming in crossed, a boardslide. Keep your balance with A and D so the marker stays in the center; the longer it lasts, the harder it gets. If it reaches an end, you fall. Space jumps off the rail.
   •  The drone recognizes flips, rolls, 360 spins, dives, split-S, Immelmanns, orbits and power loops.
-  •  Orbiting rubble or a body with the drone, nose toward the center, searches it: the ring on the ground shows how far out you can go and fills up. If a memory card was hidden there, it shows up next to it.
+  •  In the park your team has 45 seconds to reach 600 points. The first trick starts the clock. Try again if time runs out.
   •  In the middle of a flip or a roll, the drone dodges shots and explosions.
 The names of the tricks you do back to back show up below the center of the screen. The line clears after a moment without another trick, or if you fall or crash the drone."
 HELP_VIEWS,"[b]Dos vistas[/b]
@@ -552,3 +552,76 @@ SCHOOL_MONDAY,Nos vemos el lunes,See you Monday
 MEMORY_SCHOOL,Las banderitas siguen colgadas sobre el arco.,The bunting still hangs above the goal.
 MEMORY_DESKS,En el pizarrón todavía se lee «Nos vemos el lunes».,The blackboard still says “See you Monday.”
 MEMORY_SHELTER,"Donde hacíamos fila, ahora hay cuatro camas.",There are four beds where we used to line up.
+BLOCK_KICKER,SKATE + DRON     /     1 A 4 PILOTOS,SKATE + DRONE     /     1 TO 4 PILOTS
+BLOCK_HOST,Crear sala,Host game
+BLOCK_JOIN,Unirse por IP,Join by IP
+BLOCK_IP,IP del anfitrión,Host IP address
+BLOCK_PLAY_SOLO,Jugar en solitario,Play solo
+BLOCK_CONNECT_HINT,Creá una sala y compartí tu IP local con el equipo. Pueden entrar mientras jugás.,Host a game and share your local IP with your team. They can join as you play.
+BLOCK_HOST_FAILED,No se pudo crear la sala. Revisá si el puerto UDP 27147 está ocupado.,Could not host. Check whether UDP port 27147 is in use.
+BLOCK_CONNECTING,Conectando con la sala…,Connecting to host…
+BLOCK_BAD_IP,Ingresá una IP válida. Por ejemplo 192.168.1.20,Enter a valid IP address such as 192.168.1.20
+BLOCK_CONNECT_FAILED,No se pudo entrar. Revisá la IP y si hay lugar en la sala.,Could not connect. Check the IP address and available slots.
+BLOCK_LOST,Se perdió la conexión con el anfitrión.,Lost connection to host.
+BLOCK_ROOM,Sala en red,Online game
+BLOCK_ONLINE,La partida sigue mientras tenés el menú abierto.,The game continues while the menu is open.
+BLOCK_ADDRESS,IP local    %s,Local IP    %s
+BLOCK_NO_LOCAL,No se detectó una IPv4 privada.,No private IPv4 address found.
+BLOCK_CREATURE,TU CRIATURA,YOUR CREATURE
+BLOCK_SPIN,Girar,Rotate
+BLOCK_SHAPE,Forma,Shape
+BLOCK_COLOR,Color,Color
+BLOCK_FACE,Rostro,Face
+MIX_BUNNY,Conejo,Bunny
+MIX_ROUND,Redondo,Round
+MIX_HORNS,Cuernos,Horns
+MIX_SQUARE,Cuadrado,Square
+MIX_ANTENNA,Antenas,Antennae
+MIX_MINT,Menta,Mint
+MIX_HONEY,Miel,Honey
+MIX_CORAL,Coral,Coral
+MIX_LILAC,Lila,Lilac
+MIX_SKY,Celeste,Sky
+MIX_LIME,Lima,Lime
+MIX_SMILE,Sonrisa,Smile
+MIX_CYCLOPS,Cíclope,Cyclops
+MIX_GRUMPY,Enojo,Grumpy
+MIX_ROBOT,Robot,Robot
+BLOCK_WAIT,Esperando al anfitrión…,Waiting for the host…
+BLOCK_POOL,PISCINA,POOL
+BLOCK_TRICKS,PARQUE DEL CASTILLO,CASTLE PARK
+BLOCK_SENTRIES,GALERÍA,GALLERY
+BLOCK_CROSSING,EL FOSO,THE MOAT
+BLOCK_PAD,SKATE,SKATE
+BLOCK_HOOP,DRON,DRONE
+BLOCK_LOCKED,BLOQUEADO,LOCKED
+BLOCK_EXIT,SALIDA,EXIT
+BLOCK_PARTY,P%d    ·    EQUIPO DE %d,P%d    ·    TEAM OF %d
+BLOCK_SOLO,SOLITARIO,SOLO
+BLOCK_SEALED,Pasillo cerrado   /   Próximo bloque,Sealed   /   Next block
+BLOCK_FINISHED,Salida abierta,Exit open
+BLOCK_GROUP,Reúnanse en el pasillo    %d / %d,Gather in the hallway    %d / %d
+BLOCK_SWITCHES,ACTIVADORES,SWITCHES
+BLOCK_MOUNT,[X] Subite al skate y pasá por la placa naranja,[X] Mount your board and ride over the orange pad
+BLOCK_RIDE,Pasá por la placa naranja con el skate,Ride over the orange pad
+BLOCK_LAUNCH,[C] Vista del dron   ·   Volá al aro azul,[C] Drone view   ·   Fly into the blue ring
+BLOCK_ARM,Teclado   ·   Mantené S y pulsá Enter para armar,Keyboard   ·   Hold S and press Enter to arm
+BLOCK_FLY,W / S   Altura     ·     Flechas   Mover     ·     A / D   Girar,W / S   Height     ·     Arrows   Move     ·     A / D   Turn
+BLOCK_RETURN,[C] Volvé al skate y cruzá los puentes,[C] Return to your board and cross the bridges
+BLOCK_TAKE,Saltá entre las islas   ·   [E] Agarrá las tres memorias SD,Jump across the islands   ·   [E] Collect all three SD cards
+BLOCK_BEGIN,[X] Skate   ·   Mantené y soltá Espacio o volá por un aro para empezar,[X] Skate   ·   Hold and release Space or fly through a ring to start
+BLOCK_RETRY,Se acabó el tiempo   ·   Hacé otro truco para reintentar,Time up   ·   Do another trick to retry
+BLOCK_TRICK_VALUES,Ollie +100   ·   Aro +150   ·   Otros trucos +200   ·   Dron +250,Ollie +100   ·   Ring +150   ·   Other tricks +200   ·   Drone +250
+BLOCK_HITS,Guardianes eliminados   %d / 3,Guardians defeated   %d / 3
+BLOCK_THROW,[Clic] Tirales piedras   ·   Evitá los círculos rojos,[Click] Throw stones at them   ·   Avoid the red circles
+BLOCK_REACH,Cruzá de A a B,Get from A to B
+BLOCK_JUMP,[Shift] Tomá impulso   ·   [Espacio] Saltá entre las plataformas,[Shift] Build speed   ·   [Space] Jump between platforms
+HELP_BLOCKS,"[b]Proyecto SD   /   Bloques cooperativos[/b]
+Jugá solo o creá una sala para hasta cuatro pilotos. Quien se une usa la IP del anfitrión en la misma red y la misma versión del juego. La conexión usa UDP 27147. En red el menú no detiene el reloj. Si el anfitrión sale se cierra la sala.
+
+En la piscina pasá por la placa naranja en skate y volá con el dron al aro azul. Cada activador levanta un puente. Podés repartir las tareas o hacerlas en orden. Saltá entre las islas y juntá las tres SD con E.
+En el parque se suman los trucos del equipo. En la galería eliminá a los guardianes con piedras desde afuera de los círculos rojos. En el foso llegá a B. Al completar cada objetivo reunite con los demás en el pasillo. Después del cuarto bloque volvés al primero.","[b]Proyecto SD   /   Co-op blocks[/b]
+Play solo or host a game for up to four pilots. Join using the host's IP on the same network and the same game version. The game uses UDP 27147. The online menu keeps the timer running. The session ends when the host leaves.
+
+Skate over the orange pad in the pool and fly the drone into the blue ring. Each switch raises a bridge. Split the tasks or do both yourself. Jump between islands and collect the three SD cards with E.
+In the park team tricks add up. In the gallery hit guardians with stones from outside the red circles. Cross the moat to B. Gather in the hallway after each objective. The fourth block leads back to the first."

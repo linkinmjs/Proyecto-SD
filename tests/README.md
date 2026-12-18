@@ -1,5 +1,20 @@
 # Tests headless
 
+## Circuito cooperativo
+
+Con Godot 4.7 en el PATH o con `GODOT_BIN` apuntando al ejecutable de consola, corré desde la raíz en Bash (Git Bash en Windows).
+
+```bash
+RENDER_FPS=60 tests/run_headless.sh tests/coop.gd tests/coop_network.gd
+```
+
+- `coop.gd` recorre los cuatro bloques y empieza otra vuelta. Usa entradas simuladas para subir al skate, volar al aro, saltar, recoger las memorias, hacer un ollie y lanzar piedras. Reubica al piloto al comienzo de cada tramo y ajusta el tiempo restante para probar un reintento. Comprueba las puertas, la liberación del mapa anterior y el rechazo de eventos atrasados.
+- `coop_network.gd` inicia anfitrión e invitado en procesos separados, con perfiles independientes y tiempo real. Necesita libre el puerto UDP 27147. Verifica ingreso tardío, apariencia, controles locales, pausa, activadores, reparto de SD, espera en el pasillo, suma de puntos y desconexión del invitado. Los registros se guardan en `host.log` y `guest.log`.
+
+Para comprobar la vista de otros pilotos, abrí dos instancias con ventana y seguí la [guía de conexión](../README.md#cómo-entrar). Girá la cabeza de uno frente al otro y repetí desde el visor del dron. Al salir el anfitrión, el invitado debe volver al menú.
+
+## Pruebas de física y escenas históricas
+
 Probes que corren el juego sin ventana (`godot --headless`) sobre una copia temporal del proyecto y miden posición, velocidad y estado del jugador en el sandbox. Sirven para verificar cambios de física sin abrir el editor. Son el port de los probes de `tomy` (el juego de skate original).
 
 ```bash

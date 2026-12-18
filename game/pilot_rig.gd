@@ -9,9 +9,8 @@ extends Node3D
 ## el mouse sólo mueven al jugador mientras la pantalla muestra su vista. En FPV sin mando
 ## conectado, el teclado toma los cuatro ejes del dron.
 ##
-## Un nivel no conoce a Player ni a Drone: tiene uno de estos por participante. Hoy hay uno
-## solo, puesto a mano en la escena del nivel. En multijugador habrá uno por conexión y solo
-## el propio (`is_local()`) tendrá cámara, HUD, radio y entrada; ver docs/arquitectura.md.
+## En el circuito cooperativo hay uno por conexión. Sólo el propio (`is_local()`) tiene
+## cámara, HUD, radio y entrada. BlockPilot reproduce las poses de los demás.
 
 signal view_changed(view: View)
 
@@ -19,6 +18,7 @@ enum View {PLAYER, DRONE}
 
 ## Modo con el que se ofrece el dron al entrar. M sigue cambiándolo en vuelo.
 @export_enum("Acro", "Horizon", "Speed", "Posición", "Cine") var initial_mode := 0
+var show_first_person_body := true
 
 ## El contorno del dron empieza a aparecer a esta distancia (m) del jugador y a la segunda
 ## se ve entero. Más cerca el dron se encuentra solo.
@@ -57,7 +57,7 @@ func _ready() -> void:
 	drone.flight_controller.flight_mode_idx = initial_mode
 	if is_local():
 		add_child(RideFeedback.new(self))
-		if DisplayServer.get_name() != "headless":
+		if show_first_person_body and DisplayServer.get_name() != "headless":
 			player.add_child(FirstPersonBody.new(player))
 		trick_hud = TrickHud.new()
 		trick_hud.name = "TrickHud"

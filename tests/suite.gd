@@ -3,7 +3,7 @@
 extends Node
 
 const AUTOLOADS := ["Global", "Audio", "Controls", "GameSettings", "Graphics", "QuadSettings",
-		"UI", "StickNavigation", "SceneTransition", "DebugTools"]
+		"UI", "StickNavigation", "SceneTransition", "BlockNet", "DebugTools"]
 
 var fails := 0
 

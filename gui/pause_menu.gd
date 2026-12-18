@@ -25,6 +25,17 @@ var can_resume := true
 func _ready() -> void:
 	backdrop = Backdrop.PAUSE
 	initial_focus = button_resume
+	if BlockNet.online:
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		var info := Label.new()
+		info.theme_type_variation = &"SubtitleLabel"
+		info.modulate = BlockKit.MINT
+		info.text = tr("BLOCK_ONLINE")
+		if multiplayer.is_server():
+			info.text += "\n" + tr("BLOCK_ADDRESS") % BlockNet.local_addresses()
+		menu_container.add_child(info)
+		menu_container.move_child(info, 1)
+		$MenuColumn/Title.text = "BLOCK_ROOM"
 	super()
 	var _discard := button_resume.pressed.connect(_on_resume_pressed)
 	_discard = button_quad.pressed.connect(_on_quad_settings_pressed)
@@ -37,7 +48,7 @@ func _input(event: InputEvent) -> void:
 	if UI.has_modal():
 		return
 	if event.is_action("pause_menu") and event.is_pressed() and not event.is_echo():
-		if get_tree().paused and can_resume and menu_container.visible:
+		if (get_tree().paused or BlockNet.online) and can_resume and menu_container.visible:
 			accept_event()
 			unpause_game()
 		return
