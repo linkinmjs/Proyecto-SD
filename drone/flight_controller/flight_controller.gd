@@ -59,6 +59,7 @@ var flight_mode: FlightMode = null
 var flight_modes: Array[FlightMode] = []
 var flight_mode_idx := 0
 var _locked_height := NAN
+var _pressed_time := 0.0
 
 var pid_scale_p := 0.004
 var pid_scale_i := 0.002
@@ -75,6 +76,21 @@ func _ready() -> void:
 
 func _start_mode() -> void:
 	change_flight_mode(flight_mode_idx)
+
+
+## Start on a real contact, never just because the quad is inverted.
+func check_acro_contact(normal: Vector3, delta: float) -> bool:
+	if not state_armed or not flight_mode is FlightModeAcro or normal.is_zero_approx():
+		_pressed_time = 0.0
+		return false
+	_pressed_time += delta
+	if _pressed_time < 0.016:
+		return false
+	_pressed_time = 0.0
+	change_flight_mode(FlightMode.Type.RECOVER)
+	var recovery := flight_mode as FlightModeRecover
+	recovery.start_acro(normal)
+	return true
 
 
 func _physics_process(_delta: float) -> void:
@@ -212,6 +228,7 @@ func _on_arm_input() -> void:
 
 
 func _on_disarm_input() -> void:
+	_pressed_time = 0.0
 	_locked_height = NAN
 	state_armed = false
 	if flight_mode is FlightModeTurtle or flight_mode is FlightModeLaunch or flight_mode is FlightModeRecover:
@@ -273,7 +290,7 @@ func _on_cycle_flight_modes() -> void:
 
 
 ## Hold the current altitude while the radio switch is on. Position already holds it,
-## and Acro must remain fully manual, including inverted flight.
+## Acro keeps manual throttle in open flight.
 func hold_altitude(active: bool) -> void:
 	if not active or not state_armed or not (flight_mode is FlightModeHorizon or flight_mode is FlightModeSpeed):
 		_locked_height = NAN
@@ -381,6 +398,7 @@ func update_command() -> FlightCommand:
 
 
 func reset() -> void:
+	_pressed_time = 0.0
 	_locked_height = NAN
 	state_armed = false
 	if flight_mode is FlightModeTurtle or flight_mode is FlightModeLaunch or flight_mode is FlightModeRecover:

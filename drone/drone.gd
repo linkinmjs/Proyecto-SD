@@ -40,6 +40,11 @@ var drone_basis := Basis.IDENTITY
 ## Fraction of the airframe still intact. Stowing it does not restore it.
 var health := 1.0
 @export_group("Impactos")
+## Asistencia de juego, sólo al empujar contra una superficie en Acro.
+@export var assist_acro_contact := true
+## Un vuelco requiere espacio para el giro de las hélices antes de volver a apoyar.
+const ACRO_WALL_RELEASE := 2.0
+const ACRO_ROLLOVER_RELEASE := 3.1
 ## Normal closing speed. A glancing pass and a soft landing are harmless.
 @export_range(0.0, 10.0, 0.25, "suffix:m/s") var safe_speed := 3.0
 @export_range(0.05, 0.8, 0.01) var max_impact_damage := 0.4
@@ -159,14 +164,32 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		motor.propeller.sample_ground()
 
 	flight_controller.flight_state.wall_left = maxf(0.0, flight_controller.flight_state.wall_left - state.step)
+	var acro_contact := Vector3.ZERO
+	var deepest := 0.0
 	for i in state.get_contact_count():
 		var moving := state.get_contact_collider_velocity_at_position(i)
 		var normal := state.get_contact_local_normal(i)
 		if absf(normal.y) < 0.45:
 			flight_controller.flight_state.wall = normal.slide(Vector3.UP).normalized()
 			flight_controller.flight_state.wall_left = 0.32
+		var closing := 0.0
 		for velocity in _recent_velocities:
-			_pending_impact = maxf(_pending_impact, (moving - velocity).dot(normal))
+			closing = maxf(closing, (moving - velocity).dot(normal))
+		_pending_impact = maxf(_pending_impact, closing)
+		# Acro: only assist a machine driving into a surface. A near miss,
+		# a brush while banking away or a flip in open air stays fully manual.
+		var pressure := -bas.y.dot(normal)
+		if normal.y > -0.45 and pressure > deepest and (pressure > 0.32 or closing > 2.0):
+			acro_contact = normal
+			deepest = pressure
+	if assist_acro_contact and flight_controller.check_acro_contact(acro_contact, state.step):
+		# One normal impulse frees the guards so the motors can right the frame.
+		# Keep tangential speed, gravity and the full impact damage.
+		var exit_speed := ACRO_ROLLOVER_RELEASE if acro_contact.y > 0.45 else ACRO_WALL_RELEASE
+		lin_vel += acro_contact * maxf(0.0, exit_speed - lin_vel.dot(acro_contact))
+		ang_vel = ang_vel.limit_length(5.0)
+		for motor in motors:
+			motor.rpm = 0.0
 
 	for i in steps:
 		var omega := ang_vel * bas

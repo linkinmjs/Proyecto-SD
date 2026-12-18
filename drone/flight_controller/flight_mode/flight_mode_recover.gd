@@ -25,6 +25,8 @@ var pid_speed_vertical: PID = null
 
 ## How long it has been trying (s)
 var elapsed := 0.0
+var _acro := false
+var _away := Vector3.ZERO
 
 
 func _init() -> void:
@@ -37,9 +39,19 @@ func _to_string() -> String:
 
 func start() -> void:
 	elapsed = 0.0
+	_acro = false
+	_away = Vector3.ZERO
 	# What is left of the last time they were used
 	pid_pitch_speed.reset_integral()
 	pid_roll_speed.reset_integral()
+
+
+func start_acro(normal: Vector3) -> void:
+	_acro = true
+	if absf(normal.y) < 0.45:
+		_away = normal.slide(Vector3.UP).normalized()
+	pid_speed_vertical.reset()
+	pid_speed_vertical.reset_integral(0.32)
 
 
 func get_tilt() -> float:
@@ -48,6 +60,8 @@ func get_tilt() -> float:
 
 func is_level() -> bool:
 	var turning := Vector2(flight_state.angular_velocity.x, flight_state.angular_velocity.z)
+	if _acro:
+		return _away.is_zero_approx() and get_tilt() < deg_to_rad(4.0) and turning.length() < 0.6
 	return get_tilt() < LEVEL_ANGLE and turning.length() < LEVEL_RATE
 
 
@@ -59,14 +73,16 @@ func _get_command(_input: FlightCommand) -> FlightCommand:
 	flight_command.yaw = 0.0
 	var ang_vel := flight_state.angular_velocity
 	elapsed += dt
-	if fmod(elapsed, TRY_SECONDS + REST_SECONDS) > TRY_SECONDS:
+	if not _acro and fmod(elapsed, TRY_SECONDS + REST_SECONDS) > TRY_SECONDS:
 		return flight_command
 
 	# The shortest way back, in the drone's axes: around the line at right angles to both "up"s
-	var up := Vector3.UP * flight_state.basis
+	if flight_state.velocity.dot(_away) > 0.95 or elapsed > 0.75:
+		_away = Vector3.ZERO
+	var up := (Vector3.UP + _away * 0.38).normalized() * flight_state.basis
 	var axis := Vector3.UP.cross(up)
 	axis = axis.normalized() if axis.length() > 0.001 else Vector3.RIGHT
-	var rate := axis * minf(get_tilt() * LEVEL_GAIN, MAX_RATE)
+	var rate := axis * minf(Vector3.UP.angle_to(up) * LEVEL_GAIN, 10.0 if _acro else MAX_RATE)
 
 	pid_pitch_speed.target = rate.x
 	flight_command.pitch = pid_pitch_speed.get_output(ang_vel.x, dt)
