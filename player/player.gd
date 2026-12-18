@@ -8,6 +8,8 @@ var player_is_tricking: bool = false
 
 var input_direction: Vector3 = Vector3.ZERO
 var is_running: bool = false
+## Una pista de skate puede esperar con la tabla lista en la largada.
+var auto_step_off := true
 # Lo manejan Crouch.sm_enter/sm_exit: sigue en true aunque se suelte la tecla bajo un techo
 var is_crouching: bool = false
 

@@ -447,3 +447,37 @@ UI_NO_CONTROLLER,Sin mando conectado,No controller connected
 UI_OFF,Desactivado,Off
 UI_OK,Aceptar,OK
 UI_ON,Activado,On
+PRACTICE_TITLE,CIRCUITOS  /  1–8,COURSES  /  1–8
+PRACTICE_FREE,VOLVER AL INICIO,RETURN TO START
+PRACTICE_KEYS,R Reiniciar   F3 Lista   0 Libre,R Restart   F3 List   0 Free
+PRACTICE_DONE,Circuito completo,Course complete
+PRACTICE_BEST,MEJOR,BEST
+PRACTICE_RETRY,CON REINTENTOS,WITH RETRIES
+PRACTICE_JUMP,SALTO %.2f m,JUMP %.2f m
+PRACTICE_REACH,Alcance a pie,Running jumps
+PRACTICE_PRECISION,Saltos de precisión,Precision jumps
+PRACTICE_SLALOM,Slalom en skate,Skate slalom
+PRACTICE_STREET,Ollie y grind,Ollie and grind
+PRACTICE_DOWNHILL,Descenso,Downhill
+PRACTICE_FLIGHT,Acro · Aros,Acro · Rings
+PRACTICE_LOOP,Acro · Arco y picado,Acro · Arch and dive
+PRACTICE_ORBIT,Órbita y aterrizaje,Orbit and landing
+PRACTICE_DISTANCE,A pie · Saltá %s hasta la próxima base,On foot · Jump %s to the next platform
+PRACTICE_RULE_STOP,Frená dentro de la caja con S,Brake inside the box with S
+PRACTICE_RULE_GRIND,Saltá sobre el riel y deslizate,Jump onto the rail and grind
+PRACTICE_RULE_CROUCH,Pasá agachado con Ctrl,Crouch under the bar with Ctrl
+PRACTICE_RULE_TOUCHDOWN,Posá el dron en la pista marcada,Touch down on the marked pad
+PRACTICE_LOST,R para recuperar el dron y reiniciar,R to recover the drone and restart
+PRACTICE_FPV,Volvé al visor con C,Return to FPV with C
+PRACTICE_ARM,Acelerador abajo (S) + Enter para armar,Throttle down (S) + Enter to arm
+PRACTICE_MOUNT,Recuperá la tabla y subí con X,Recover the board and mount with X
+PRACTICE_SLALOM_HELP,Pasá entre los postes en orden,Weave between the posts in order
+PRACTICE_STREET_HELP,Saltá la valla y seguí por las marcas,Ollie the barrier and follow the markers
+PRACTICE_FLIGHT_HELP,Atravesá los aros en orden,Fly through the rings in order
+PRACTICE_DOWNHILL_HELP,Seguí las puertas hasta la frenada,Follow the gates to the braking zone
+PRACTICE_ORBIT_HELP,Rodeá la torre hacia la derecha,Circle the tower to the right
+PRACTICE_LOOP_0,Tomá altura para entrar al arco,Climb to approach the arch
+PRACTICE_LOOP_1,Pasá por debajo del arco,Fly under the arch
+PRACTICE_LOOP_2,Volvé por encima del arco,Return over the arch
+PRACTICE_LOOP_3,Bajá por el aro horizontal,Dive through the horizontal ring
+PRACTICE_LOOP_4,Salí hacia el último aro,Exit through the last ring

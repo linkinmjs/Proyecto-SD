@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://bw7uyc4p4uvkx"]
 
+[ext_resource type="PackedScene" path="res://levels/sandbox/practice.tscn" id="practice"]
 [ext_resource type="Texture2D" uid="uid://cul555donmh3" path="res://assets/textures/greybox_blue_grid.png" id="1_jbqir"]
 [ext_resource type="Texture2D" uid="uid://k5ycsbxpsg1d" path="res://assets/textures/greybox_green_grid.png" id="3_fr1um"]
 [ext_resource type="Texture2D" uid="uid://bm1rutx0jp1b2" path="res://assets/textures/greybox_orange_grid.png" id="4_v45ci"]
@@ -269,7 +270,7 @@ transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 3.81
 shape = SubResource("ConcavePolygonShape3D_v45ci")
 
 [node name="PilotRig" parent="." instance=ExtResource("12_rig")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.98897, 0.49000013, 3.5554147)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 48, 0.51, 186)
 
 [node name="TestBlocks" type="Node3D" parent="." unique_id=1689446140]
 
@@ -381,6 +382,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.6, 5.7, 8)
 light_color = Color(1, 0.82, 0.6, 1)
 light_energy = 4.0
 omni_range = 12.0
+
+[node name="Practice" parent="." instance=ExtResource("practice")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.48, 171)
 
 [node name="DebugSpawns" type="Node3D" parent="." unique_id=712136463]
 
