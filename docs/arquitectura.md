@@ -15,7 +15,7 @@ Qué es el juego, qué se siente y qué evitamos está en [identidad.md](identid
 | `drone/` | El dron: física y `drone.gd` (también cómo se rompe y se recarga), controlador de vuelo, cámara FPV y su señal de video (`fpv_camera/`), radio, las maniobras que reconoce (`maneuvers/`) y su HUD de vuelo (`hud/`). | `core/`, `player/` (solo para saber quién es su piloto) |
 | `game/` | Lo que une las piezas en una partida: `PilotRig`, un participante con su jugador, su dron y su radio; `Mission`, las memorias y el reloj, con `MissionHud` y la salida (`ExtractionZone`); `SignalCut`, el corte de señal al morir; `Sight`, quién ve a quién; los HUD del participante local (`TrickHud`, `AlertHud`, `InventoryHud`), y hasta dónde se puede ir: `PlayZone`, el área de juego, y `PlayerLimits`, que devuelve al jugador si sale de ella o se cae a un pozo. Las zonas son un `AreaRect`. | `player/`, `drone/` |
 | `enemies/` | Lo que mata: el francotirador (`sniper_zone.gd`), la cámara de seguridad, los drones enemigos (`enemy_drone.gd`, la base; `bomb_drone.gd`, el perseguidor; `lure_drone.gd`, el dron bebé) y la explosión (`blast.gd`). | `game/` y lo que conoce `game/` |
-| `levels/` | `level.gd` (lo común a todos los niveles, también qué pasa al morir y al extraer), `level_catalog.gd` (qué niveles hay, para el selector del menú), el sandbox y los demás niveles, el nivel base para empezar otros (`template/`), las piezas para bocetar (`blocks/`, también la salida y la compuerta), los props (también la memoria SD, los escombros y el cuerpo que se revisan con el dron y el blanco para las piedras) y los cielos. Cómo armar un nivel está en [niveles.md](niveles.md). | `game/`, `gui/` |
+| `levels/` | `level.gd` (lo común a todos los niveles, también qué pasa al morir y al extraer), `level_catalog.gd` (qué niveles hay, para el selector del menú), el sandbox y los demás niveles, el nivel base para empezar otros (`template/`), las piezas para bocetar (`blocks/`, también la salida y la compuerta), la fábrica procedural de ciudad (`urban/`), los props (también la memoria SD, los escombros y el cuerpo que se revisan con el dron y el blanco para las piedras) y los cielos. Cómo armar un nivel está en [niveles.md](niveles.md). | `game/`, `gui/` |
 | `gui/` | Menús, pantalla de arranque, tema visual. El estilo y cómo armar una pantalla nueva están en [interfaz.md](interfaz.md). | autoloads |
 | `autoloads/` | Servicios globales: ajustes, audio, controles, gráficos, transición de escenas, herramientas de debug. | — |
 | `assets/` | Arte, audio, fuentes, shaders y materiales. Sin lógica. Los sonidos de `audio/enemies/` y `audio/game/` son provisorios. | — |
@@ -79,6 +79,40 @@ Todo lo que vuela o muestra los sticks los lee con `Controls.get_channel()`: el 
 - **Con calibración** (`CalibrationMenu`) lee el eje del mando directo. Por canal se guarda el eje, el signo y, para yaw, pitch y roll, el centro: dónde descansa el stick suelto. No todos los mandos descansan en 0 (una radio DJI queda en -0.05), y sin el centro el dron gira solo. Alrededor del centro hay una banda muerta de `CENTER_DEADBAND`.
 - Godot da 0 justo para un eje hasta que el mando manda su primer valor, y una radio quieta no manda nada hasta que se mueve el stick. Por eso el centro se mide al final de la calibración, y un eje en 0 justo cuenta como en reposo.
 - La calibración va en `InputMap.cfg`, en la sección del GUID del mando. El GUID de SDL lleva una suma del nombre, y Windows no siempre le da el mismo nombre al mando (la radio DJI aparece como "DJI HID Interface" o como "HID Interface"), así que los GUID se comparan sin esa parte (`Controls.same_controller()`).
+
+### Vuelo con teclado
+
+En la vista local del dron (`C`), sin mando conectado ni radio seleccionada, `RadioController` también toma el teclado. Mantené `S` para bajar el acelerador, tocá `Enter` para armar, soltá `S` y subí con `W`. Usá `W/S` para el acelerador, `A/D` para girar la nariz, las flechas verticales para pitch y las horizontales para roll. `M` cambia de modo. El acelerador suelto queda al medio. En Acro eso entrega potencia y hace falta dosificarla.
+
+Al dejar la vista del dron las teclas vuelven al jugador y el acelerador queda al medio. Si el dron estaba armado en Acro u Horizon se iría para arriba sin nadie a los mandos, así que `RadioController` lo pasa a Posición y se queda donde estaba. Al volver a su vista sigue en Posición: con `M` se elige otro modo.
+
+## Física del dron
+
+`Drone._integrate_forces()` lee las velocidades, la gravedad y los contactos de GodotPhysics3D a 120 Hz. Con el dron armado, el controlador y el modelo de fuerzas avanzan en diez subpasos por tick. Al final se devuelven las velocidades al motor, que mueve el cuerpo y resuelve los contactos. El cambio de posición al reaparecer queda fuera de la medición del giróscopo.
+
+Cada hélice toma la velocidad del aire en su propio eje, incluyendo la rotación del chasis y el viento global `Drone.wind_velocity` en m/s. El empuje, el arrastre, el par de reacción y la distancia al centro de masa producen el giro. El efecto suelo usa un rayo por hélice por tick. El motor limita la variación de RPM y mezcla dos muestras de sonido cercanas a su régimen.
+
+`ControlProfile.rate_limits()` comparte los límites de las curvas entre el menú y la carga de ajustes. `tests/flight_envelope.gd` comprueba los extremos, el despegue con distintas masas, el viento lateral, el mando en diagonal y el giro real en Acro.
+
+## Modos de vuelo
+
+`FlightController` pasa los sticks al modo elegido (`drone/flight_controller/flight_mode/`) y cada modo devuelve lo que tienen que hacer los motores.
+
+| Modo | Qué piden los sticks |
+|---|---|
+| Acro | Velocidad de giro. El piloto hace todo |
+| Horizon | Inclinación, hasta 35° |
+| Speed | Velocidad vista desde la nariz: hasta 10 m/s, y ±5 m/s de subida |
+| Posición (`FlightModeTrack`) | Lo mismo, más lento: 5 m/s y ±2,5 m/s. Con los sticks sueltos frena y se queda en ese punto |
+
+- **Posición** solo decide a qué velocidad ir; volar a esa velocidad lo hace `FlightModeSpeed.fly_at()`. El punto que sostiene se toma cuando el dron ya frenó, no al soltar el stick: si no, se pasaría y volvería. El lugar y la altura se sostienen por separado, y el acelerador tiene una banda del 10 % alrededor del medio, porque el de una radio no vuelve solo. Tiene sus propios controladores de inclinación (`HOLD_ROLL`, `HOLD_PITCH`), con cuatro veces la fuerza de los de Horizon y Speed: con esa no se despega de una pared.
+- **Recuperación** (`FlightModeRecover`) entra sola si un modo estabilizado pasa los 55° de inclinación (`MAX_TILT`), casi siempre por un golpe. Lo endereza con toda la fuerza de los motores y le devuelve el control al piloto, que pierde unos centímetros de altura, o un par de metros si se quedó empujando contra la pared. Apoyado en una pared, los motores mismos lo aprietan y no puede girar: por eso, si en medio segundo no se enderezó, los corta un instante para que se suelte. A los 2 s se rinde y lo desarma (dado vuelta en el piso, por ejemplo).
+- **Contacto lateral**. En Speed y Posición, el controlador limita el empuje hacia la pared y permite alejarse o desplazarse en paralelo. Acro conserva el control manual.
+- **Órbita**. Si un `SearchSpot` con `assist_orbit` tiene línea de visión y está encuadrado, ofrece su centro a Posición. Con sólo roll, el modo calcula la velocidad tangente, la corrección radial y el giro de la nariz. Se mantienen la inercia y los choques.
+
+En el menú de la radio se pueden asignar interruptores a `mode_position`, `mode_speed` y `mode_horizon`. `mode_angle` selecciona el mismo control de inclinación limitada de Horizon. Funcionan como la llave de modos de una radio, igual que `arm`: el modo dura mientras el interruptor está puesto y con todos apagados el dron queda en Acro. Si hay más de uno puesto manda el de más ayuda (Posición, Speed, Horizon), sin importar en qué orden se movieron. Para cambiar de modo con un botón está `cycle_flight_modes`. Mientras se sostiene `altitude_hold` en Speed u Horizon, el dron toma como referencia la altura al pulsarlo. Al soltarlo vuelve a leer el acelerador. Acro sigue siendo manual.
+
+`PilotRig.initial_mode` elige el modo inicial por escena. El nivel 1 usa Posición con estabilización de cámara. El sandbox arranca en Acro.
 
 ## Señal de video y contorno del dron
 
@@ -167,11 +201,15 @@ Cómo está hecho:
 - La muerte no se muestra: `Level` vuelve a la vista del jugador y `SignalCut` corta la imagen a nieve, como una señal de video que se pierde, durante `DEATH_SECONDS` (1,8 s). Con partida se vuelve a cargar el nivel; sin partida, el jugador reaparece en su punto de aparición.
 - Caerse a un pozo o quedarse afuera de la zona de juego no es morir: `PlayerLimits` lo devuelve al punto de aparición, haya partida o no.
 
-### El dron que se pierde
+### Daño y recuperación del dron
 
-`Drone.break_down()` saca al dron del mundo como cuando se guarda (`stowed`), lo desarma y arranca `recharge`, un `Cooldown` de `recharge_seconds` (12 s). Al terminar, vuelve a las manos de su piloto (`Player.receive_drone`). Esa espera es toda la penalidad. Se pierde:
+`Drone.health` va de 1 a 0. El dron guarda las velocidades de los últimos cuatro ticks para medir el golpe antes del frenado por contacto. Sólo cuenta cuánto se acercaba al obstáculo en la dirección de la normal, descontando el movimiento del otro cuerpo. Los roces y aterrizajes hasta `safe_speed` (3 m/s) son inocuos. Por encima de ese umbral la pérdida aumenta hasta `max_impact_damage` (40 % a partir de 17 m/s). Los contactos de los protectores y el chasis dentro de 0,24 s cuentan como un solo golpe.
 
-- Chocando a más de `break_speed` (13 m/s, contando solo la velocidad hacia lo que choca). Más despacio rebota: voltear cosas es parte del trabajo.
+Después de `repair_delay` (3 s) sin nuevos golpes, recupera 1 / `repair_seconds` de la barra por segundo (10 % por defecto). Guardarlo conserva la avería y el tiempo de espera. Mientras está guardado, `PilotRig` mantiene la reparación en marcha con `tick_repairs`. La barra del inventario se oculta al recuperar el 100 %.
+
+`Drone.break_down()` saca al dron del mundo como cuando se guarda (`stowed`), lo desarma y arranca `recharge`, un `Cooldown` de `recharge_seconds` (12 s). Al terminar, vuelve a las manos de su piloto (`Player.receive_drone`). El dron vuelve con la vida completa. Estas situaciones activan la recarga.
+
+- Cuando los choques acumulados agotan la vida.
 - Si lo alcanza un tiro o una explosión (`take_hit`), salvo en medio de un flip o un roll. `ManeuverDetector.is_evading()` da verdadero mientras el dron, ya inclinado más de unos 66°, gira a 150°/s o más, y hasta 0,25 s después.
 - Si toca un dron enemigo: lo hace explotar, y la explosión lo alcanza.
 - Cayendo 100 m por debajo del punto de aparición de su piloto (`PilotRig.DRONE_LOST_DEPTH`).
@@ -181,7 +219,7 @@ La recarga la hace correr el `PilotRig` dueño (`tick_recharge`), porque el dron
 
 ### Enemigos
 
-Están en `enemies/` y buscan entre **todos** los jugadores vivos y los drones que están en el mundo (`Sight.players()` y `Sight.drones()`), nunca "el jugador". Matan de un golpe: no hay vida.
+Están en `enemies/` y buscan entre **todos** los jugadores vivos y los drones que están en el mundo (`Sight.players()` y `Sight.drones()`), nunca "el jugador". Los tiros y las explosiones siguen siendo letales para el jugador.
 
 - **`SniperZone`**: un `AreaRect` con un nodo hijo `Nest`, el nido. Al que está adentro y a la vista del nido lo apunta, y a los `aim_seconds` dispara y no falla. Sin jugadores a la vista le apunta a un dron en el aire.
 - **`SecurityCamera`**: barre de lado a lado con un cono de visión. Si ve a un jugador `notice_seconds`, crea un `BombDrone` en su nodo hijo `DroneSpawn` y lo manda a perseguirlo. Una piedra la deja ciega.
@@ -292,7 +330,6 @@ Es diseño de niveles con los bloques de `levels/blocks/` más el mismo `Course`
 
 Cosas que encontré en la revisión y que conviene decidir antes de seguir construyendo encima:
 
-- **Modos de vuelo por interruptor.** `mode_horizon`, `mode_angle`, `mode_speed`, `mode_position` y `altitude_hold` se pueden asignar en Controles pero no hacen nada. O se implementan o se sacan de la pantalla.
 - **Sonido de aterrizaje.** `SkatingJumpEnd` está cargado en el jugador y nunca suena.
 - **Teclas repetidas.** `Enter` arma el dron y también es "aceptar" en los menús; hoy se esquiva esperando a que se suelte la tecla al salir de la pausa.
 - **`player.gd` tiene unas 1200 líneas.** Candidatos a salir a su propio archivo: el HUD, la pose visual de la tabla y el sonido.

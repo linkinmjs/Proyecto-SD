@@ -27,7 +27,7 @@ El nombre se lee de tres maneras: **S**kate y **D**ron, la tarjeta SD, y la memo
 - **La estética militar y el heroísmo de guerra.** Los personajes son civiles.
 - **La ruina como decorado lindo.** Si un lugar está roto, tiene que notarse quién vivía ahí.
 - **Premiar el dolor.** Lo que se festeja es el truco, nunca lo que se ve detrás.
-- **Señalar un conflicto real.** La ciudad, la época y los bandos son inventados.
+- **Señalar un conflicto real.** La ciudad, la época y los bandos son inventados, pero inspirados en hechos reales y actuales.
 
 ## Cómo se ve
 
