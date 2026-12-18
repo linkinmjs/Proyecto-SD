@@ -19,6 +19,7 @@ var clamped_output := 0.0
 var saturated := false
 
 var disabled := false
+var _sampled := false
 
 var kp := 0.0
 var ki := 0.0
@@ -40,6 +41,8 @@ func set_clamp_limits(low: float, high: float) -> void:
 
 
 func reset() -> void:
+	_sampled = false
+	windup = false
 	target = 0.0
 	err = 0.0
 	err_prev = 0.0
@@ -56,10 +59,14 @@ func reset_integral(i := 0.0) -> void:
 
 
 func get_output(mv: float, dt: float) -> float:
-	if disabled:
+	if disabled or dt <= 0.0:
 		return 0.0
 
 	err = target - mv
+	if not _sampled:
+		mv_prev = mv
+		err_prev = err
+		_sampled = true
 
 	proportional = kp * err
 
@@ -81,6 +88,6 @@ func get_output(mv: float, dt: float) -> float:
 
 	output = proportional + integral + derivative
 	clamped_output = clampf(output, clamp_low, clamp_high)
-	saturated = true if absf(output) >= absf(clamped_output) else false
+	saturated = output != clamped_output
 
 	return clamped_output

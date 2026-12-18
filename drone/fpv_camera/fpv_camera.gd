@@ -9,13 +9,17 @@ extends Camera3D
 @export_range (0.001, 1) var clip_near := 0.005
 @export_range (10, 10000) var clip_far := 1000.0
 
+## In Position the stabilized lens can look down at the ground independently of bank.
+@export_range(0.0, 1.0, 0.05) var stabilization := 0.8
+var _blend := 0.0
+
 var viewports: Array[SubViewport] = []
 var cameras: Array[Camera3D] = []
 var camera_layer := 11
 var num_cameras := 5
 
 @onready var render_quad: MeshInstance3D = null
-var mat: ShaderMaterial = load("res://drone/fpv_camera/fpv_camera.tres")
+var mat: ShaderMaterial = preload("res://drone/fpv_camera/fpv_camera.tres").duplicate()
 
 
 func _ready() -> void:
@@ -80,9 +84,16 @@ func _ready() -> void:
 	update_viewport_textures.call_deferred()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	var drone := get_parent() as Drone
+	if drone:
+		var survey := drone.flight_controller.flight_mode is FlightModeTrack
+		_blend = move_toward(_blend, stabilization if survey else 0.0, delta * 3.8)
+		var mount := Basis(Vector3.RIGHT, deg_to_rad(QuadSettings.angle))
+		var level := Basis(Vector3.UP, drone.global_rotation.y) * Basis(Vector3.RIGHT, deg_to_rad(-13.0))
+		basis = mount.slerp(drone.global_basis.transposed() * level, _blend).orthonormalized()
 	var fisheye_mode: int = Graphics.graphics_settings["fisheye_mode"]
-	if fisheye_mode != Graphics.FisheyeMode.OFF:
+	if current and fisheye_mode != Graphics.FisheyeMode.OFF:
 		for camera in cameras:
 			camera.global_transform = global_transform
 		if fisheye_mode == Graphics.FisheyeMode.FULL:
@@ -134,7 +145,10 @@ func update_viewport_textures() -> void:
 func _apply_quad_fov() -> void:
 	if Graphics.graphics_settings["fisheye_mode"] != Graphics.FisheyeMode.OFF:
 		fov_h = QuadSettings.fov
-	elif QuadSettings.fov != QuadSettings.DEFAULT_FOV:
+	elif QuadSettings.fov == QuadSettings.DEFAULT_FOV:
+		keep_aspect = Camera3D.KEEP_HEIGHT
+		fov = 75.0
+	else:
 		keep_aspect = Camera3D.KEEP_WIDTH
 		fov = clampf(QuadSettings.fov, 60.0, 120.0)
 

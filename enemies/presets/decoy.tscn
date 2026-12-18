@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://enemies/lure_drone.tscn" id="1"]
+
+[node name="Señuelo" instance=ExtResource("1")]
+cry_reach = 5.5
+volume_db = -5.0
+blanket_color = Color(0.58, 0.36, 0.22, 1)
+trigger_distance = 2.6
+fuse_seconds = 0.7
+blast_radius = 4.4

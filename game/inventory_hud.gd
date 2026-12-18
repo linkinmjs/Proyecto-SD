@@ -49,6 +49,7 @@ var _states: Array[int] = []
 ## Alto de la parte llena de la recarga y segundos que se muestran: lo que ya está dibujado
 var _fill_heights: Array[float] = []
 var _counts: Array[int] = []
+var _health_pixels := -1
 
 ## Por casillero: el fondo con el ícono, la parte llena (recorta su dibujo a su propio
 ## rectángulo) y encima el borde con la cuenta
@@ -94,6 +95,14 @@ func show_item(item: Item, state: State, progress := 1.0, time_left := 0.0) -> v
 		_fronts[item].queue_redraw()
 
 
+## Un indicador discreto en las dos vistas. Desaparece al completar la reparación.
+func show_drone_health(health: float) -> void:
+	var pixels := roundi((SLOT_SIZE - 12.0) * health) if health < 1.0 else -1
+	if pixels != _health_pixels:
+		_health_pixels = pixels
+		_fronts[Item.DRONE].queue_redraw()
+
+
 func _pop(item: int) -> void:
 	if not is_inside_tree():
 		return
@@ -133,6 +142,11 @@ func _draw_front(item: int) -> void:
 	var front := _fronts[item]
 	var state := _states[item]
 	front.draw_style_box(_border_styles[state], Rect2(Vector2.ZERO, front.size))
+	if item == Item.DRONE and state != State.COOLDOWN and _health_pixels >= 0:
+		var bar := Rect2(6, SLOT_SIZE - 9, SLOT_SIZE - 12, 4)
+		front.draw_rect(bar, ICON_OFF)
+		bar.size.x = _health_pixels
+		front.draw_rect(bar, AMBER if _health_pixels > 20 else Color("#ff694e"))
 	if state != State.COOLDOWN or _counts[item] <= 0:
 		return
 	var text := str(_counts[item])

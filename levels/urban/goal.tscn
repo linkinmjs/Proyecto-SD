@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://levels/urban/urban_asset.gd" id="1_factory"]
+
+[node name="Arco" type="StaticBody3D"]
+collision_layer = 128
+collision_mask = 0
+script = ExtResource("1_factory")
+kind = 7
+size = Vector3(5, 2.5, 1.4)
+finish = 3

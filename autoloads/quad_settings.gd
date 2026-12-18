@@ -30,19 +30,17 @@ func load_quad_settings() -> void:
 		if config.has_section_key("quad", "fov"):
 			fov = clampf(config.get_value("quad", "fov"), 90, 170) as int
 		if config.has_section_key("rates", "rate_curve"):
-			control_profile.rate_curve = config.get_value("rates", "rate_curve") as ControlProfile.RateCurve
-		if config.has_section_key("rates", "pitch_rate"):
-			control_profile.pitch_rate = clampf(config.get_value("rates", "pitch_rate"), 90, 1800) as int
-		if config.has_section_key("rates", "roll_rate"):
-			control_profile.roll_rate = clampf(config.get_value("rates", "roll_rate"), 90, 1800) as int
-		if config.has_section_key("rates", "yaw_rate"):
-			control_profile.yaw_rate = clampf(config.get_value("rates", "yaw_rate"), 90, 1800) as int
-		if config.has_section_key("rates", "pitch_rc"):
-			control_profile.pitch_rc = clampf(config.get_value("rates", "pitch_rc"), 10, 1800) as int
-		if config.has_section_key("rates", "roll_rc"):
-			control_profile.roll_rc = clampf(config.get_value("rates", "roll_rc"), 10, 1800) as int
-		if config.has_section_key("rates", "yaw_rc"):
-			control_profile.yaw_rc = clampf(config.get_value("rates", "yaw_rc"), 10, 1800) as int
+			control_profile.rate_curve = clampi(config.get_value("rates", "rate_curve"), 0,
+					ControlProfile.RateCurve.size() - 1) as ControlProfile.RateCurve
+		# KISS uses a percentage (0..99). Loading it as degrees/s used to turn a saved
+		# gentle rate into 90%, or give the curve a pole within the stick travel.
+		var limits := control_profile.rate_limits()
+		for axis: String in ["pitch", "roll", "yaw"]:
+			for suffix: String in ["_rate", "_rc"]:
+				var key := axis + suffix
+				var span: Vector2i = limits[0 if suffix == "_rate" else 1]
+				var value: float = config.get_value("rates", key, control_profile.get(key))
+				control_profile.set(key, clampf(value, span.x, span.y))
 		if config.has_section_key("rates", "pitch_expo"):
 			control_profile.pitch_expo = clampf(config.get_value("rates", "pitch_expo"), 0.0, 1.0)
 		if config.has_section_key("rates", "roll_expo"):

@@ -18,7 +18,7 @@ const HOLE_MARGIN := 0.1
 
 
 static func is_piece(node: Node) -> bool:
-	return is_box(node) or node is HalfPipe or node is GrindRail or node is AreaRect or is_fixed(node)
+	return node is UrbanAsset or is_box(node) or node is HalfPipe or node is GrindRail or node is AreaRect or is_fixed(node)
 
 
 ## Las que ocupan la caja de `size` (Block, sus variantes y los terrenos). En casi todas, las
@@ -35,6 +35,8 @@ static func is_fixed(node: Node) -> bool:
 
 ## Si dos piezas tienen las mismas medidas y se pueden cambiar juntas.
 static func same_measures(a: Node, b: Node) -> bool:
+	if a is UrbanAsset or b is UrbanAsset:
+		return a is UrbanAsset and b is UrbanAsset
 	if a is Tube or b is Tube:
 		return a is Tube and b is Tube and (a as Tube).lying == (b as Tube).lying
 	if a is Arch or b is Arch:
@@ -49,6 +51,10 @@ static func same_measures(a: Node, b: Node) -> bool:
 ## Las medidas de la pieza: [nombre, valor en metros], o [nombre, valor, mínimo] si el mínimo no
 ## es MIN_MEASURE. El orden es el que usa `resize`.
 static func measures(piece: Node3D) -> Array[Array]:
+	if piece is UrbanAsset:
+		var asset := piece as UrbanAsset
+		var minimum := asset.minimum_size()
+		return [["Ancho", asset.size.x, minimum.x], ["Alto", asset.size.y, minimum.y], ["Largo", asset.size.z, minimum.z]]
 	if piece is Tube:
 		var tube := piece as Tube
 		return [["Diámetro", tube.size.x], ["Largo" if tube.lying else "Alto", tube.size[tube.axis()]], ["Pared", tube.wall, 0.0]]
@@ -76,6 +82,10 @@ static func measures(piece: Node3D) -> Array[Array]:
 static func resize(piece: Node3D, index: int, value: float) -> Array[Array]:
 	var measure := measures(piece)[index]
 	value = clampf(value, measure[2] if measure.size() > 2 else MIN_MEASURE, MAX_MEASURE)
+	if piece is UrbanAsset:
+		var size := (piece as UrbanAsset).size
+		size[index] = value
+		return [[piece, &"size", size]]
 	if piece is Tube:
 		var tube := piece as Tube
 		var axis := tube.axis()
@@ -123,7 +133,9 @@ static func absorb_scale(piece: Node3D, before: Transform3D) -> Array[Array]:
 	var rotation := before.basis.orthonormalized()
 	var position := piece.position
 	var changes: Array[Array] = []
-	if is_box(piece):
+	if piece is UrbanAsset:
+		changes.append([piece, &"size", _rounded((piece as UrbanAsset).size * factor)])
+	elif is_box(piece):
 		var old := (piece as CSGBox3D).size
 		var size := _rounded(old * factor)
 		if piece is Tube:
@@ -178,6 +190,9 @@ static func _marker(rail: Node3D, marker: String) -> Marker3D:
 # =========================
 ## El lugar que ocupa, en coordenadas de la pieza. La cara de abajo es la que se apoya.
 static func bounds(piece: Node3D) -> AABB:
+	if piece is UrbanAsset:
+		var size := (piece as UrbanAsset).size
+		return AABB(Vector3(-size.x * 0.5, 0, -size.z * 0.5), size)
 	if is_fixed(piece):
 		return piece.call(&"piece_bounds")
 	if is_box(piece):
@@ -199,6 +214,8 @@ static func bounds(piece: Node3D) -> AABB:
 
 ## La malla de la pieza sin agregarla a la escena, para mostrar dónde va a quedar.
 static func ghost_mesh(piece: Node3D) -> Mesh:
+	if piece is UrbanAsset:
+		return (piece as UrbanAsset).preview_mesh()
 	var box := bounds(piece)
 	if piece is HalfPipe:
 		var profile: Array[PackedVector2Array] = [(piece as HalfPipe).polygon]

@@ -270,59 +270,13 @@ func update_rates_ui() -> void:
 
 
 func update_slider_limits() -> void:
-	match QuadSettings.control_profile.rate_curve:
-		ControlProfile.RateCurve.ACTUAL:
-			pitch_rate_slider.min_value = 0
-			pitch_rate_slider.max_value = 1800
-			roll_rate_slider.min_value = 0
-			roll_rate_slider.max_value = 1800
-			yaw_rate_slider.min_value = 0
-			yaw_rate_slider.max_value = 1800
-			pitch_rc_slider.min_value = 10
-			pitch_rc_slider.max_value = 1800
-			roll_rc_slider.min_value = 10
-			roll_rc_slider.max_value = 1800
-			yaw_rc_slider.min_value = 10
-			yaw_rc_slider.max_value = 1800
-		ControlProfile.RateCurve.RACEFLIGHT:
-			pitch_rate_slider.min_value = 10
-			pitch_rate_slider.max_value = 1800
-			roll_rate_slider.min_value = 10
-			roll_rate_slider.max_value = 1800
-			yaw_rate_slider.min_value = 10
-			yaw_rate_slider.max_value = 1800
-			pitch_rc_slider.min_value = 0
-			pitch_rc_slider.max_value = 255
-			roll_rc_slider.min_value = 0
-			roll_rc_slider.max_value = 255
-			yaw_rc_slider.min_value = 0
-			yaw_rc_slider.max_value = 255
-		ControlProfile.RateCurve.KISS:
-			pitch_rate_slider.min_value = 0
-			pitch_rate_slider.max_value = 99
-			roll_rate_slider.min_value = 0
-			roll_rate_slider.max_value = 99
-			yaw_rate_slider.min_value = 0
-			yaw_rate_slider.max_value = 99
-			pitch_rc_slider.min_value = 1
-			pitch_rc_slider.max_value = 255
-			roll_rc_slider.min_value = 1
-			roll_rc_slider.max_value = 255
-			yaw_rc_slider.min_value = 1
-			yaw_rc_slider.max_value = 255
-		ControlProfile.RateCurve.QUICKRATES:
-			pitch_rate_slider.min_value = 0
-			pitch_rate_slider.max_value = 1800
-			roll_rate_slider.min_value = 0
-			roll_rate_slider.max_value = 1800
-			yaw_rate_slider.min_value = 0
-			yaw_rate_slider.max_value = 1800
-			pitch_rc_slider.min_value = 1
-			pitch_rc_slider.max_value = 255
-			roll_rc_slider.min_value = 1
-			roll_rc_slider.max_value = 255
-			yaw_rc_slider.min_value = 1
-			yaw_rc_slider.max_value = 255
+	var limits := QuadSettings.control_profile.rate_limits()
+	for slider: HSlider in [pitch_rate_slider, roll_rate_slider, yaw_rate_slider]:
+		slider.min_value = limits[0].x
+		slider.max_value = limits[0].y
+	for slider: HSlider in [pitch_rc_slider, roll_rc_slider, yaw_rc_slider]:
+		slider.min_value = limits[1].x
+		slider.max_value = limits[1].y
 
 
 func update_sliders() -> void:

@@ -37,7 +37,7 @@ func sm_process(delta: float) -> void:
 	else:
 		_auto_unmount_elapsed = 0.0
 
-func sm_input(_event: InputEvent) -> void:
+func sm_input(event: InputEvent) -> void:
 	if player_owner.action_just_pressed("mount"):
 		_auto_unmount_elapsed = 0.0
 		player_owner.on_board = false
@@ -46,7 +46,7 @@ func sm_input(_event: InputEvent) -> void:
 		return
 
 	# Salto cargado: se "consume" al soltar jump (solo si la carga arrancó en el piso)
-	if player_owner.action_just_released("jump") and player_owner.is_on_floor() and player_owner.jump_velocity > 0.0:
+	if event.is_action_released("jump") and player_owner.is_on_floor() and player_owner.jump_velocity > 0.0:
 		_auto_unmount_elapsed = 0.0
 		player_owner.mark_jumped()
 		state_machine.transition_to("InAir", {"doJump": true})

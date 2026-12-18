@@ -14,7 +14,7 @@ func _to_string() -> String:
 
 
 func _get_command(input: FlightCommand) -> FlightCommand:
-	var flight_command := FlightCommand.new()
+	var flight_command := output
 	var angles := flight_state.orientation
 
 	flight_command.power = input.power

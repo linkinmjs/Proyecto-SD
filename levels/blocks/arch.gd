@@ -43,7 +43,7 @@ func _hidden_properties() -> Array[StringName]:
 func _cut_profiles() -> Array[PackedVector2Array]:
 	var h := size * 0.5
 	var outer := radius()
-	var center := Vector2(0.0, h.y - outer)
+	var center := Vector2(0.0, h.y - outer - EDGE_INSET)
 	# El arco abarca el doble de la pendiente de las puntas
 	var segments := clampi(ceili(outer * deg_to_rad(2.0 * slope_deg) / SEGMENT_LENGTH), MIN_SEGMENTS, MAX_SEGMENTS)
 	# Lo de arriba del arco. Pasadas las puntas sigue hacia afuera y abajo, para no rozar la caja.
@@ -66,7 +66,8 @@ func _cut_profiles() -> Array[PackedVector2Array]:
 ## Un arco con ese centro y ese radio, de adelante hacia atrás. Nace en la base o, si el centro
 ## queda más arriba, a la altura del centro: debajo van las patas rectas.
 func _arc(center: Vector2, arc_radius: float, segments: int) -> PackedVector2Array:
-	var start := asin(clampf((-size.y * 0.5 - center.y) / arc_radius, 0.0, 1.0))
+	# Arranca apenas por debajo de la base, para no terminar justo en ella (ver EDGE_INSET)
+	var start := asin(clampf((-size.y * 0.5 - EDGE_INSET - center.y) / arc_radius, 0.0, 1.0))
 	var points := PackedVector2Array()
 	for i in segments + 1:
 		var angle := lerpf(start, PI - start, float(i) / segments)

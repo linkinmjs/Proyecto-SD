@@ -46,6 +46,30 @@ Las piezas de **Objetivo** y **Peligros** que no son zonas ni la compuerta viene
 
 Todo se deshace con `Ctrl + Z`.
 
+## Ciudad y Urban Asset Factory
+
+En la vista 3D elegí **Piezas → Ciudad**, colocá una pieza y ajustá **Medidas**. Cada botón instancia una escena de `levels/urban/`. También se puede arrastrar la escena desde FileSystem o hacer una escena heredada para guardar una variante propia.
+
+| Pieza | Para qué sirve | Qué ajustar en el inspector |
+|---|---|---|
+| Vivienda | Limitar la calle y dar referencias de altura | Las medidas definen la cantidad de locales y pisos |
+| Casco viejo | Vivienda con portones de arco, celosías y azoteas | `Old Quarter` aplica esta fachada a una vivienda. El daño abre ambientes, quiebra los muros e inclina losas y colisiones |
+| Pasaje | Atravesar una manzana en skate o en vuelo | `Opening` fija el ancho y la altura libres desde el piso. `Old Quarter` agrega piedra bicolor y un friso sobre el paso |
+| Ventana | Entrar con el dron por encima de un muro bajo | `Opening` ajusta la abertura elevada |
+| Parada | Dar cobertura con una marquesina y un asiento | `Glow` tiñe la luminaria y el daño puede quitar el panel trasero |
+| Banco | Armar un cordón, una defensa o un borde para patinar | `Grind` sigue el canto delantero que quedó en pie. `Checkpoint` agrega la banda del control militar y, en muros de más de 1 m sin riel, alambre concertina |
+| Subida | Acceder a una plataforma desde la cara +Z | La altura y el fondo dan la pendiente. `Grind` activa el labio alto |
+| Farol | Marcar una entrada con luz de color | `Glow` cambia la luz y con daño del 75 % se pierde el cabezal |
+| Arco | Enmarcar un paso libre o delimitar una cancha | Las medidas separan los postes y el daño recorta el travesaño |
+
+El origen está en el piso y el frente mira a +Z local. `Wallride` habilita el frente y el dorso. Para apoyar una rampa contra una plataforma, igualá sus alturas y arrimá el lado −Z de la rampa al borde de la plataforma.
+
+- **Finish** elige el tono de base. El material compartido distingue hormigón, metal y superficies encendidas.
+- **Variation** es la semilla. Dos copias con los mismos parámetros quedan iguales aunque se cierre y vuelva a abrir el nivel.
+- **Destruction** va de 0 a 1 y define el deterioro inicial. Las partes estructurales generan su malla y colisión juntas. Los adornos chicos, como los hierros expuestos, quedan libres de colisión. El derrumbe se configura al diseñar el nivel y queda fijo durante la partida.
+
+La escena guarda los parámetros. `UrbanAsset` reconstruye una malla por pieza, las formas de colisión, la luz y los rieles que correspondan. Al agregar otra pieza se puede probar con `tests/urban.gd` y `tests/editor/pieces_panel.gd`.
+
 ## Las piezas
 
 También se pueden arrastrar desde FileSystem a la vista 3D.
@@ -146,7 +170,7 @@ Un rectángulo del que no hay que salir. Afuera aparece **VOLVÉ A LA ZONA** con
 - **Niveles sobre el vacío:** achicando `Floor` desde **Medidas** queda una plataforma, y alrededor, el abismo.
 - **A mano:** **Pozo**, en **Límites**, pone la misma oscuridad donde haga falta: el fondo de un hueco, una zanja entre dos bloques. Apenas se la toca, se reaparece.
 - Si se cae donde no hay nada, también vuelve: a los 100 m por debajo del punto de aparición.
-- El dron que cae 100 m por debajo del punto de aparición del jugador se pierde, como si chocara: vuelve a las manos del jugador cuando termina de recargarse (12 s).
+- El dron que cae 100 m por debajo del punto de aparición del jugador se pierde. Vuelve a sus manos cuando termina de recargarse (12 s).
 
 Para probarlos, en el sandbox: teleport **12 Limites**.
 
@@ -167,7 +191,9 @@ Para armarlo:
 
 ### Escombros y cuerpos
 
-Se revisan orbitándolos con el dron armado. La carga suma el ángulo que el dron recorre alrededor de ellos con la nariz hacia el centro: quedarse quieto o ir y volver no carga, y para el otro lado vale igual.
+**Piezas → Objetivo → Civil** coloca un adulto caído como parte del escenario. Elegí una de tres poses y los colores del abrigo y el pantalón. La figura deja la calle libre y no suma memorias. El mosaico opaco forma parte de la cabeza y se ve desde cualquier ángulo, incluso en FPV. **Cuerpo** usa la misma figura para una búsqueda con el dron.
+
+Para revisar **Escombros SD** o **Cuerpo**, orbitá la pieza con el dron armado. La carga suma el ángulo que el dron recorre alrededor de ellos con la nariz hacia el centro: quedarse quieto o ir y volver no carga, y para el otro lado vale igual.
 
 | | Escombros | Cuerpo |
 |---|---|---|
@@ -175,6 +201,8 @@ Se revisan orbitándolos con el dron armado. La carga suma el ángulo que el dro
 | Hasta dónde se puede orbitar (`orbit_radius`) | 8 m | 6 m |
 | Dónde aparece la memoria | 2 m adelante | 1 m adelante |
 
+- **Lugar**. Dejá unos 2,5 m libres entre el borde de la órbita y las paredes. El nivel 1 conserva 11 m de radio y 13,5 m hasta el muro más cercano, con los arcos dentro de ese margen. Con 8 y 9 m quedaba poco espacio para maniobrar.
+- **Asistencia de órbita**. Activá `assist_orbit` en el sitio. En Posición, encuadrá el centro dentro del aro y mové sólo el stick lateral. El dron acompaña el giro mientras mantengas el mando. Si soltás, avanzás o girás la nariz, recuperás el control habitual. Una pared que tapa el centro interrumpe la lectura.
 - **Vueltas:** `turns` (2). Se orbita desde 0,8 m del centro hasta `orbit_radius`, a no más de 8 m por arriba o por abajo, con la nariz a menos de unos 70° del centro.
 - **Salirse** menos de 1 s no cuesta nada; después se descarga a un cuarto de vuelta por segundo.
 - **En el juego** un aro en el piso marca hasta dónde se puede orbitar y se va llenando. Aparece cuando el dron llega a 8 m de ese borde. En pantalla se ven las vueltas.
@@ -205,7 +233,8 @@ Están en **Peligros**, en el panel, y sus archivos en `enemies/`. Matan de un g
 | Dron bomba: explota | Con el jugador a 1,8 m; alcanza 3,5 m |
 | Dron bebé: explota | Con el jugador a 3 m; alcanza 5,5 m |
 | Piedra: va derecho | Hasta 20 m |
-| Dron del jugador: se rompe | Chocando a más de 13 m/s |
+| Golpes del dron | Hasta 3 m/s de frente, sin daño. Cada golpe más fuerte resta hasta un 40 % de vida |
+| Reparación del dron | Empieza a los 3 s sin golpes y recupera 10 puntos porcentuales por segundo, incluso guardado |
 
 ### Francotirador
 
@@ -253,9 +282,30 @@ Un dron envuelto en una manta, tirado en el piso, que repite la grabación del l
 - La pista es el llanto: se repite siempre igual y suena a parlante. También se lo puede mandar a mirar con el dron.
 - **Cómo se neutraliza:** una pedrada desde más de 5,5 m, o tocarlo con el dron, que se pierde salvo en medio de un flip.
 
+### Variantes de enemigos
+
+En **Piezas → Variantes** están las escenas heredadas de `enemies/presets/`. Las originales siguen en **Peligros**. Podés editar una instancia, duplicarla o heredar la escena para compartir la configuración.
+
+| Variante | Configuración |
+|---|---|
+| Ronda | En `Patrol` cargá puntos locales y dejá libre el tramo de vuelta al primero. Al seleccionar el dron se ven el circuito y los radios. Sin puntos queda vigilando en el lugar. `Patrol Speed` y `Speed` separan la velocidad de ronda de la persecución |
+| Vigía | Cámara fija que llama a una Ronda desde `DroneSpawn`. `Reinforcement` acepta otra escena de dron bomba. Si queda vacío sólo emite `alarm_raised` |
+| Señuelo | Cambiá `Recording`, el volumen, el alcance y el color de la manta. Dejá la grabación vacía para una trampa silenciosa |
+| Cruce | El francotirador prioriza un dron en vuelo. Ajustá los blancos válidos, la prioridad, el tiempo de apuntado, la pérdida de puntería y la recarga |
+
+En ambos drones enemigos se pueden ajustar el disparador, la mecha y el alcance de la explosión, y desactivar por separado el contacto con el dron del jugador y la reacción en cadena. Las señales `acquired`, `lost`, `triggered`, `exploded`, `alarm_raised` y `fired` permiten conectar otros mecanismos del nivel.
+
 ### El nivel 1 como ejemplo
 
-`levels/level_1/level_1.tscn` tiene una partida de 300 s con tres memorias: una en el callejón del oeste, cuidada por un dron bebé que se saca con una piedra; otra entre escombros en el baldío del este, bajo una cámara; y la última al fondo, pasando un dron bomba que vigila la calle del medio y la zona de un francotirador con dos tapias para cubrirse. Los teleports 2 a 5 del panel de debug llevan a cada parte.
+Capturas de la maqueta en Godot · [Vista aérea sin niebla](capturas/barrio.png) · [A pie](capturas/nivel_1.png) · [Despegue en FPV](capturas/galeria_fpv.png) · [Mercado](capturas/mercado.png) · [Órbita](capturas/orbita.png)
+
+Abrí `levels/level_1/level_1.tscn` y usá **F6**. El barrio ocupa un área de juego de 120 × 102 m. El nodo `Fondo` prolonga la ciudad con volúmenes simplificados fuera del límite. Conservan sus colisiones para el vuelo. La galería desemboca en un cruce con tres recorridos. Las luces de la terminal reflejan las memorias recuperadas. El reloj da 300 s por salida y se pueden guardar avances parciales.
+
+- Al **oeste**, los toldos rasgados llevan a la memoria del mercado. El llanto delata la trampa. Una pedrada al pulsador abre el atajo bajo el viaducto. Otra patrulla recorre el bazar. Desde ahí se puede volver al cruce o rodear el molino para llegar al mirador.
+- Al **este**, un destello da vueltas por el círculo central de la cancha y se apaga cuando empieza la órbita. El sitio de búsqueda pide una vuelta y tiene asistencia. La cámara vigila el acceso a la memoria.
+- Al **norte**, las barreras militares cortan la línea de tiro. La subida central y la pasarela en diagonal llevan al mirador. La segunda rampa permite llegar desde la calle de la escuela.
+
+En esta escena el dron arranca en Posición. Se ocultan la ayuda de teclas y el diagnóstico en pantalla. Con `Mission.show_objective_text` desactivado, las barras muestran el avance de la órbita y la extracción sin dar instrucciones de vuelta. Con `Tab` se puede abrir el panel de debug y saltar a las zonas 2 a 8. El punto 7 lleva al mercado y el 8 a la pasarela.
 
 ## Puertas, ventanas y huecos
 

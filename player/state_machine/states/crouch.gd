@@ -31,9 +31,8 @@ func sm_physics_process(delta: float) -> void:
 	if player_owner.on_board:
 		_process_skate_physics(delta)
 	else:
-		player_owner.velocity.y -= player_owner.GRAVITY * delta
 		_process_foot_physics(delta)
-		player_owner.move_and_slide()
+		player_owner.move_on_foot()
 
 
 func _process_foot_physics(delta: float) -> void:

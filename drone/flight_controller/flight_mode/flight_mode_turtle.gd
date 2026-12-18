@@ -11,7 +11,7 @@ func _to_string() -> String:
 
 
 func _get_command(input: FlightCommand) -> FlightCommand:
-	var flight_command := FlightCommand.new()
+	var flight_command := output
 
 	var pitch_input := input.pitch
 	var roll_input := input.roll

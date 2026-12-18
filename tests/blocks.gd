@@ -1,5 +1,6 @@
 # Piezas para bocetar niveles (Block, Ramp, QuarterPipe): cada cara y cada borde responden según su
-# marca, la rampa y el quarter tienen la forma que dice la caja, un hueco se atraviesa, la escena
+# marca, la rampa y el quarter tienen la forma que dice la caja, a pie la rampa se sube y se baja
+# derecho y parejo, ningún corte deja triángulos degenerados, un hueco se atraviesa, la escena
 # guarda solo lo que se configuró y el nivel base arranca.
 # Correr con: tests/run_headless.sh tests/blocks.gd (ver tests/README.md)
 extends Node
@@ -109,6 +110,8 @@ func _ready() -> void:
 	await _faces()
 	await _edges()
 	await _ramp()
+	await _ramp_on_foot()
+	await _no_slivers()
 	await _quarter_pipe()
 	await _hole_and_drone()
 	_saved_scene()
@@ -226,6 +229,77 @@ func _ramp() -> void:
 	var slope := Vector3(0, 5, 2).normalized()
 	check(Surface.layers_of(ramp, slope) & Layers.VERT != 0, "la pendiente se puede marcar como transición")
 	await remove(ramp)
+
+
+## Camina derecho `seconds` segundos. Devuelve cuánto se corrió al costado y, en ese tramo de la
+## pendiente, en cuántos ticks subió o bajó distinto que lo normal.
+func walk(from: Vector3, dir: Vector3, seconds: float) -> Dictionary:
+	await put(from, dir, false)
+	await frames(20)
+	var pl := player()
+	var start := pl.global_position
+	act("up", true)
+	var sideways := 0.0
+	var steps := PackedFloat32Array()
+	var last := start
+	for i in int(seconds * Engine.physics_ticks_per_second):
+		await get_tree().physics_frame
+		var at := pl.global_position
+		sideways = maxf(sideways, absf((at - start).dot(dir.cross(Vector3.UP))))
+		# En plena pendiente, ya a velocidad de crucero
+		if absf(at.z - BASE.z) < 0.8:
+			steps.append(at.y - last.y)
+		last = at
+	act("up", false)
+	var sorted := steps.duplicate()
+	sorted.sort()
+	var usual: float = sorted[sorted.size() / 2] if not sorted.is_empty() else 0.0
+	var uneven := 0
+	for step in steps:
+		if absf(step - usual) > 0.002:
+			uneven += 1
+	return {"sideways": sideways, "steps": steps.size(), "usual": usual, "uneven": uneven}
+
+
+func _ramp_on_foot() -> void:
+	print("== 3b. Rampa a pie: derecho y sin escalones")
+	var ramp := add(Ramp.new(), Vector3(4.0, 1.5, 4.0))
+	await frames(5)
+	for x: float in [-1.5, 0.0, 1.5]:
+		var up := await walk(BASE + Vector3(x, 0.05, 3.5), Vector3(0, 0, -1), 2.2)
+		check(up["sideways"] < 0.01 and up["steps"] > 20 and up["usual"] > 0.0,
+				"se sube sin correrse al costado, desde %.1f (%.3f m)" % [x, up["sideways"]])
+		var down := await walk(BASE + Vector3(x, 1.45, -1.6), Vector3(0, 0, 1), 2.2)
+		check(down["sideways"] < 0.01 and down["steps"] > 20 and down["usual"] < 0.0,
+				"y se baja igual (%.3f m)" % down["sideways"])
+		# Uno puede haber: al cruzar la unión de los dos triángulos de la pendiente
+		check(down["uneven"] <= 1, "parejo, no a escalones (%d de %d ticks distintos)" % [down["uneven"], down["steps"]])
+	await remove(ramp)
+
+
+## El alto del triángulo más fino de la malla, que es la misma que la de la colisión.
+func thinnest(piece: Block) -> float:
+	var faces := (piece.get_meshes()[1] as Mesh).get_faces()
+	var least := INF
+	for i in range(0, faces.size(), 3):
+		var a := faces[i + 1] - faces[i]
+		var b := faces[i + 2] - faces[i]
+		var longest := maxf(maxf(a.length(), b.length()), a.distance_to(b))
+		least = minf(least, a.cross(b).length() / maxf(longest, 0.000001))
+	return least
+
+
+func _no_slivers() -> void:
+	print("== 3c. Ningún corte deja triángulos degenerados")
+	for scene: String in ["ramp", "quarter_pipe", "arch", "tube", "ring"]:
+		var least := INF
+		for box: Vector3 in [Vector3.ZERO, Vector3(4, 1.5, 4), Vector3(10, 3, 7.3), Vector3(6.1, 0.7, 2.9), Vector3(3, 3, 3), Vector3(5, 2.5, 5)]:
+			var piece := (load("res://levels/blocks/%s.tscn" % scene) as PackedScene).instantiate() as Block
+			add(piece, box if box != Vector3.ZERO else piece.size)
+			await frames(3)
+			least = minf(least, thinnest(piece))
+			await remove(piece)
+		check(least > 0.0001, "%s: el más fino mide %.2f mm" % [scene, least * 1000.0])
 
 
 func _quarter_pipe() -> void:

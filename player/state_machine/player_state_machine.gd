@@ -19,8 +19,8 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	# Con la vista en el dron el jugador no recibe eventos
-	if player.input_enabled:
+	# Se aplica la misma regla a los eventos de soltar y a las acciones consultadas por tick.
+	if player._is_listening():
 		state.sm_input(event)
 
 func _process(delta: float) -> void:

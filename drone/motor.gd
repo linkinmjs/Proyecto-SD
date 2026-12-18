@@ -17,12 +17,6 @@ extends Node3D
 @export_range (100, 20000) var kv := 2000
 @export_range (101, 9999) var motor_size := 2207
 
-var torque := 0.0 :
-	get:
-		if clockwise:
-			return torque
-		else:
-			return -torque
 var rpm := 0.0 :
 	set(x):
 		rpm = clampf(x, -MAX_RPM, MAX_RPM)
@@ -33,14 +27,22 @@ var powered := false
 
 @onready var rotor := $Motor_Rotor
 
-## Added to the volume of the motor sound. The drone sets it from the distance to the camera
-## on screen: 0 dB through the FPV camera, lower when the drone is watched from the ground.
-var sound_gain_db := 0.0
-
-var sounds := []
-var sound1: AudioStreamPlayer = null
-var sound2: AudioStreamPlayer = null
-var sound_selector := -1
+## One sample at each speed, crossfaded only with its neighbor. A sample always
+## occupies the same channel (even or odd) so crossing a boundary keeps its phase.
+const LOOPS: Array[AudioStream] = [
+	preload("res://assets/audio/drone/propellers/idle.wav"),
+	preload("res://assets/audio/drone/propellers/motor1.wav"),
+	preload("res://assets/audio/drone/propellers/motor2.wav"),
+	preload("res://assets/audio/drone/propellers/motor3.wav"),
+	preload("res://assets/audio/drone/propellers/motor4.wav"),
+	preload("res://assets/audio/drone/propellers/motor5.wav"),
+	preload("res://assets/audio/drone/propellers/motor6.wav"),
+	preload("res://assets/audio/drone/propellers/motor7.wav"),
+]
+const RATIOS := [0.02, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1.0]
+const PITCH_LOW := [0.85, 0.73, 0.8, 0.81, 0.8, 0.82, 0.91]
+const PITCH_HIGH := [1.0, 1.15, 1.25, 1.22, 1.23, 1.22, 1.1]
+var _voices: Array[AudioStreamPlayer3D] = []
 
 
 func _ready() -> void:
@@ -49,23 +51,15 @@ func _ready() -> void:
 	if Engine.is_editor_hint():
 		return
 
-	MAX_TORQUE = MAX_TORQUE / 1000.0
-	max_rpm_change = MAX_TORQUE * RPM_ACCELERATION
-
-	for _i in 8:
-		sounds.append(AudioStreamPlayer.new())
-		sounds[-1].bus = &"Motors"
-		add_child(sounds[-1])
-	sound1 = sounds[0]
-	sound2 = sounds[1]
-	sounds[0].stream = load("res://assets/audio/drone/propellers/idle.wav")
-	sounds[1].stream = load("res://assets/audio/drone/propellers/motor1.wav")
-	sounds[2].stream = load("res://assets/audio/drone/propellers/motor2.wav")
-	sounds[3].stream = load("res://assets/audio/drone/propellers/motor3.wav")
-	sounds[4].stream = load("res://assets/audio/drone/propellers/motor4.wav")
-	sounds[5].stream = load("res://assets/audio/drone/propellers/motor5.wav")
-	sounds[6].stream = load("res://assets/audio/drone/propellers/motor6.wav")
-	sounds[7].stream = load("res://assets/audio/drone/propellers/motor7.wav")
+	max_rpm_change = MAX_TORQUE * 0.001 * RPM_ACCELERATION
+	for i in 2:
+		var voice := AudioStreamPlayer3D.new()
+		voice.bus = &"Motors"
+		voice.unit_size = 2.0
+		voice.panning_strength = 0.45
+		voice.max_db = -6.0
+		add_child(voice)
+		_voices.append(voice)
 
 
 func _process(delta: float) -> void:
@@ -94,142 +88,46 @@ func update_thrust(delta: float) -> void:
 	var rpm_clamp := max_rpm_change * delta
 	if powered:
 		rpm = clampf(rpm_target, rpm - rpm_clamp, rpm + rpm_clamp)
-		torque = rpm / (MAX_RPM as float) * MAX_TORQUE
 	else:
 		rpm_clamp = absf(sign(rpm) * max_rpm_change * absf(rpm) / 10000 * delta)
 		rpm = clampf(0, rpm - rpm_clamp, rpm + rpm_clamp)
-		torque = 0.0
 
 
 func set_pwm(p: float) -> void:
-	rpm_target = p * MAX_RPM
+	rpm_target = clampf(p, -1.0, 1.0) * MAX_RPM
 
 
-func _on_armed(_mode: FlightMode) -> void:
-	sound1 = sounds[0]
-	sound2 = sounds[1]
-	for player: AudioStreamPlayer in sounds:
-		player.volume_db = -80
-		player.play()
+func update_sound(abs_rpm: float) -> void:
+	if abs_rpm < 10.0 or MAX_RPM <= 0.0:
+		stop_sound()
+		return
+	var ratio := abs_rpm / MAX_RPM
+	var low := 0
+	while low < LOOPS.size() - 2 and ratio >= RATIOS[low + 1]:
+		low += 1
+	var t := clampf(inverse_lerp(RATIOS[low], RATIOS[low + 1], ratio), 0.0, 1.0)
+	var level := minf(1.0, ratio / maxf(MIN_POWER * 0.01, 0.001))
+	_play(low, lerpf(1.0, PITCH_HIGH[low], t), level * cos(t * PI * 0.5))
+	_play(low + 1, lerpf(PITCH_LOW[low], 1.0, t), level * sin(t * PI * 0.5))
 
 
-func update_sound(abs_rpm: float = 0.0) -> void:
-	var rpm_ratio: float = abs_rpm / MAX_RPM
-	var ratio_range: Array = get_rpm_ratio_range()
-	var pitch_range: Array = get_pitch_range()
-
-	if abs_rpm < 10:
-		update_sound_source(0)
-	elif rpm_ratio < 0.15:
-		update_sound_source(1)
-		adjust_sound_level(0.05, 0.1, rpm_ratio)
-		ratio_range = get_rpm_ratio_range(0, 0.15)
-		pitch_range = get_pitch_range(1, 1, 0.85, 1)
-	elif rpm_ratio < 0.3:
-		update_sound_source(2)
-		adjust_sound_level(0.2, 0.3, rpm_ratio)
-		ratio_range = get_rpm_ratio_range(0.15, 0.3)
-		pitch_range = get_pitch_range(1, 1.15, 0.73, 1)
-	elif rpm_ratio < 0.45:
-		update_sound_source(3)
-		adjust_sound_level(0.35, 0.45, rpm_ratio)
-		ratio_range = get_rpm_ratio_range(0.3, 0.45)
-		pitch_range = get_pitch_range(1, 1.25, 0.8, 1)
-	elif rpm_ratio < 0.6:
-		update_sound_source(4)
-		adjust_sound_level(0.5, 0.55, rpm_ratio)
-		ratio_range = get_rpm_ratio_range(0.45, 0.6)
-		pitch_range = get_pitch_range(1, 1.22, 0.81, 1)
-	elif rpm_ratio < 0.75:
-		update_sound_source(5)
-		adjust_sound_level(0.65, 0.7, rpm_ratio)
-		ratio_range = get_rpm_ratio_range(0.6, 0.75)
-		pitch_range = get_pitch_range(1, 1.23, 0.8, 1)
-	elif rpm_ratio < 0.9:
-		update_sound_source(6)
-		adjust_sound_level(0.8, 0.9, rpm_ratio)
-		ratio_range = get_rpm_ratio_range(0.75, 0.9)
-		pitch_range = get_pitch_range(1, 1.22, 0.82, 1)
-	else:
-		update_sound_source(7)
-		adjust_sound_level(0.9, 0.95, rpm_ratio)
-		ratio_range = get_rpm_ratio_range(0.9, 1)
-		pitch_range = get_pitch_range(1, 1.1, 0.91, 1)
-	var range_start: float = ratio_range[0]
-	var range_end: float = ratio_range[1]
-	var pitch1_low: float = pitch_range[0]
-	var pitch1_high: float = pitch_range[1]
-	var pitch2_low: float = pitch_range[2]
-	var pitch2_high: float = pitch_range[3]
-	sound1.pitch_scale = lerp(pitch1_low, pitch1_high,
-			1 - (range_end - rpm_ratio) / (range_end - range_start))
-	sound2.pitch_scale = lerp(pitch2_low, pitch2_high,
-			1 - (range_end - rpm_ratio) / (range_end - range_start))
-	if sound_selector == 0:
-		sound1.volume_db = -80
-		sound2.volume_db = -80
-	var idle_rpm := MIN_POWER / 100.0 * MAX_RPM
-	if absf(rpm) < idle_rpm:
-		sound1.volume_db -= 80 * (1 - absf(rpm) / idle_rpm)
-		sound2.volume_db -= 80 * (1 - absf(rpm) / idle_rpm)
-	# Both levels were just set from scratch above, so the distance gain does not pile up
-	sound1.volume_db += sound_gain_db
-	if sound2 != sound1:
-		sound2.volume_db += sound_gain_db
+func _play(index: int, pitch: float, gain: float) -> void:
+	var voice := _voices[index % 2]
+	voice.pitch_scale = pitch
+	# The cap moves with the gain. Through the FPV camera the listener sits a few centimetres
+	# from the motors, and a fixed cap would hold both voices at the same level: no crossfade
+	# and no fade at low RPM.
+	var level := linear_to_db(maxf(gain, 0.0001))
+	voice.volume_db = -8.0 + level
+	voice.max_db = -6.0 + level
+	if voice.stream != LOOPS[index]:
+		voice.stream = LOOPS[index]
+		voice.play()
+	elif not voice.playing:
+		voice.play()
 
 
-func update_sound_source(source: int = 0) -> void:
-	if source != sound_selector:
-		if source == 0:
-			for player: AudioStreamPlayer in sounds:
-				player.stop()
-		elif sound_selector == 0:
-			for player: AudioStreamPlayer in sounds:
-				player.play()
-		sound_selector = source
-		if sound_selector == 0:
-			sound1 = sounds[sound_selector]
-			sound2 = sounds[sound_selector]
-		else:
-			sound1.volume_db = -80
-			sound2.volume_db = -80
-			sound1 = sounds[sound_selector - 1]
-			sound2 = sounds[sound_selector]
-		sound1.volume_db = -80
-		sound2.volume_db = -80
-
-
-func adjust_sound_level(b: float, e: float, v: float) -> void:
-	var v1 := 0.0
-	var v2 := -80.0
-	if v <= b:
-		sound1.volume_db = v1
-		sound2.volume_db = v2
-	elif v >= e:
-		sound1.volume_db = v2
-		sound2.volume_db = v1
-	else:
-		var v_interp := (v - b) / (e - b)
-		sound1.volume_db = get_interpolated_sound_level(v1, v2, v_interp, "expo")
-		sound2.volume_db = get_interpolated_sound_level(v1, v2, 1 - v_interp, "expo")
-
-
-func get_interpolated_sound_level(b: float, e: float, v: float, transition: String = "expo") -> float:
-	var result := 0.0
-	match transition:
-		"expo":
-			result = e * pow(2, 10 * (v - 1)) + b - e * 0.001
-		"linear":
-			result = b + v * (e - b)
-	return result
-
-
-func get_rpm_ratio_range(start: float = 0.0, end: float = 1.0) -> Array:
-	return [start, end]
-
-
-func get_pitch_range(
-		start1: float = 1.0, end1: float = 1.0,
-		start2: float = 1.0, end2: float = 1.0
-) -> Array:
-	return [start1, end1, start2, end2]
+func stop_sound() -> void:
+	for voice in _voices:
+		if voice.playing:
+			voice.stop()

@@ -15,6 +15,8 @@ const BAR_SIZE := Vector2(180, 5)
 const RING_FROM := 130.0
 const RING_TO := 14.0
 
+var show_scan_text := true
+
 var _player: Player
 var _drone: Drone
 var _threat: Label
@@ -51,12 +53,16 @@ func _process(_delta: float) -> void:
 	_scan_box.visible = spot != null and is_instance_valid(spot)
 	if _scan_box.visible:
 		var scan: OrbitScan = spot.get(&"scan")
-		_scan.text = tr("SCAN_PROGRESS") % [minf(scan.turns_done(), scan.turns), scan.turns]
+		_scan.visible = show_scan_text
+		if show_scan_text:
+			_scan.text = tr("SCAN_PROGRESS") % [minf(scan.turns_done(), scan.turns), scan.turns]
 		_scan_bar.size = Vector2(BAR_SIZE.x * scan.progress(), BAR_SIZE.y)
 
 
 ## Un mensaje corto (clave de traducción).
 func show_notice(key: StringName) -> void:
+	if not show_scan_text and (key == &"SCAN_FOUND" or key == &"SCAN_EMPTY"):
+		return
 	_notice.text = String(key)
 	_notice.modulate.a = 1.0
 	if _notice_tween:

@@ -22,6 +22,9 @@ const CARDS := &"sd_card_source"
 
 @export_range(10.0, 3600.0, 5.0, "suffix:s") var time_limit := 240.0
 
+## Desactivar para mostrar la búsqueda y la extracción sólo con señales visuales.
+@export var show_objective_text := true
+
 ## Las que están a salvo de salidas anteriores, por nivel (ruta de su escena). Sobrevive a volver a
 ## cargar el nivel, pero no a cerrar el juego.
 static var _secured: Dictionary[String, PackedStringArray] = {}

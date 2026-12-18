@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://enemies/bomb_drone.tscn" id="1"]
+
+[node name="Ronda" instance=ExtResource("1")]
+patrol = PackedVector3Array(0, 0, 0, 0, 0.5, -9, 4, 0.5, -9, 4, 0, 0)
+patrol_speed = 1.7
+speed = 7.6
+notice_seconds = 0.9
+sight_range = 9.0
+lose_seconds = 4.0
+fuse_seconds = 0.48
+blast_radius = 3.1

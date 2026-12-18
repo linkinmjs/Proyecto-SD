@@ -1,12 +1,15 @@
 @tool
 class_name BombDrone
 extends EnemyDrone
-## El dron perseguidor: vigila quieto en el aire y, si ve a un jugador, lo corre para explotarle
+## El dron perseguidor vigila en el aire o hace una ronda. Si ve a un jugador, lo corre para explotarle
 ## encima.
 ##
 ## Persigue sin mapa de navegación: mientras no lo ve, sigue las huellas que el jugador fue dejando
 ## (`_trail`), o sea que pasa por donde pasó él. A pie lo alcanza; una patineta con envión se le
 ## escapa. Si lo pierde, se queda vigilando donde está.
+
+signal acquired(player: Player)
+signal lost
 
 enum State {WATCH, CHASE}
 
@@ -21,10 +24,21 @@ const HOVER_HEIGHT := 0.12
 ## A qué altura lo pone el panel de piezas (m)
 const WATCH_HEIGHT := 2.5
 
+@export_group("Vigilancia")
+## Recorrido cíclico en coordenadas del punto de aparición. Vacío para vigilar quieto.
+@export var patrol := PackedVector3Array():
+	set(value):
+		patrol = value
+		_waypoint = 0
+		update_gizmos()
+@export_range(0.5, 8.0, 0.1, "suffix:m/s") var patrol_speed := 2.0
 @export_range(1.0, 20.0, 0.1, "suffix:m/s") var speed := 8.6
 @export_range(1.0, 60.0, 0.5, "suffix:m/s²") var acceleration := 16.0
 ## Hasta dónde ve cuando está vigilando, para todos lados
-@export_range(0.0, 60.0, 0.5, "suffix:m") var sight_range := 12.0
+@export_range(0.0, 60.0, 0.5, "suffix:m") var sight_range := 12.0:
+	set(value):
+		sight_range = value
+		update_gizmos()
 ## Cuánto tiene que verlo para salir a perseguirlo
 @export_range(0.0, 5.0, 0.1, "suffix:s") var notice_seconds := 0.5
 ## Cuánto sigue las huellas sin volver a verlo
@@ -33,6 +47,9 @@ const WATCH_HEIGHT := 2.5
 var state := State.WATCH
 var prey: Player = null
 
+var _home: Transform3D
+var _waypoint := 0
+var _observing: Player
 var _trail: PackedVector3Array = []
 var _unseen := 0.0
 var _noticed := 0.0
@@ -43,6 +60,7 @@ var _hum: AudioStreamPlayer3D = null
 func _ready() -> void:
 	super()
 	if not Engine.is_editor_hint():
+		_home = global_transform
 		_hum = _add_loop(HUM, 6.0)
 
 
@@ -71,11 +89,20 @@ func chase(player: Player) -> void:
 	state = State.CHASE
 	_unseen = 0.0
 	_trail = [_aim_at(player)]
+	_observing = null
+	_noticed = 0.0
+	acquired.emit(player)
 
 
 func _watch(delta: float) -> void:
 	_time += delta
-	velocity = velocity.move_toward(Vector3.UP * cos(_time * 2.0) * HOVER_HEIGHT, acceleration * delta)
+	var wanted := Vector3.UP * cos(_time * 2.0) * HOVER_HEIGHT
+	if not patrol.is_empty():
+		var to := _home * patrol[_waypoint] - global_position
+		wanted += (to * 3.0).limit_length(patrol_speed)
+		if to.length() < 0.3:
+			_waypoint = (_waypoint + 1) % patrol.size()
+	velocity = velocity.move_toward(wanted, acceleration * delta)
 	set_light(fmod(_time, 1.2) < 0.15)
 	var seen: Player = null
 	for player in Sight.players(get_tree()):
@@ -86,7 +113,11 @@ func _watch(delta: float) -> void:
 	if seen == null:
 		_noticed = maxf(_noticed - delta, 0.0)
 		return
+	if _observing != seen:
+		_observing = seen
+		_noticed = 0.0
 	_noticed += delta
+	set_light(true)
 	if _noticed >= notice_seconds:
 		_noticed = 0.0
 		chase(seen)
@@ -116,7 +147,7 @@ func _chase(delta: float) -> void:
 	if not is_fuse_lit():
 		set_light(fmod(_time, 0.3) < 0.15)
 	_time += delta
-	prey.threats.report(self, &"THREAT_DRONE", clampf(1.0 - distance / sight_range, 0.1, 1.0))
+	prey.threats.report(self, &"THREAT_DRONE", clampf(1.0 - distance / maxf(sight_range, 0.1), 0.1, 1.0))
 
 	var wanted := (goal - global_position).normalized() * speed
 	if is_on_wall():
@@ -142,6 +173,7 @@ func _give_up() -> void:
 	state = State.WATCH
 	prey = null
 	_trail.clear()
+	lost.emit()
 
 
 func _aim_at(player: Player) -> Vector3:

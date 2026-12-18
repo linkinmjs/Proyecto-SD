@@ -80,6 +80,7 @@ const TUNABLES := {
 		["SURFACE_NORMAL_SMOOTH", 1.0, 60.0, 1.0],
 		["AIR_UP_DECAY", 0.5, 20.0, 0.5],
 		["VERT_LIP_RELEASE_VY", 0.0, 10.0, 0.5],
+		["VERT_AIR_HEIGHT", 0.25, 4.0, 0.05],
 		["VERT_ENERGY_KEEP", 0.0, 1.0, 0.1],
 		["VERT_JUMP_ALONG_NORMAL", 0.0, 1.0, 0.1],
 		["COLLISION_FALL_RATIO", 0.1, 0.9, 0.05],
@@ -133,6 +134,7 @@ const TUNABLES := {
 }
 
 var _player: Player = null
+var _diagnostics: CanvasItem
 var _defaults: Dictionary = {}   # propiedad -> valor original del Player
 var _overrides: Dictionary = {}  # propiedad -> valor tocado en el panel
 var _ranges: Dictionary = {}     # propiedad -> HSlider
@@ -157,10 +159,12 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	var in_level := _has_player()
-	_hint.visible = in_level
+	_hint.visible = in_level and (_panel.visible or not is_instance_valid(_diagnostics) or _diagnostics.visible)
 	if not in_level:
 		# Se salió del nivel con el panel abierto: se cierra sin tocar el mouse del menú
 		_panel.visible = false
+		return
+	if not _hint.visible:
 		return
 	var mouse_hint := ""
 	if not _panel.visible and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -231,6 +235,7 @@ func _on_node_added(node: Node) -> void:
 
 func _on_player_ready(player: Player) -> void:
 	_player = player
+	_diagnostics = player.get_node_or_null("CanvasLayer/Debug") as CanvasItem
 	for section in TUNABLES:
 		for entry in TUNABLES[section]:
 			var prop: String = entry[0]

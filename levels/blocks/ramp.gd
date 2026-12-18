@@ -20,8 +20,8 @@ func _hidden_properties() -> Array[StringName]:
 
 func _cut_profiles() -> Array[PackedVector2Array]:
 	var h := size * 0.5
-	var foot := Vector2(h.z, -h.y)
-	var top := Vector2(-h.z, h.y)
+	var foot := Vector2(h.z - EDGE_INSET, -h.y)
+	var top := Vector2(-h.z, h.y - EDGE_INSET)
 	var overshoot := (top - foot).normalized() * CUT_MARGIN
 	foot -= overshoot
 	top += overshoot

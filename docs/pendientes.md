@@ -32,6 +32,7 @@ Velocidades en m/s. "No se sostiene": con carrera se trepa un tramo por inercia 
 
 - El piso se camina hasta `FOOT_FLOOR_MAX_ANGLE_DEG` (60°). Más empinado es una pared.
 - Hasta `FOOT_SLOPE_EASY_DEG` (30°) subir no cambia la velocidad pedida. De ahí al límite, la velocidad cuesta arriba baja en línea recta hasta `FOOT_STEEP_SPEED_FACTOR` (40 %). Bajar o cruzar la pendiente de costado no se penaliza. Lo calcula `Player.foot_slope_factor()` y lo usan Walk, Sprint y Crouch.
+- Cuesta abajo la velocidad sigue la pendiente (`Player.move_on_foot()`). Con velocidad horizontal el cuerpo quedaba en el aire y Godot lo bajaba recién al separarse 2 cm (`safe_margin`): la vista temblaba.
 
 ### En skate (`SkateGroundPhysics.step`)
 
@@ -58,7 +59,11 @@ Al pasar de una rampa al plano (o a otra rampa menos empinada) la velocidad se c
 
 ### Las lomas
 
-Un puente o una colina están hechos de caras chicas, y Godot no pega al piso a quien va hacia arriba: la tabla daba un saltito en cada una. Ahora queda apoyada mientras la curva no sea demasiado cerrada para la velocidad (`v²/r` contra `CREST_HOLD` = 1,5 veces la gravedad); más rápido, despega de verdad. Un quiebre de más de 8° no es una loma, es un borde: al final de una rampa se despega como siempre. Lo hace `SkateGroundPhysics._hold_crest()`.
+Un puente o una colina están hechos de caras chicas, y Godot no pega al piso a quien va hacia arriba: la tabla daba un saltito en cada una. Ahora queda apoyada mientras la curva no sea demasiado cerrada para la velocidad (`v²/r` contra `CREST_HOLD` = 1,5 veces la gravedad); más rápido, despega de verdad. Para un cambio brusco de pendiente, `SkateGroundPhysics._hold_crest()` comprueba si hay un plano a la misma altura bajo el eje delantero de la tabla. Si la subida continúa en un andén se mantiene el apoyo. Cuando la rampa termina en el vacío, se conserva el despegue.
+
+### Salida del half-pipe
+
+En las curvas marcadas como `Vert`, al salir del labio se modera sólo la velocidad vertical ascendente. La altura de referencia se ajusta en **Tab → Vert → VERT_AIR_HEIGHT** y viene en 1,35 m sobre el punto de salida. Cargar un ollie puede sumar hasta 0,75 m a ese límite. La bajada y el fondo del tubo conservan el modelo de transición. El límite no se aplica a un wallride ni a una rampa común.
 
 ## Cómo ajustarlo
 

@@ -18,14 +18,14 @@ func sm_process(_delta: float) -> void:
 		return
 
 
-func sm_input(_event: InputEvent) -> void:
+func sm_input(event: InputEvent) -> void:
 	if player_owner.action_just_pressed("mount"):
 		player_owner.on_board = false
 		player_owner.skate_pivot.visible = false
 		state_machine.transition_to("Sprint")
 		return
 
-	if player_owner.action_just_released("jump") and player_owner.is_on_floor() and player_owner.jump_velocity > 0.0:
+	if event.is_action_released("jump") and player_owner.is_on_floor() and player_owner.jump_velocity > 0.0:
 		player_owner.mark_jumped()
 		state_machine.transition_to("InAir", {"doJump": true})
 		return

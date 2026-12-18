@@ -17,6 +17,10 @@ const MOUNT_HEIGHT := 3.0
 const CALM_COLOR := Color(0.95, 0.85, 0.45)
 const ALARM_COLOR := Color(0.9, 0.22, 0.16)
 
+@export_group("Respuesta")
+## Escena de BombDrone a enviar. Vacía para controlar otra cosa con alarm_raised.
+@export var reinforcement: PackedScene = BOMB_DRONE
+@export_group("Detección")
 ## Hasta dónde ve
 @export_range(1.0, 60.0, 0.5, "suffix:m") var sight_range := 14.0:
 	set(value):
@@ -55,6 +59,7 @@ var _left := 0.0
 var _sweep_time := 0.0
 var _head: Node3D = null
 var _cone: MeshInstance3D = null
+var _lens: StandardMaterial3D
 var _cone_material: StandardMaterial3D = null
 
 @onready var drone_spawn := $DroneSpawn as Marker3D
@@ -88,7 +93,8 @@ func _watch(delta: float) -> void:
 		seen.threats.report(self, &"THREAT_CAMERA", clampf(notice, 0.0, 1.0))
 		if notice >= 1.0:
 			_raise_alarm(seen)
-	_tint(CALM_COLOR.lerp(ALARM_COLOR, notice))
+	if state == State.WATCHING:
+		_tint(CALM_COLOR.lerp(ALARM_COLOR, notice))
 
 
 ## El jugador que queda dentro del cono y sin nada en el medio, o null.
@@ -107,11 +113,18 @@ func _find_player() -> Player:
 func _raise_alarm(player: Player) -> void:
 	_set_state(State.ALARMED)
 	Sfx.play_at(self, ALERT, global_position, 25.0)
-	if not is_instance_valid(bomb_drone):
-		bomb_drone = BOMB_DRONE.instantiate() as BombDrone
-		get_parent().add_child(bomb_drone)
-		bomb_drone.global_position = drone_spawn.global_position
-	bomb_drone.chase(player)
+	if reinforcement:
+		if not is_instance_valid(bomb_drone):
+			var instance := reinforcement.instantiate()
+			if instance is BombDrone:
+				bomb_drone = instance as BombDrone
+				bomb_drone.transform = transform * drone_spawn.transform
+				get_parent().add_child(bomb_drone)
+			else:
+				instance.free()
+				push_warning("El refuerzo de la cámara debe tener un BombDrone como raíz.")
+		if is_instance_valid(bomb_drone):
+			bomb_drone.chase(player)
 	alarm_raised.emit(player)
 
 
@@ -164,6 +177,16 @@ func _build() -> void:
 	var body := MeshInstance3D.new()
 	body.mesh = box
 	_head.add_child(body)
+	var lens := SphereMesh.new()
+	lens.radius = 0.08
+	lens.height = 0.16
+	var glass := MeshInstance3D.new()
+	glass.mesh = lens
+	glass.position.z = 0.24
+	_head.add_child(glass)
+	_lens = StandardMaterial3D.new()
+	_lens.emission_enabled = true
+	glass.material_override = _lens
 
 	_cone_material = StandardMaterial3D.new()
 	_cone_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -193,3 +216,5 @@ func _fit_cone() -> void:
 
 func _tint(color: Color) -> void:
 	_cone_material.albedo_color = Color(color, 0.1)
+	_lens.emission = Color.BLACK if state == State.BLIND else color
+	_lens.albedo_color = _lens.emission

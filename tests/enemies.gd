@@ -403,15 +403,40 @@ func _own_drone() -> void:
 	await frames(10)
 
 	await wall(Vector3(10, 10, 1), Vector3(0, 0, -40))
-	for case: Array in [[6.0, false], [10.0, false], [18.0, true]]:
-		d.recharge.stop()
-		if d.stowed:
-			d.deploy(Transform3D(Basis.IDENTITY, Vector3(0, 6, -37)))
-		else:
-			d._place(Transform3D(Basis.IDENTITY, Vector3(0, 6, -37)))
-		d.linear_velocity = Vector3(0, 0, -case[0])
+	d._place(Transform3D(Basis.IDENTITY, Vector3(0, 6, -37)))
+	d.linear_velocity = Vector3(0, 0, -27)
+	await frames(25)
+	var damaged := d.health
+	check(damaged >= 1.0 - d.max_impact_damage - 0.001 and damaged < 0.7 and not d.stowed,
+			"un choque a 27 m/s se cobra una sola vez")
+	d._place(Transform3D(Basis.IDENTITY, Vector3(0, 0.05, -35)))
+	await frames(110)
+	check(is_equal_approx(d.health, damaged), "un aterrizaje suave no daña y hay una espera para reparar")
+	await frames(100)
+	check(d.health > damaged and d.health < 1.0, "la recuperación es gradual")
+	check(d.stow(), "se puede guardar averiado")
+	var before_stow := d.health
+	await frames(32)
+	check(d.health > before_stow and d.health < 1.0, "guardado sigue reparándose, sin curación instantánea")
+	await frames(240)
+	d.deploy(Transform3D(Basis.IDENTITY, Vector3(0, 0.05, -35)))
+	check(d.health == 1.0, "recuperación completa sin otro impacto")
+	var previous_loss := 0.0
+	for speed: float in [6.0, 10.0, 18.0]:
+		var before := d.health
+		d._place(Transform3D(Basis.IDENTITY, Vector3(0, 6, -37)))
+		d.linear_velocity = Vector3(0, 0, -speed)
 		await frames(40)
-		check(d.recharge.is_running() == case[1], "contra una pared a %.0f m/s %s" % [case[0], "se rompe" if case[1] else "rebota"])
+		var loss := before - d.health
+		check(not d.stowed and loss > previous_loss and loss <= d.max_impact_damage + 0.001,
+				"rebota a %.0f m/s y pierde %.1f %%" % [speed, loss * 100.0])
+		previous_loss = loss
+	d._place(Transform3D(Basis.IDENTITY, Vector3(0, 6, -37)))
+	d.linear_velocity = Vector3(0, 0, -18)
+	await frames(40)
+	check(d.recharge.is_running() and d.stowed, "los choques seguidos agotan la vida")
+	await until(func() -> bool: return pl.carried_drone == d, 4.0)
+	check(d.health == 1.0 and pl.deploy_drone(), "vuelve reparado después de la recarga")
 	await land()
 
 	# Un roll de verdad, con los sticks: está a salvo mientras gira, y después no

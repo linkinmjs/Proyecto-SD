@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://levels/urban/urban_asset.gd" id="1_factory"]
+
+[node name="Vivienda" type="StaticBody3D"]
+collision_layer = 144
+collision_mask = 0
+script = ExtResource("1_factory")
+kind = 0
+size = Vector3(12, 10, 8)
+wallride = true

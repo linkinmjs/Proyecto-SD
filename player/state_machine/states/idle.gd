@@ -18,7 +18,7 @@ func sm_process(delta: float) -> void:
 
 func sm_physics_process(delta: float) -> void:
 	player_owner.velocity = lerp(player_owner.velocity, Vector3.ZERO, player_owner.foot_friction(delta))
-	player_owner.move_and_slide()
+	player_owner.move_on_foot()
 
 func sm_input(event: InputEvent) -> void:
 	if event.is_action_pressed("jump"):

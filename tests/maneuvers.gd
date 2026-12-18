@@ -218,9 +218,8 @@ func test_flight() -> void:
 		if not feed.is_open():
 			break
 	await frames(4)
-	check(not feed.is_open() and drone.recharge.is_running(), "estrellarse contra el piso lo rompe y la vacía")
-	drone.recharge.stop()
-	drone.deploy(Transform3D(Basis.IDENTITY, BASE))
+	check(not feed.is_open() and not drone.stowed and drone.health < 1.0,
+			"el primer choque contra el piso daña el dron y vacía la línea")
 	await take_off(60.0)
 	sticks(0.4, 0.0, 1.0)
 	await frames(76)

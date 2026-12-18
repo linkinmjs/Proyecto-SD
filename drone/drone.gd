@@ -37,20 +37,24 @@ var drone_transform := Transform3D.IDENTITY
 var drone_pos := Vector3.ZERO
 var drone_basis := Basis.IDENTITY
 
-## Hitting something faster than this breaks it. Below, it just bounces: knocking things down is
-## part of the job.
-@export_range(1.0, 60.0, 0.5, "suffix:m/s") var break_speed := 13.0
+## Fraction of the airframe still intact. Stowing it does not restore it.
+var health := 1.0
+@export_group("Impactos")
+## Normal closing speed. A glancing pass and a soft landing are harmless.
+@export_range(0.0, 10.0, 0.25, "suffix:m/s") var safe_speed := 3.0
+@export_range(0.05, 0.8, 0.01) var max_impact_damage := 0.4
+@export_range(0.0, 15.0, 0.25, "suffix:s") var repair_delay := 3.0
+## Time to recover one full health bar, once repairs begin.
+@export_range(1.0, 60.0, 0.5, "suffix:s") var repair_seconds := 10.0
 @export_range(0.0, 120.0, 0.5, "suffix:s") var recharge_seconds := 12.0
 
+@export_group("")
+## Wind velocity in world space (m/s). Affects the airframe and each propeller.
+@export var wind_velocity := Vector3.ZERO
 @export var projected_area := Vector3(0.1, 0.1, 0.1)
 @export var cd := Vector3(0.3, 1.3, 0.3)
 
 var _start_transform := Transform3D.IDENTITY
-
-## The motors are heard at full volume up to this distance (m) from the camera on screen.
-## Beyond it the sound fades with the inverse of the distance (-6 dB every time it doubles),
-## which is what makes the drone sound far away when it is watched from the ground.
-const SOUND_FULL_VOLUME_DISTANCE := 2.0
 
 ## Continuous collision detection brakes the body one tick before it touches anything: the speed of
 ## an impact is the one it had a few ticks earlier
@@ -58,7 +62,11 @@ const IMPACT_TICKS := 4
 
 ## Velocity at the end of the last ticks, the newest at the end
 var _recent_velocities: Array[Vector3] = []
-var _hit_hard := false
+var _pending_impact := 0.0
+var _impact_cooldown := 0.0
+var _repair_wait := 0.0
+## One collision may report several prop guards, then the frame, over several ticks.
+const IMPACT_INTERVAL := 0.24
 
 @onready var maneuvers := $ManeuverDetector as ManeuverDetector
 
@@ -107,94 +115,93 @@ func _process(delta: float) -> void:
 	update_hud_data(delta)
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	drone_transform = global_transform
 	drone_pos = drone_transform.origin
 	drone_basis = drone_transform.basis
-	_update_sound_distance()
-	if _hit_hard:
-		break_down()
+	_impact_cooldown = maxf(0.0, _impact_cooldown - delta)
+	if _pending_impact > safe_speed and _impact_cooldown <= 0.0:
+		var severity := clampf((_pending_impact - safe_speed) / 14.0, 0.0, 1.0)
+		health = maxf(0.0, health - max_impact_damage * lerpf(0.06, 1.0, severity))
+		_impact_cooldown = IMPACT_INTERVAL
+		_repair_wait = repair_delay
+		if is_zero_approx(health):
+			break_down()
+	elif _pending_impact > safe_speed:
+		_repair_wait = repair_delay
+	else:
+		tick_repairs(delta)
+	_pending_impact = 0.0
+
+
+## PilotRig calls this while the packed drone's physics are off.
+func tick_repairs(delta: float) -> void:
+	if health >= 1.0 or recharge.is_running():
+		return
+	_repair_wait = maxf(_repair_wait - delta, 0.0)
+	if _repair_wait == 0.0:
+		health = move_toward(health, 1.0, delta / repair_seconds)
 
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
-	var steps := 10
-	if not flight_controller.state_armed:
-		steps = 1
-	var dt := state.step / (steps as float)
-
-	# The state's transform, not `drone_transform`: Godot calls this before `_physics_process`,
-	# so `drone_transform` still holds the pose of the previous tick
-	var xform := state.transform.orthonormalized()
-	var pos := xform.origin
-	var bas := xform.basis
+	# Godot integrates the final velocities and resolves contacts once per physics tick.
+	# Predict the pose only inside the control loop, at about 1.2 kHz.
+	var steps := clampi(roundi(state.step * 1200.0), 1, 24) if flight_controller.state_armed else 1
+	var dt := state.step / steps
+	var pos := state.transform.origin
+	var bas := state.transform.basis.orthonormalized()
 	var lin_vel := state.linear_velocity
 	var ang_vel := state.angular_velocity
+	var inv_inertia := state.inverse_inertia
+	var inertia_local := Vector3.ONE / inv_inertia.max(Vector3.ONE * 0.0001)
+	var gravity := state.total_gravity
+	for motor in motors:
+		motor.propeller.sample_ground()
 
+	flight_controller.flight_state.wall_left = maxf(0.0, flight_controller.flight_state.wall_left - state.step)
 	for i in state.get_contact_count():
 		var moving := state.get_contact_collider_velocity_at_position(i)
 		var normal := state.get_contact_local_normal(i)
+		if absf(normal.y) < 0.45:
+			flight_controller.flight_state.wall = normal.slide(Vector3.UP).normalized()
+			flight_controller.flight_state.wall_left = 0.32
 		for velocity in _recent_velocities:
-			if absf((velocity - moving).dot(normal)) > break_speed:
-				_hit_hard = true
+			_pending_impact = maxf(_pending_impact, (moving - velocity).dot(normal))
 
 	for i in steps:
-		flight_controller.integrate_loop(dt, pos, bas)
+		var omega := ang_vel * bas
+		flight_controller.integrate_loop(dt, pos, bas, lin_vel, omega)
 
-		var vec_force := Vector3.ZERO
-		var vec_torque := Vector3.ZERO
-
+		# Work in body coordinates throughout. Visual rotation of a blade must never
+		# rotate the lever arm used to compute the velocity of the hub.
+		var airspeed := (lin_vel - wind_velocity) * bas
+		var force := -0.6125 * airspeed.length() * airspeed * projected_area * cd
+		var torque := -0.006125 * omega.length() * omega * projected_area * cd
 		for motor in motors:
 			motor.update_thrust(dt)
 			var prop := motor.propeller
-			var prop_pos := prop.global_transform.origin - global_transform.origin
-			var prop_xform := motor.transform * prop.transform
-			var prop_local_pos := prop_pos * prop_xform
-			prop.velocity = lin_vel * bas + (ang_vel * bas).cross(prop_local_pos)
+			var arm := motor.transform * prop.position - state.center_of_mass_local
+			prop.velocity = airspeed + omega.cross(arm)
 			prop.update_forces()
-			var prop_forces: Array[Vector3] = prop.forces
-			var prop_thrust := bas * prop_forces[0]
-			if motor.rpm < 0:
-				prop_thrust = -prop_thrust / 2
-			var prop_drag := bas * prop_forces[1]
-			vec_force += prop_thrust + prop_drag
-			vec_torque += motor.torque * bas.y
-			vec_torque -= prop_thrust.cross(bas * prop_xform.origin)
+			var rotor_force := prop.thrust + prop.drag
+			force += rotor_force
+			torque += arm.cross(rotor_force) + prop.moment
 
-		var drag := get_drag(lin_vel, ang_vel, bas)
-		vec_force += drag[0]
-		vec_torque += drag[1]
-
-		# Integrate forces and velocities
-		var a := vec_force * state.inverse_mass + Vector3(0, -9.81, 0)
-		lin_vel += a * dt
+		lin_vel += (bas * force * state.inverse_mass + gravity) * dt
 		pos += lin_vel * dt
+		# Euler's rigid body equation in the principal axes of the symmetric X frame.
+		var alpha := (torque - omega.cross(inertia_local * omega)) * inv_inertia
+		omega += alpha * dt
+		var speed := omega.length()
+		if speed > 0.00001:
+			bas = bas * Basis(omega / speed, speed * dt)
+		ang_vel = bas * omega
 
-		# The inertia is given in the drone's axes: the torque goes to them and the result back
-		var ang_a := bas * ((vec_torque * bas) * state.inverse_inertia)
-		ang_vel += ang_a * dt
-		var delta_ang_vel := ang_vel * dt
-		if not delta_ang_vel.is_zero_approx():
-			bas = bas.rotated(delta_ang_vel.normalized(), delta_ang_vel.length())
-
-		xform = Transform3D(bas, pos)
-
-	xform = xform.orthonormalized()
 	state.linear_velocity = lin_vel
 	state.angular_velocity = ang_vel
 	_recent_velocities.append(lin_vel)
 	if _recent_velocities.size() > IMPACT_TICKS:
 		_recent_velocities.remove_at(0)
-
-
-func _update_sound_distance() -> void:
-	var gain := 0.0
-	var camera := get_viewport().get_camera_3d()
-	if camera:
-		var distance := camera.global_position.distance_to(drone_pos)
-		if distance > SOUND_FULL_VOLUME_DISTANCE:
-			gain = linear_to_db(SOUND_FULL_VOLUME_DISTANCE / distance)
-	for motor in motors:
-		motor.sound_gain_db = gain
 
 
 func update_hud_data(delta: float) -> void:
@@ -242,16 +249,24 @@ func break_down() -> void:
 		return
 	if flight_controller.state_armed:
 		flight_controller._on_disarm_input()
+	health = 0.0
 	recharge.start(recharge_seconds)
 	_leave_world()
 	notice.emit(&"DRONE_LOST")
+	if not recharge.is_running():
+		_finish_recharge.call_deferred()
 
 
 ## Makes the recharge of a lost drone advance. At the end it is back in its pilot's hands (or
 ## where it started, without a pilot).
 func tick_recharge(delta: float) -> void:
-	if not recharge.tick(delta):
-		return
+	if recharge.tick(delta):
+		_finish_recharge()
+
+
+func _finish_recharge() -> void:
+	health = 1.0
+	_repair_wait = 0.0
 	if is_instance_valid(pilot):
 		pilot.receive_drone(self)
 	else:
@@ -277,6 +292,8 @@ func stow() -> bool:
 
 func _leave_world() -> void:
 	stowed = true
+	for motor in motors:
+		motor.stop_sound()
 	scan = null
 	# Its feed stops with it and would stay on screen
 	trick_feed.clear()
@@ -291,6 +308,8 @@ func _leave_world() -> void:
 func deploy(at: Transform3D) -> void:
 	if not stowed or recharge.is_running():
 		return
+	if health <= 0.0:
+		health = 1.0
 	stowed = false
 	process_mode = Node.PROCESS_MODE_INHERIT
 	visible = true
@@ -302,7 +321,8 @@ func _place(at: Transform3D) -> void:
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
 	_recent_velocities.clear()
-	_hit_hard = false
+	_pending_impact = 0.0
+	_impact_cooldown = 0.0
 	global_transform = at
 	drone_transform = at
 	drone_pos = at.origin
@@ -330,18 +350,6 @@ func _build_interactable() -> void:
 func _on_interacted(by: Node3D) -> void:
 	if by is Player:
 		var _picked := (by as Player).pick_up_drone(self)
-
-
-func get_drag(lin_vel: Vector3, ang_vel: Vector3, orientation: Basis) -> Array[Vector3]:
-	var drag: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
-	var local_vel := lin_vel * orientation
-	var local_ang := ang_vel * orientation
-	var local_drag := [Vector3.ZERO, Vector3.ZERO]
-	local_drag[0] = -local_vel.length() * local_vel * projected_area * cd / 2.0 * 1.225
-	local_drag[1] = -local_ang.length() * local_ang * projected_area * cd / 200.0 * 1.225
-	drag[0] = orientation * local_drag[0]
-	drag[1] = orientation * local_drag[1]
-	return drag
 
 
 func _on_flight_mode_changed(flight_mode: FlightMode) -> void:

@@ -38,6 +38,9 @@ const SLOPE_FRICTION_FULL_DEG := 8.0
 const CREST_MAX_BEND_DEG := 8.0
 ## Cuánto más que la gravedad aguanta la tabla pegada a una loma: lo que absorben las rodillas
 const CREST_HOLD := 1.5
+## Distancia desde el centro de la tabla hasta las ruedas delanteras.
+const FRONT_AXLE := 0.36
+const DECK_TOLERANCE := 0.105
 ## En cuánto tiempo (s) se promedia lo que gira el piso, para que cada cara no cuente como un golpe
 const CREST_SMOOTHING := 0.1
 
@@ -228,6 +231,8 @@ func step(delta: float, p: Params) -> Dictionary:
 
 	var fall := pl.check_collision_fall(pre_vel)
 	if not fall["fell"]:
+		if on_floor and not pl.is_on_floor() and pl.on_vert_surface and not pl.wallride_active:
+			limit_air()
 		pl.update_skate_surface_alignment(delta)
 		if stuck:
 			pl.stop_rolling_sound()
@@ -236,10 +241,23 @@ func step(delta: float, p: Params) -> Dictionary:
 	return fall
 
 
+## Al dejar la transición se absorbe el exceso de velocidad vertical con las piernas.
+## El límite sale de v² = 2gh. La curva es gradual para distinguir la entrada suave
+## de la rápida, sin tocar la trayectoria lateral, la bajada ni el fondo del tubo.
+func limit_air(jump_force := 0.0) -> void:
+	var charge := clampf(jump_force / maxf(player.MAX_JUMP_VELOCITY, 0.01), 0.0, 1.0)
+	var height := player.VERT_AIR_HEIGHT + 0.75 * charge
+	var cap := sqrt(maxf(0.001, 2.0 * player.GRAVITY * height))
+	var knee := cap * 0.75
+	if player.velocity.y > knee:
+		var span := cap - knee
+		player.velocity.y = cap - span * exp(-(player.velocity.y - knee) / span)
+
+
 ## Subiendo una loma. move_and_slide solo pega al piso si no se va hacia arriba: en un arco, que
 ## está hecho de caras, la tabla daría un saltito en cada una. La deja apoyada mientras la curva no
 ## sea tan cerrada, para la velocidad que trae, como para despegar de verdad. `n` es la normal de antes
-## de moverse. En un borde (el final de una rampa) no hace nada: ahí se despega como siempre.
+## de moverse. Al final de una rampa sólo sigue un piso que continúe a esa altura.
 func _hold_crest(n: Vector3, delta: float) -> void:
 	var pl := player
 	var tick := Engine.get_physics_frames()
@@ -258,6 +276,16 @@ func _hold_crest(n: Vector3, delta: float) -> void:
 	var below := KinematicCollision3D.new()
 	if not pl.test_move(pl.global_transform, -pl.up_direction * Player.FLOOR_SNAP_LENGTH, below):
 		return
+	# La cápsula redondea el último canto de la subida. Mirar el apoyo de adelante
+	# distingue la unión con un andén de un labio que da al vacío.
+	if pl.velocity.y > 0.0 and n.y > 0.84 and below.get_normal().y > 0.96 \
+			and absf(below.get_travel().y) < DECK_TOLERANCE and _deck_ahead():
+		pl.apply_floor_snap()
+		if pl.is_on_floor():
+			var along := pl.velocity.slide(pl.get_floor_normal())
+			pl.velocity = along.normalized() * pl.velocity.length()
+			_turn_rate = 0.0
+			return
 	var bend := n.angle_to(below.get_normal())
 	if bend > deg_to_rad(CREST_MAX_BEND_DEG):
 		return
@@ -265,3 +293,11 @@ func _hold_crest(n: Vector3, delta: float) -> void:
 	var turn_rate := lerpf(_turn_rate, bend / delta, blend)
 	if turn_rate * pl.velocity.length() <= pl.GRAVITY * n.y * CREST_HOLD:
 		pl.apply_floor_snap()
+
+
+func _deck_ahead() -> bool:
+	var front := player.global_position + player.velocity.slide(Vector3.UP).normalized() * FRONT_AXLE
+	var margin := Vector3.UP * DECK_TOLERANCE
+	var query := PhysicsRayQueryParameters3D.create(front + margin, front - margin, Layers.TERRAIN)
+	var surface := player.get_world_3d().direct_space_state.intersect_ray(query)
+	return not surface.is_empty() and (surface.normal as Vector3).y > 0.999

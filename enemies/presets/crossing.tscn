@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://enemies/sniper_zone.tscn" id="1"]
+
+[node name="Cruce" instance=ExtResource("1")]
+size = Vector2(20, 14)
+aim_seconds = 2.9
+reload_seconds = 3.5
+lose_factor = 2.4
+prefer_drones = true
