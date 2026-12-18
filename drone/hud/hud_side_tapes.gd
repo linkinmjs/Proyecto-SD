@@ -13,6 +13,8 @@ const ALTITUDE_PX_PER_M := 26.0
 
 var speed := 0.0
 var altitude := 0.0
+var front_clearance := INF
+var ground_clearance := INF
 
 
 func _ready() -> void:
@@ -23,6 +25,16 @@ func _draw() -> void:
 	var center := size / 2.0
 	_draw_tape(center.x - DISTANCE_FROM_CENTER, center.y, speed * SPEED_PX_PER_MPS)
 	_draw_tape(center.x + DISTANCE_FROM_CENTER, center.y, altitude * ALTITUDE_PX_PER_M)
+	_clearance(center + Vector2(-DISTANCE_FROM_CENTER, HALF_HEIGHT + 30), "HUD_CLEAR_FRONT", front_clearance)
+	_clearance(center + Vector2(DISTANCE_FROM_CENTER, HALF_HEIGHT + 30), "HUD_CLEAR_DOWN", ground_clearance)
+
+
+func _clearance(at: Vector2, label: String, meters: float) -> void:
+	if not is_finite(meters):
+		return
+	var color := UIPalette.ACCENT if meters < 1.0 else HUDDraw.WHITE
+	HUDDraw.text(self, HUDDraw.font_mono(), at - Vector2(98, 0),
+			"%s %.1f m" % [tr(label), meters], 21, HORIZONTAL_ALIGNMENT_CENTER, 196.0, color)
 
 
 func _draw_tape(x: float, center_y: float, scroll_px: float) -> void:

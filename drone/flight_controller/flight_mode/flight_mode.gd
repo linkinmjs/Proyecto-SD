@@ -2,7 +2,7 @@ class_name FlightMode
 extends RefCounted
 
 
-enum Type{ACRO, HORIZON, SPEED, TRACK, LAUNCH, TURTLE, RECOVER}
+enum Type{ACRO, HORIZON, SPEED, TRACK, CINE, LAUNCH, TURTLE, RECOVER}
 
 var type: Type
 

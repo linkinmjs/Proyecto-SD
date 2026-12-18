@@ -11,7 +11,7 @@ Qué es el juego, qué se siente y qué evitamos está en [identidad.md](identid
 | Carpeta | Qué tiene | Depende de |
 |---|---|---|
 | `core/` | Piezas transversales que no saben de skate ni de vuelo: capas de física (`layers.gd`), qué se patina de cada superficie (`surface.gd`), qué terreno se pisa (`ground.gd`), interacción (`interaction/`), la línea de trucos (`tricks/`), el contorno para encontrar objetos (`outline.gd`), las cuentas regresivas (`cooldown.gd`), la cuenta de una órbita (`orbit_scan.gd`) y los sonidos sueltos (`sfx.gd`). Acá irán vida, stamina e inventario. | nada |
-| `player/` | El jugador: `player.gd` (también cómo muere), la física del skate (`skate_ground_physics.gd`), la máquina de estados (`state_machine/`), los trucos (`tricks/`), el equilibrio del grind (`grind_balance.gd`), lo que le hace cada terreno (`ground_effects.gd`), la patineta (`skateboard/`), las piedras (`stone.gd`, `stone_thrower.gd`) y quién lo tiene en la mira (`threats.gd`). | `core/` |
+| `player/` | El jugador: `player.gd` (también cómo muere), la cámara y los apoyos (`motion.gd`), la física del skate (`skate_ground_physics.gd`), la máquina de estados (`state_machine/`), los trucos (`tricks/`), el equilibrio del grind (`grind_balance.gd`), lo que le hace cada terreno (`ground_effects.gd`), la patineta (`skateboard/`), las piedras (`stone.gd`, `stone_thrower.gd`) y quién lo tiene en la mira (`threats.gd`). | `core/` |
 | `drone/` | El dron: física y `drone.gd` (también cómo se rompe y se recarga), controlador de vuelo, cámara FPV y su señal de video (`fpv_camera/`), radio, las maniobras que reconoce (`maneuvers/`) y su HUD de vuelo (`hud/`). | `core/`, `player/` (solo para saber quién es su piloto) |
 | `game/` | Lo que une las piezas en una partida: `PilotRig`, un participante con su jugador, su dron y su radio; `Mission`, las memorias y el reloj, con `MissionHud` y la salida (`ExtractionZone`); `SignalCut`, el corte de señal al morir; `Sight`, quién ve a quién; los HUD del participante local (`TrickHud`, `AlertHud`, `InventoryHud`), y hasta dónde se puede ir: `PlayZone`, el área de juego, y `PlayerLimits`, que devuelve al jugador si sale de ella o se cae a un pozo. Las zonas son un `AreaRect`. | `player/`, `drone/` |
 | `enemies/` | Lo que mata: el francotirador (`sniper_zone.gd`), la cámara de seguridad, los drones enemigos (`enemy_drone.gd`, la base; `bomb_drone.gd`, el perseguidor; `lure_drone.gd`, el dron bebé) y la explosión (`blast.gd`). | `game/` y lo que conoce `game/` |
@@ -71,6 +71,15 @@ Level (levels/level.gd)          cielo, pausa, ayuda de teclas, calentamiento de
 
 Hoy lo usan el dron (se guarda con `E` si está desarmado, y con `E` se deja en el piso), la patineta caída y la memoria SD. Un objeto nuevo necesita un `Interactable` hijo y conectarse a su señal; no hay que tocar al jugador.
 
+## Movimiento del jugador
+
+Ver [Movimiento y vuelo](movimiento.md) para controles, valores y recorrido de prueba.
+
+- El `PilotRig` local procesa las entradas pendientes antes del paso de física. `Player` actualiza piso, orientación y dirección. `PlayerStateMachine` resuelve el contacto, consume las pulsaciones pendientes en orden y ejecuta el estado activo. El render actualiza el texto de diagnóstico.
+- `FootState` comparte los controles a pie y delega el desplazamiento en `Player.walk_step()`. `SkateState` comparte las órdenes de la tabla y `SkateGroundPhysics` resuelve empuje, giro, frenada y derrape sobre la superficie.
+- `PlayerMotion` aplica el balanceo, la respuesta de cámara y el sonido de apoyo. El golpe se calcula con la velocidad normal al piso. El ajuste de movimiento de cámara se guarda en `GameSettings`.
+- Cambiar al visor descarta saltos pendientes. Al volver, cada tecla direccional retenida se libera por separado. El personaje sigue sujeto a inercia y gravedad durante el vuelo.
+
 ## Sticks del dron y calibración
 
 Todo lo que vuela o muestra los sticks los lee con `Controls.get_channel()`: el `RadioController`, el transmisor y el dron del menú de controles, la revisión de la calibración. Devuelve de -1 a 1, positivo arriba (acelerador, pitch) o a la derecha (yaw, roll).
@@ -104,13 +113,15 @@ Cada hélice toma la velocidad del aire en su propio eje, incluyendo la rotació
 | Horizon | Inclinación, hasta 35° |
 | Speed | Velocidad vista desde la nariz: hasta 10 m/s, y ±5 m/s de subida |
 | Posición (`FlightModeTrack`) | Lo mismo, más lento: 5 m/s y ±2,5 m/s. Con los sticks sueltos frena y se queda en ese punto |
+| Cine (`FlightModeTrack`) | Entrada progresiva, horizonte estabilizado, objetivo de 2,2 m/s y ±1,2 m/s en vertical |
 
 - **Posición** solo decide a qué velocidad ir; volar a esa velocidad lo hace `FlightModeSpeed.fly_at()`. El punto que sostiene se toma cuando el dron ya frenó, no al soltar el stick: si no, se pasaría y volvería. El lugar y la altura se sostienen por separado, y el acelerador tiene una banda del 10 % alrededor del medio, porque el de una radio no vuelve solo. Tiene sus propios controladores de inclinación (`HOLD_ROLL`, `HOLD_PITCH`), con cuatro veces la fuerza de los de Horizon y Speed: con esa no se despega de una pared.
+- En **Cine** se suavizan los mandos antes de calcular la velocidad solicitada. Al centrar los sticks, la traslación empieza a frenar de inmediato. En Cine y Posición, la cámara FPV activa sondea el terreno de frente y hacia abajo durante el vuelo para las cintas laterales.
 - **Recuperación** (`FlightModeRecover`) entra sola si un modo estabilizado pasa los 55° de inclinación (`MAX_TILT`), casi siempre por un golpe. Lo endereza con toda la fuerza de los motores y le devuelve el control al piloto, que pierde unos centímetros de altura, o un par de metros si se quedó empujando contra la pared. Apoyado en una pared, los motores mismos lo aprietan y no puede girar: por eso, si en medio segundo no se enderezó, los corta un instante para que se suelte. A los 2 s se rinde y lo desarma (dado vuelta en el piso, por ejemplo).
-- **Contacto lateral**. En Speed y Posición, el controlador limita el empuje hacia la pared y permite alejarse o desplazarse en paralelo. Acro conserva el control manual.
-- **Órbita**. Si un `SearchSpot` con `assist_orbit` tiene línea de visión y está encuadrado, ofrece su centro a Posición. Con sólo roll, el modo calcula la velocidad tangente, la corrección radial y el giro de la nariz. Se mantienen la inercia y los choques.
+- **Contacto lateral**. En Speed, Posición y Cine, el controlador limita el empuje hacia la pared y permite alejarse o desplazarse en paralelo. Acro conserva el control manual.
+- **Órbita**. Si un `SearchSpot` con `assist_orbit` tiene línea de visión y está encuadrado, ofrece su centro a Posición y Cine. Con sólo roll, el modo calcula la velocidad tangente, la corrección radial y el giro de la nariz. Se mantienen la inercia y los choques.
 
-En el menú de la radio se pueden asignar interruptores a `mode_position`, `mode_speed` y `mode_horizon`. `mode_angle` selecciona el mismo control de inclinación limitada de Horizon. Funcionan como la llave de modos de una radio, igual que `arm`: el modo dura mientras el interruptor está puesto y con todos apagados el dron queda en Acro. Si hay más de uno puesto manda el de más ayuda (Posición, Speed, Horizon), sin importar en qué orden se movieron. Para cambiar de modo con un botón está `cycle_flight_modes`. Mientras se sostiene `altitude_hold` en Speed u Horizon, el dron toma como referencia la altura al pulsarlo. Al soltarlo vuelve a leer el acelerador. Acro sigue siendo manual.
+En el menú de la radio se pueden asignar interruptores a `mode_cine`, `mode_position`, `mode_speed` y `mode_horizon`. `mode_angle` selecciona el mismo control de inclinación limitada de Horizon. Funcionan como la llave de modos de una radio, igual que `arm`: el modo dura mientras el interruptor está puesto y con todos apagados el dron queda en Acro. Si hay más de uno puesto manda el de más ayuda (Cine, Posición, Speed, Horizon), sin importar en qué orden se movieron. Para cambiar de modo con un botón está `cycle_flight_modes`. Mientras se sostiene `altitude_hold` en Speed u Horizon, el dron toma como referencia la altura al pulsarlo. Al soltarlo vuelve a leer el acelerador. Acro sigue siendo manual.
 
 `PilotRig.initial_mode` elige el modo inicial por escena. El nivel 1 usa Posición con estabilización de cámara. El sandbox arranca en Acro.
 
@@ -330,7 +341,6 @@ Es diseño de niveles con los bloques de `levels/blocks/` más el mismo `Course`
 
 Cosas que encontré en la revisión y que conviene decidir antes de seguir construyendo encima:
 
-- **Sonido de aterrizaje.** `SkatingJumpEnd` está cargado en el jugador y nunca suena.
 - **Teclas repetidas.** `Enter` arma el dron y también es "aceptar" en los menús; hoy se esquiva esperando a que se suelte la tecla al salir de la pausa.
-- **`player.gd` tiene unas 1200 líneas.** Candidatos a salir a su propio archivo: el HUD, la pose visual de la tabla y el sonido.
+- **Tamaño de `player.gd`.** El HUD, la pose de la tabla y el sonido de rodadura todavía podrían separarse del controlador.
 - **`skateboard.tscn` pesa 104 KB** porque tiene la malla adentro; conviene exportarla a un recurso aparte.

@@ -11,12 +11,11 @@ var startup_errors: Array[String] = []
 var config_dir := "user://config"
 
 
-func initialize() -> void:
+# También se guardan opciones cuando el editor inicia el nivel directamente.
+func _ready() -> void:
 	var dir := DirAccess.open("user://")
 	if not dir.dir_exists(config_dir):
 		var _discard := dir.make_dir(config_dir)
-
-	startup = false
 
 
 ## Loads every settings file once per run. The boot sequence calls it before the studio card,
@@ -25,7 +24,7 @@ func initialize() -> void:
 func load_startup_settings() -> void:
 	if not startup:
 		return
-	initialize()
+	startup = false
 	GameSettings.load_game_settings()
 	var errors: Array[String] = [Graphics.load_graphics_settings(), Audio.load_audio_settings(),
 			Controls.load_input_map(true)]

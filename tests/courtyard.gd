@@ -247,16 +247,19 @@ func _cross() -> void:
 	var goal := (blocks.get_node("Memoria3") as SdCard).global_position
 	check(airborne == 0 and player.global_position.distance_to(goal) < 1.25,
 			"pasarela al mirador en skate, %d ticks en el aire, llegada %s" % [airborne, player.global_position])
-	await put(Vector3(-15.8, 0, -69.2), true)
-	player.head.rotation.y = deg_to_rad(-71.0)
-	airborne = 0
-	Input.action_press("up")
-	for i in 5 * Engine.physics_ticks_per_second:
-		await get_tree().physics_frame
-		if not player.is_on_floor():
-			airborne += 1
-		if player.global_position.x > -5.2:
-			break
-	Input.action_release("up")
-	check(airborne == 0 and player.global_position.distance_to(goal) < 1.25,
-			"rampa lateral del mirador en skate, llegada %s" % player.global_position)
+	# La arista queda en un lugar diferente de la cápsula según el avance por tick.
+	for speed: float in [0.0, 4.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0]:
+		await put(Vector3(-15.8, 0, -69.2), true)
+		player.head.rotation.y = deg_to_rad(-71.0)
+		player.velocity = player.get_flat_forward() * speed
+		airborne = 0
+		Input.action_press("up")
+		for i in 5 * Engine.physics_ticks_per_second:
+			await get_tree().physics_frame
+			if not player.is_on_floor():
+				airborne += 1
+			if player.global_position.x > -5.2:
+				break
+		Input.action_release("up")
+		check(airborne == 0 and player.global_position.distance_to(goal) < 1.25,
+				"rampa lateral a %.0f m/s, %d ticks en el aire, llegada %s" % [speed, airborne, player.global_position])

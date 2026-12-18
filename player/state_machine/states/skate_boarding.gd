@@ -1,4 +1,4 @@
-extends PlayerState
+extends SkateState
 # SKATE BOARDING
 
 const AUTO_UNMOUNT_DELAY: float = 3.0
@@ -27,37 +27,13 @@ func sm_process(delta: float) -> void:
 	# Auto-unmount con demora cuando está realmente quieto
 	var is_idle: bool = player_owner.input_direction.is_zero_approx() and player_owner.get_ground_speed() < AUTO_UNMOUNT_MIN_SPEED
 
-	if is_idle:
+	if is_idle and player_owner.input_enabled and player_owner.jump_velocity == 0.0:
 		_auto_unmount_elapsed += delta
 		if _auto_unmount_elapsed >= AUTO_UNMOUNT_DELAY:
-			player_owner.on_board = false
-			player_owner.skate_pivot.visible = false
-			state_machine.transition_to("Idle")
+			player_owner.step_off_board()
 			return
 	else:
 		_auto_unmount_elapsed = 0.0
-
-func sm_input(event: InputEvent) -> void:
-	if player_owner.action_just_pressed("mount"):
-		_auto_unmount_elapsed = 0.0
-		player_owner.on_board = false
-		player_owner.skate_pivot.visible = false
-		state_machine.transition_to("Walk")
-		return
-
-	# Salto cargado: se "consume" al soltar jump (solo si la carga arrancó en el piso)
-	if event.is_action_released("jump") and player_owner.is_on_floor() and player_owner.jump_velocity > 0.0:
-		_auto_unmount_elapsed = 0.0
-		player_owner.mark_jumped()
-		state_machine.transition_to("InAir", {"doJump": true})
-		return
-
-	if player_owner.action_just_pressed("debug_force_fall"):
-		_auto_unmount_elapsed = 0.0
-		state_machine.transition_to("Fallen", {"knockback": player_owner.get_flat_forward()})
-
-	if player_owner.action_just_pressed("crouch"):
-		state_machine.transition_to("Crouch")
 
 func sm_physics_process(delta: float) -> void:
 	# Push a media potencia, freno completo, steer amplio (crucero)
@@ -67,8 +43,7 @@ func sm_physics_process(delta: float) -> void:
 	_params.brake = player_owner.SKATE_PUSH_ACCEL
 	_params.friction = player_owner.SKATE_ROLL_FRICTION
 	_params.friction_always = false
-	_params.lateral_factor = 1.15
-	_params.lateral_accel = accel * 1.8
+	_params.turn_factor = 1.0
 	_params.slope_gravity = player_owner.SKATE_STAND_SLOPE_GRAVITY
 
 	var fall := player_owner.skate_physics.step(delta, _params)

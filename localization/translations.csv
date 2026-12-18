@@ -34,6 +34,7 @@ CTRL_ACTION_CYCLE_MODES,Cambiar modo de vuelo,Cycle flight modes
 CTRL_ACTION_MODE_ANGLE,Modo: Angle,Mode: Angle
 CTRL_ACTION_MODE_HORIZON,Modo: Horizon,Mode: Horizon
 CTRL_ACTION_MODE_LAUNCH,Modo: Control de lanzamiento,Mode: Launch control
+CTRL_ACTION_MODE_CINE,Modo de cine,Cinematic mode
 CTRL_ACTION_MODE_POSITION,Modo: Posición,Mode: Position
 CTRL_ACTION_MODE_SPEED,Modo: Speed,Mode: Speed
 CTRL_ACTION_MODE_TURTLE,Modo: Tortuga,Mode: Turtle
@@ -73,6 +74,7 @@ GAME_HINT_PLAYER,[C] Vista del dron   [E] Agarrar   [X] Patineta   [Clic] Piedra
 GAME_HINT_PLAYER_CARRYING,[E] Dejar el dron   [X] Patineta   [Clic] Piedra   [Esc] Pausa,[E] Set the drone down   [X] Skateboard   [Click] Stone   [Esc] Pause
 GAME_HINT_PLAYER_NO_DRONE,[X] Patineta   [Clic] Piedra   [Esc] Pausa,[X] Skateboard   [Click] Stone   [Esc] Pause
 GAME_LANGUAGE,Idioma,Language
+GAME_CAMERA_MOTION,Movimiento de cámara,Camera motion
 GAME_MOUSE_SENSITIVITY,Sensibilidad del mouse,Mouse sensitivity
 GAME_SECTION_INTERFACE,INTERFAZ,INTERFACE
 GAME_SECTION_PLAYER,JUGADOR,PLAYER
@@ -138,15 +140,19 @@ HELP_FLIGHT_MODES,"[b]Modos de vuelo y color del LED[/b]
   •  Azul: horizon
   •  Amarillo: speed
   •  Verde: posición
+  •  Celeste: cine
   •  Rojo intermitente: recuperación
 M o el botón A pasan al modo siguiente. Speed y posición mantienen la altura con el acelerador al medio. En posición, al soltar los sticks el dron frena y se queda en ese lugar.
+En Cine volás más despacio, con horizonte estable y giros progresivos. En ambos modos las cintas muestran la distancia al suelo y a los obstáculos cercanos de frente.
 Si un golpe inclina demasiado al dron, los modos estabilizados pasan a recuperación: lo endereza y te devuelve el control.","[b]Flight modes and LED color[/b]
   •  Red: acro
   •  Blue: horizon
   •  Yellow: speed
   •  Green: position
+  •  Cyan: cinematic
   •  Flashing red: recovery
 M or the A button switch to the next mode. Speed and position hold altitude with the throttle in the middle. In position, letting go of the sticks stops the drone and it stays there.
+Cine slows the drone down, steadies the horizon and eases into turns. In both modes the side tapes show clearance below and close obstacles ahead.
 If a hit tilts the drone too much, the stabilized modes switch to recovery: it levels the drone and gives you back the control."
 HELP_HUD,"[b]HUD de orientación[/b]
 Se ve en la vista del dron. Arriba al centro, la brújula. En el centro, la mira y la línea de horizonte, que por defecto coincide con el horizonte real de la cámara. A los costados, las cintas de velocidad y altura; arriba a la derecha, sus valores. Arriba a la izquierda, el modo de vuelo. Todo se configura en Opciones > Juego y HUD.","[b]Orientation HUD[/b]
@@ -176,7 +182,8 @@ HELP_PLAYER,"[b]A pie y en skate[/b] (teclado y mouse)
   •  W A S D para moverte y el mouse para mirar
   •  Espacio salta, Shift corre y Ctrl te agacha
   •  X te sube a la patineta o te baja
-  •  En skate: W empuja, S frena, A y D giran y Shift empuja más rápido
+  •  En skate W empuja y Shift aumenta el impulso. A y D dibujan curvas con la velocidad que traés. S frena. A velocidad, combiná S con A o D para derrapar.
+  •  Para amortiguar el aterrizaje, apretá Ctrl justo antes de tocar el piso.
   •  En skate, mantené Espacio para cargar el salto y soltalo para saltar
   •  En agua, pasto o escombros no se patina: la patineta se frena, la guardás y seguís a pie, más lento
   •  E levanta la patineta del piso después de una caída
@@ -187,7 +194,8 @@ La sensibilidad del mouse se ajusta en Opciones > Juego y HUD.","[b]On foot and 
   •  W A S D to move and the mouse to look around
   •  Space jumps, Shift runs and Ctrl crouches
   •  X gets on or off the skateboard
-  •  On the board: W pushes, S brakes, A and D turn and Shift pushes faster
+  •  W pushes on the board and Shift pushes harder. A and D carve using your momentum. S brakes. At speed, hold S with A or D to slide.
+  •  Press Ctrl just before touchdown to cushion your landing.
   •  On the board, hold Space to charge the jump and release it to jump
   •  You cannot skate on water, grass or rubble: the board slows down, you put it away and go on foot, slower
   •  E picks the skateboard up from the ground after a fall
@@ -234,6 +242,9 @@ HUD_HORIZON_CAMERA,Real (cámara),Real (camera)
 HUD_HORIZON_MODE,Horizonte,Horizon
 HUD_LADDER,Escalera de cabeceo,Pitch ladder
 HUD_MODE_ACRO,ACRO,ACRO
+HUD_MODE_CINE,CINE,CINE
+HUD_CLEAR_FRONT,FRENTE,FRONT
+HUD_CLEAR_DOWN,SUELO,GROUND
 HUD_MODE_HORIZON,HORIZON,HORIZON
 HUD_MODE_LAUNCH,LANZAMIENTO,LAUNCH
 HUD_MODE_POSITION,POSICIÓN,POSITION
@@ -301,6 +312,8 @@ OPT_SUBTITLE,Personalizá el juego a tu gusto,Make the game yours
 OPT_TITLE,Opciones,Options
 PLAYER_STATE_FOOT,A PIE,ON FOOT
 PLAYER_STATE_GRIND,GRIND,GRIND
+PLAYER_STATE_SLIDE,DERRAPE,SLIDE
+PLAYER_STATE_CLEAN,APOYO LIMPIO,CLEAN LANDING
 PLAYER_STATE_SKATE,SKATE,SKATE
 PLAYER_STATE_WALLRIDE,WALLRIDE,WALLRIDE
 PROMPT_BOARD_PICK_UP,[E] Levantar la patineta,[E] Pick up the skateboard

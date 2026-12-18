@@ -32,7 +32,7 @@ var hud_config := {"fps": 10, "crosshair": true, "horizon": true, "ladder": true
 
 ## `sky`: "random" or a SkyCatalog id.
 var game_config := {"language": "", "nav_scheme": 0, "sky": SKY_RANDOM,
-		"mouse_sensitivity": MOUSE_SENSITIVITY_DEFAULT}
+		"mouse_sensitivity": MOUSE_SENSITIVITY_DEFAULT, "camera_motion": 1.0}
 
 ## Last sky drawn by "random", so the next flight gets a different one
 var _last_random_sky := ""
@@ -105,6 +105,18 @@ func get_mouse_sensitivity() -> float:
 func set_mouse_sensitivity(sensitivity: float) -> void:
 	game_config["mouse_sensitivity"] = clampf(sensitivity, MOUSE_SENSITIVITY_MIN,
 			MOUSE_SENSITIVITY_MAX)
+	save_game_settings()
+
+
+func get_camera_motion() -> float:
+	var value: Variant = game_config["camera_motion"]
+	if not (value is float or value is int) or not is_finite(value):
+		return 1.0
+	return clampf(value, 0.0, 1.0)
+
+
+func set_camera_motion(amount: float) -> void:
+	game_config["camera_motion"] = clampf(amount, 0.0, 1.0)
 	save_game_settings()
 
 

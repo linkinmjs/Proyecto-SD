@@ -158,9 +158,10 @@ func setup_flight_modes() -> void:
 	flight_mode_horizon.pid_yaw = pid_controllers[Controller.YAW_SPEED]
 	flight_modes.append(flight_mode_horizon)
 	flight_modes.append(_create_speed_mode(Controller.PITCH, Controller.ROLL))
-	var flight_mode_track := FlightModeTrack.new()
-	flight_mode_track.speed_mode = _create_speed_mode(Controller.HOLD_PITCH, Controller.HOLD_ROLL)
-	flight_modes.append(flight_mode_track)
+	for cinematic: bool in [false, true]:
+		var mode := FlightModeTrack.new(cinematic)
+		mode.speed_mode = _create_speed_mode(Controller.HOLD_PITCH, Controller.HOLD_ROLL)
+		flight_modes.append(mode)
 	var flight_mode_launch := FlightModeLaunch.new()
 	flight_mode_launch.pid_launch = pid_controllers[Controller.LAUNCH]
 	flight_modes.append(flight_mode_launch)
@@ -247,14 +248,14 @@ func _sample(at: Vector3, attitude: Basis, velocity: Vector3, body_rates: Vector
 
 ## A switch may choose a normal mode. Launch and Turtle keep the motors until disarmed.
 func select_mode(mode: FlightMode.Type) -> void:
-	if mode > FlightMode.Type.TRACK or flight_mode is FlightModeTurtle or flight_mode is FlightModeLaunch:
+	if mode > FlightMode.Type.CINE or flight_mode is FlightModeTurtle or flight_mode is FlightModeLaunch:
 		return
 	if flight_mode_idx != mode:
 		change_flight_mode(mode)
 
 
 func change_flight_mode(mode_idx: int) -> void:
-	if mode_idx <= FlightMode.Type.TRACK:
+	if mode_idx <= FlightMode.Type.CINE:
 		flight_mode_idx = mode_idx
 	_locked_height = NAN
 	# Never re-use a stale gyro sample when changing the meaning of the sticks.
@@ -267,7 +268,7 @@ func change_flight_mode(mode_idx: int) -> void:
 
 
 func _on_cycle_flight_modes() -> void:
-	var next := (flight_mode_idx + 1) % (FlightMode.Type.TRACK + 1)
+	var next := (flight_mode_idx + 1) % (FlightMode.Type.CINE + 1)
 	select_mode(next as FlightMode.Type)
 
 

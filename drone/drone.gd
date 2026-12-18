@@ -362,7 +362,7 @@ func _on_flight_mode_changed(flight_mode: FlightMode) -> void:
 	elif flight_mode is FlightModeSpeed:
 		led.change_color(Color(1, 1, 0))
 	elif flight_mode is FlightModeTrack:
-		led.change_color(Color(0, 1, 0))
+		led.change_color(Color(0.1, 0.95, 1.0) if flight_mode.type == FlightMode.Type.CINE else Color(0, 1, 0))
 	elif flight_mode is FlightModeRecover:
 		led.change_color(Color(1, 0, 0))
 		led.blink_pattern = [Vector2(0.25, 0.25)]

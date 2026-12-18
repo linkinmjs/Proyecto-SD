@@ -25,8 +25,7 @@ class Params:
 	var friction: float = 4.0
 	var friction_always: bool = false   # crouch: fricción aunque haya steer
 	var slope_friction: float = -1.0    # fricción en pendiente (reemplaza a `friction`); < 0 = la misma
-	var lateral_factor: float = 1.0     # % del techo blando como lateral máximo
-	var lateral_accel: float = 0.0
+	var turn_factor := 1.0             # cuánto dobla según la postura
 	var slope_gravity: float = 0.5      # fracción de la gravedad tangencial que empuja en pendiente
 	var uphill_scale: float = 1.0       # 1 = subir cuesta (Player.SKATE_UPHILL_DIFFICULTY); 0 = no se penaliza
 
@@ -43,6 +42,14 @@ const FRONT_AXLE := 0.36
 const DECK_TOLERANCE := 0.105
 ## En cuánto tiempo (s) se promedia lo que gira el piso, para que cada cara no cuente como un golpe
 const CREST_SMOOTHING := 0.1
+
+# Valores con signo (-1 izquierda, +1 derecha) para animar la tabla y la vista.
+var lean := 0.0
+var slide := 0.0
+var sliding := false
+var push_weight := 0.0
+var _push_phase := 0.0
+var _braking := false
 
 var player: Player
 var _last_normal := Vector3.UP
@@ -65,6 +72,40 @@ static func unflatten(v: Vector3, up: Vector3, n: Vector3, max_speed: float) -> 
 	if absf(un) < 0.05:
 		return v.slide(n)
 	return (v - up * (v.dot(n) / un)).limit_length(max_speed)
+
+
+func reset_steering() -> void:
+	lean = 0.0
+	slide = 0.0
+	sliding = false
+	_braking = false
+	push_weight = 0.0
+	_push_phase = 0.0
+
+
+## Con empuje se busca una línea respecto a la vista. Sin empujar se puede cerrar
+## la curva más allá de esa línea. Girar en reposo nunca mueve al patinador.
+func _steer(v: Vector3, n: Vector3, fwd: Vector3, steer: float, throttle: float,
+		vert: float, dt: float, p: Params) -> Vector3:
+	var speed := v.length()
+	var fast := smoothstep(2.0, maxf(player.SKATE_MAX_SPRINT_SPEED, 3.0), speed)
+	var rate := deg_to_rad(lerpf(player.SKATE_TURN_DEG, player.SKATE_FAST_TURN_DEG, fast))
+	rate *= p.turn_factor * lerpf(1.0, player.VERT_STEER_FACTOR, vert)
+	sliding = p.brake > 0.0 and throttle < -0.2 and absf(steer) > 0.3 and vert < 0.1 \
+			and speed >= (1.5 if sliding else player.SKATE_SLIDE_SPEED)
+	var side := steer if sliding else 0.0
+	slide = lerpf(slide, side, 1.0 - exp(-16.0 * dt))
+	var limit := rate * dt
+	var turn := 0.0
+	if speed > 0.1:
+		if throttle > 0.01 and p.accel > 0.0 and vert < 0.1 and v.dot(fwd) >= 0.0:
+			var desired := fwd.rotated(n, -deg_to_rad(player.SKATE_CARVE_ANGLE) * steer)
+			turn = clampf(v.signed_angle_to(desired, n), -limit, limit)
+		else:
+			turn = -steer * limit * (0.55 if sliding else 1.0)
+	var pressure := -turn / maxf(limit, 0.0001) * smoothstep(0.0, 7.0, speed)
+	lean = lerpf(lean, pressure, 1.0 - exp(-10.0 * dt))
+	return v.rotated(n, turn) if turn != 0.0 else v
 
 
 ## Un tick de física en piso. Devuelve {"fell": bool, "knockback": Vector3}.
@@ -99,8 +140,6 @@ func step(delta: float, p: Params) -> Dictionary:
 	# Ejes de la cámara proyectados al plano (en plano: aplanados, como siempre)
 	var fwd := (-pl.head.global_transform.basis.z).slide(n)
 	fwd = fwd.normalized() if fwd.length() > 0.001 else Vector3.ZERO
-	var rt := pl.head.global_transform.basis.x.slide(n)
-	rt = rt.normalized() if rt.length() > 0.001 else Vector3.ZERO
 
 	# Con las ruedas clavadas en agua, pasto o escombros no se empuja ni se dobla (ver GroundEffects)
 	var stuck := pl.ground_effects.stops_board()
@@ -124,29 +163,35 @@ func step(delta: float, p: Params) -> Dictionary:
 	var cap_push := lerpf(push_max, vert_cap, w)
 	var cap_hard := maxf(lerpf(p.base_max, pl.VERT_MAX_SPEED, w), cap_soft)
 
-	# --- 1. Input: push y freno se apagan en vert; el steer se reduce ---
+	# --- 1. Girar rota la tangente y no agrega energía. El empuje sigue la tabla.
+	v_t = _steer(v_t, n, fwd, steer, throttle, w, delta, p)
 	var input_scale := 1.0 - w
-	var forward_speed := v_t.dot(fwd)
-	if throttle > 0.01:
-		if forward_speed < cap_push:
-			# Empujar cuesta arriba rinde menos cuanto más empinado
-			var climbing := clampf(-fwd.dot(downhill), 0.0, 1.0)
-			v_t += fwd * p.accel * lerpf(1.0, up_factor, climbing) * input_scale * delta
-	elif throttle < -0.01:
-		if forward_speed > 0.0:
-			v_t -= fwd * p.brake * input_scale * delta
-			if v_t.dot(fwd) < 0.0:
-				v_t -= fwd * v_t.dot(fwd)
-		elif forward_speed > -p.reverse_max_speed:
+	var pushing := throttle > 0.01 and p.accel > 0.0 and speed_pre < cap_push and input_scale > 0.0
+	if pushing:
+		var climbing := clampf(-fwd.dot(downhill), 0.0, 1.0)
+		var accel := p.accel * lerpf(1.0, up_factor, climbing) * input_scale
+		var cadence := 2.5 if pl.is_running else 1.85
+		_push_phase = fposmod(_push_phase + delta * cadence, 1.0)
+		push_weight = cos(_push_phase * TAU)
+		var push := accel * (1.0 + pl.SKATE_PUSH_PULSE * push_weight) * throttle * delta
+		if v_t.dot(fwd) < -0.1:
+			v_t = v_t.move_toward(Vector3.ZERO, push)
+		else:
+			var dir := v_t.normalized() if v_t.length_squared() > 0.01 else fwd
+			v_t += dir * minf(push, cap_push - speed_pre)
+	else:
+		_push_phase = 0.0
+		push_weight = 0.0
+	if throttle < -0.01 and p.brake > 0.0:
+		if _braking or v_t.dot(fwd) > 0.0 or sliding:
+			# Una frenada termina en reposo. Para ir hacia atrás hay que soltar y pulsar S.
+			_braking = true
+			var brake := pl.SKATE_SLIDE_BRAKE if sliding else p.brake
+			v_t = v_t.move_toward(Vector3.ZERO, brake * input_scale * delta)
+		elif v_t.dot(fwd) > -p.reverse_max_speed:
 			v_t -= fwd * p.accel * input_scale * delta
-
-	if absf(steer) > 0.01:
-		var steer_scale := lerpf(1.0, pl.VERT_STEER_FACTOR, w)
-		var max_lateral := cap_soft * p.lateral_factor
-		var lateral_speed := v_t.dot(rt)
-		var lat_diff := steer * max_lateral - lateral_speed
-		var lat_step := p.lateral_accel * steer_scale * delta
-		v_t += rt * clampf(lat_diff, -lat_step, lat_step)
+	else:
+		_braking = false
 
 	# El vector combinado no supera el techo blando, sin clipear el momentum previo
 	if v_t.length() > cap_soft:
@@ -169,7 +214,7 @@ func step(delta: float, p: Params) -> Dictionary:
 			v_t += downhill * slope_accel * delta
 
 	# --- 3. Fricción de rodadura (reducida en vert y en toda superficie marcada, fondo y deck incluidos) ---
-	var has_input := absf(throttle) > 0.01 or absf(steer) > 0.01
+	var has_input := absf(throttle) > 0.01
 	if p.friction_always or not has_input:
 		var marked_factor := lerpf(pl.VERT_FRICTION_FACTOR, pl.WALLRIDE_FRICTION_FACTOR, wr)
 		var base_friction := p.friction
@@ -277,8 +322,9 @@ func _hold_crest(n: Vector3, delta: float) -> void:
 	if not pl.test_move(pl.global_transform, -pl.up_direction * Player.FLOOR_SNAP_LENGTH, below):
 		return
 	# La cápsula redondea el último canto de la subida. Mirar el apoyo de adelante
-	# distingue la unión con un andén de un labio que da al vacío.
-	if pl.velocity.y > 0.0 and n.y > 0.84 and below.get_normal().y > 0.96 \
+	# distingue la unión con un andén de un labio que da al vacío. El contacto
+	# bajo el centro todavía puede ser la arista de la rampa, no el plano alto.
+	if pl.velocity.y > 0.0 and n.y > 0.80 and below.get_normal().y > 0.80 \
 			and absf(below.get_travel().y) < DECK_TOLERANCE and _deck_ahead():
 		pl.apply_floor_snap()
 		if pl.is_on_floor():

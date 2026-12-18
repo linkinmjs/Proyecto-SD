@@ -57,13 +57,15 @@ func _switch(action: StringName, on: bool) -> void:
 
 func _radio(rig: PilotRig) -> void:
 	var fc := drone.flight_controller
-	for action: StringName in [&"mode_angle", &"mode_speed", &"mode_horizon", &"mode_position"]:
+	for action: StringName in [&"mode_angle", &"mode_speed", &"mode_horizon", &"mode_position", &"mode_cine"]:
 		await _switch(action, true)
 		var expected := FlightMode.Type.HORIZON
 		if action == &"mode_speed":
 			expected = FlightMode.Type.SPEED
 		if action == &"mode_position":
 			expected = FlightMode.Type.TRACK
+		if action == &"mode_cine":
+			expected = FlightMode.Type.CINE
 		check(fc.flight_mode.type == expected and fc.flight_mode_idx == expected, "selector de radio %s" % action)
 		await _switch(action, false)
 		check(fc.flight_mode.type == FlightMode.Type.ACRO and fc.flight_mode_idx == FlightMode.Type.ACRO,
@@ -128,6 +130,47 @@ func _lock() -> void:
 		await seconds(0.8)
 
 
+func _cine(rig: PilotRig) -> void:
+	var fc := drone.flight_controller
+	fc._on_cycle_flight_modes()
+	check(fc.flight_mode.type == FlightMode.Type.CINE and drone.hud.mode_badge.mode_key == "HUD_MODE_CINE",
+			"de Posición a Cine con el modo correcto en el visor")
+	rig.set_view(PilotRig.View.DRONE)
+	await seconds(0.5)
+	var camera := rig.fpv_camera
+	var height := drone.global_position.y - 0.48
+	check(absf(camera.ground_clearance - height) < 0.15, "altura sobre el suelo en Cine")
+	var wall := StaticBody3D.new()
+	wall.collision_layer = Layers.TERRAIN
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(10.0, 12.0, 0.2)
+	shape.shape = box
+	wall.add_child(shape)
+	get_tree().current_scene.add_child(wall)
+	wall.global_position = drone.global_position + Vector3.FORWARD * 2.0
+	await seconds(0.15)
+	check(absf(camera.front_clearance - 1.9) < 0.15, "cinta frontal a %.2f m" % camera.front_clearance)
+	wall.free()
+	Input.action_press("roll_right")
+	await seconds(2.2)
+	var speed := drone.linear_velocity.length()
+	check(absf(speed - FlightModeTrack.CINE_SPEED) < 0.22 and absf(camera.global_basis.x.y) < 0.015,
+			"Cine estable a %.2f m/s" % speed)
+	Input.action_release("roll_right")
+	var release := drone.global_position
+	await seconds(1.5)
+	var rest := drone.global_position
+	await seconds(1.5)
+	var stop := release.distance_to(rest)
+	check(stop < 1.45 and drone.global_position.distance_to(rest) < 0.12, "Cine frena en %.2f m y sostiene" % stop)
+	print("METRICA Cine %.2f m/s, freno %.2f m, deriva %.3f m" % [speed, stop, drone.global_position.distance_to(rest)])
+	rig.set_view(PilotRig.View.PLAYER)
+	await seconds(0.1)
+	check(fc.flight_mode.type == FlightMode.Type.CINE and is_inf(camera.ground_clearance),
+			"dejar FPV mantiene Cine y suspende el sondeo")
+
+
 func _ready() -> void:
 	_curves()
 	await seconds(0.3)
@@ -175,9 +218,11 @@ func _ready() -> void:
 	Input.action_release("roll_right")
 	Input.action_release("pitch_down")
 	await seconds(2.0)
+	await _cine(rig)
 	var start := drone.global_position
 	# Un salto de coordenadas no debe leerse como miles de m/s ni contaminar el PID.
 	fc._on_cycle_flight_modes()
+	check(fc.flight_mode.type == FlightMode.Type.ACRO, "de Cine a Acro")
 	drone.global_position = Vector3(680, 100, -520)
 	Input.action_press("throttle_down", 0.28)
 	Input.action_press("roll_right")

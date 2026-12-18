@@ -19,25 +19,18 @@ func sm_enter(msg: Dictionary) -> void:
 		player_owner.rotate.play()
 		player_owner.velocity = dir * 5.0
 
-func sm_process(delta: float) -> void:
+func sm_input(event: InputEvent) -> void:
 	# Estando caído, se "levanta"
-	if player_owner.is_on_floor() and player_owner.action_just_pressed("jump"):
+	if player_owner.is_on_floor() and event.is_action_pressed("jump"):
 		# Cuando se levanta, enderezamos al player y la tabla
 		player_owner.reset_air_rotation()
-		player_owner.ignore_jump_once = true
 		state_machine.transition_to("Idle")
 
 func sm_physics_process(delta: float) -> void:
 	# Se desliza un poco y frena
-	player_owner.velocity.x = lerp(player_owner.velocity.x, 0.0, player_owner.foot_friction(delta))
-	player_owner.velocity.z = lerp(player_owner.velocity.z, 0.0, player_owner.foot_friction(delta))
+	player_owner.velocity.x = lerp(player_owner.velocity.x, 0.0, player_owner.fall_friction(delta))
+	player_owner.velocity.z = lerp(player_owner.velocity.z, 0.0, player_owner.fall_friction(delta))
 	# Si se cayó sin piso debajo (choque en el aire, rampa demasiado empinada para estar de pie), cae
 	if not player_owner.is_on_floor():
 		player_owner.velocity.y -= player_owner.GRAVITY * delta
 	player_owner.move_and_slide()
-
-func sm_input(event: InputEvent) -> void:
-	pass
-
-func sm_exit() -> void:
-	pass

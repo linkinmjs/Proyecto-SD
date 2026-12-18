@@ -14,6 +14,7 @@ var target: Drone = null
 ## Switches that hold a mode while they are on, the first one that is on wins. With all of
 ## them off the drone is back in Acro, like the mode switch of a real radio.
 const MODE_SWITCHES: Dictionary[StringName, FlightMode.Type] = {
+	&"mode_cine": FlightMode.Type.CINE,
 	&"mode_position": FlightMode.Type.TRACK,
 	&"mode_speed": FlightMode.Type.SPEED,
 	&"mode_horizon": FlightMode.Type.HORIZON,

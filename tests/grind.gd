@@ -170,5 +170,24 @@ func _ready() -> void:
 	check(r.grind_speed_last < r.grind_speed_first, "subiendo pierde velocidad (%.2f → %.2f)" % [r.grind_speed_first, r.grind_speed_last])
 	check(not r.fell, "sin Fallen")
 
+	print("== T6.5 elegir la línea en un cruce")
+	var crossing := preload("res://levels/props/grind_rail/grind_rail.tscn").instantiate() as GrindRail
+	crossing.auto_visual = false
+	crossing.rotation.y = PI / 2.0
+	get_tree().current_scene.add_child(crossing)
+	crossing.global_position = Vector3(-18, 0.54, 5.5)
+	# Con ambos sensores solapados, cambiar la trayectoria debe cambiar el riel.
+	place(Vector3(-22, 1.3, 5.5), Vector3.FORWARD, true)
+	pl.grind_cooldown = 1.0
+	await frames(3)
+	pl.grind_cooldown = 0.0
+	pl.velocity = Vector3.FORWARD * 5.0
+	check(pl.find_grind_candidate().get("rail") == rail, "en el cruce sigue recto hacia -Z")
+	pl.velocity = Vector3.RIGHT * 5.0
+	check(pl.find_grind_candidate().get("rail") == crossing, "en el cruce sigue recto hacia +X")
+	pl.global_position.z += 0.35
+	check(pl.find_grind_candidate().get("rail") == rail, "lejos del cruce permite entrar de costado al más cercano")
+	crossing.queue_free()
+
 	print("\nRESULTADO T5/T6: %d fallas" % fails)
 	get_tree().quit(fails)

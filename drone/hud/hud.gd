@@ -135,6 +135,8 @@ func _update_orientation() -> void:
 		return
 	var heading := -rad_to_deg(latest_angles.y)
 	if is_instance_valid(_camera):
+		side_tapes.front_clearance = _camera.front_clearance
+		side_tapes.ground_clearance = _camera.ground_clearance
 		var forward := -_camera.global_transform.basis.z
 		var flat := Vector2(forward.x, -forward.z)
 		if flat.length() > 0.08:
@@ -193,7 +195,7 @@ func update_flight_mode(mode: FlightMode) -> void:
 	elif mode is FlightModeSpeed:
 		key = "HUD_MODE_SPEED"
 	elif mode is FlightModeTrack:
-		key = "HUD_MODE_POSITION"
+		key = "HUD_MODE_CINE" if mode.type == FlightMode.Type.CINE else "HUD_MODE_POSITION"
 	elif mode is FlightModeTurtle:
 		key = "HUD_MODE_TURTLE"
 	elif mode is FlightModeLaunch:

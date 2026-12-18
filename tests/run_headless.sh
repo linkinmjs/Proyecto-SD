@@ -15,7 +15,7 @@ GODOT="${GODOT_BIN:-godot}"
 WORK="${TMPDIR:-/tmp}/proyecto-sd-headless-tests"
 COPY="$WORK/project"
 SCENE="res://levels/sandbox/sandbox.tscn"
-FILTER="^==|^  |^t[0-9]|RESULTADO|SCRIPT ERROR|Parse Error|^[a-z_]+: "
+FILTER="^==|^METRICA|^  |^t[0-9]|RESULTADO|SCRIPT ERROR|Parse Error|^[a-z_]+: "
 
 if [ "$#" -eq 0 ]; then
 	echo "Uso: $0 tests/<probe>.gd [...]" >&2
@@ -68,6 +68,12 @@ if ! import_complete; then
 	exit 2
 fi
 
+render_args=()
+if [ -n "${RENDER_FPS:-}" ]; then
+	[[ "$RENDER_FPS" =~ ^[1-9][0-9]*$ ]] || { echo "RENDER_FPS debe ser un entero positivo" >&2; exit 2; }
+	render_args=(--fixed-fps "$RENDER_FPS")
+fi
+
 total=0
 for probe in "$@"; do
 	name="$(basename "$probe" .gd)"
@@ -86,7 +92,7 @@ for probe in "$@"; do
 	sed -i 's#^DebugTools=.*#&\n_Probe="*res://_probe.gd"#' "$COPY/project.godot"
 	echo "=== $name"
 	# Salida completa en $WORK/logs/<probe>.log; en pantalla solo checks, resultados y errores de script
-	"$GODOT" --headless --path "$COPY" "$SCENE" 2>&1 | tee "$WORK/logs/$name.log" | { grep -E "$FILTER" || true; }
+	"$GODOT" --headless --path "$COPY" "${render_args[@]}" "$SCENE" 2>&1 | tee "$WORK/logs/$name.log" | { grep -E "$FILTER" || true; }
 	code=${PIPESTATUS[0]}
 	total=$((total + code))
 done

@@ -18,7 +18,7 @@ signal view_changed(view: View)
 enum View {PLAYER, DRONE}
 
 ## Modo con el que se ofrece el dron al entrar. M sigue cambiándolo en vuelo.
-@export_enum("Acro", "Horizon", "Speed", "Posición") var initial_mode := 0
+@export_enum("Acro", "Horizon", "Speed", "Posición", "Cine") var initial_mode := 0
 
 ## El contorno del dron empieza a aparecer a esta distancia (m) del jugador y a la segunda
 ## se ve entero. Más cerca el dron se encuentra solo.
@@ -46,6 +46,8 @@ var alert_hud: AlertHud = null
 var inventory_hud: InventoryHud = null
 ## Durante el calentamiento el contorno se dibuja siempre, para que su shader quede listo
 var _warming_up := false
+var _visor: ColorRect
+var _visor_tween: Tween
 
 
 func _ready() -> void:
@@ -68,6 +70,15 @@ func _ready() -> void:
 		add_child(inventory_hud)
 		var _discard := drone.stowed_changed.connect(_on_drone_stowed_changed)
 		set_view(View.PLAYER)
+		# Un pulso al ajustar el visor. El control y la escucha cambian de inmediato.
+		var layer := CanvasLayer.new()
+		layer.layer = 1
+		add_child(layer)
+		_visor = ColorRect.new()
+		_visor.color = Color(UIPalette.BG, 0.0)
+		_visor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(_visor)
+		_visor.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	else:
 		_make_remote()
 
@@ -79,6 +90,9 @@ func is_local() -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	# El rig local procesa antes que el jugador y la radio. Aunque haya varios
+	# pasos de física por imagen, no diferir una pulsación hasta el próximo dibujo.
+	Input.flush_buffered_events()
 	if drone.recharge.is_running():
 		drone.tick_recharge(delta)
 		if not drone.recharge.is_running():
@@ -117,6 +131,12 @@ func toggle_view() -> void:
 func set_view(new_view: View) -> void:
 	if not is_local():
 		return
+	if _visor and new_view != view and not _warming_up and not player.dead and not SceneTransition.is_busy():
+		if _visor_tween:
+			_visor_tween.kill()
+		_visor.color.a = 0.36 * player.camera_motion
+		_visor_tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_visor_tween.tween_property(_visor, "color:a", 0.0, 0.14)
 	view = new_view
 	var on_drone := view == View.DRONE
 	# Primero se va la cámara que sale, así la que entra queda como la actual
@@ -180,11 +200,11 @@ func warm_up_view(steps: int) -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 	head.transform = original
-	_warming_up = false
 	set_view(View.DRONE)
 	for i in 4:
 		await get_tree().process_frame
 	set_view(View.PLAYER)
+	_warming_up = false
 	await get_tree().process_frame
 
 

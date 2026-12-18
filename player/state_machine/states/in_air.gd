@@ -8,9 +8,11 @@ var trick_tween: Tween = null
 # depender del tick de física; a 60 Hz equivale a los 3 ticks que tenía antes.
 const TAKEOFF_GRACE_TIME := 0.045
 var _takeoff_grace: float = 0.0
+var _brace_left := 0.0
 
 func sm_enter(msg: Dictionary) -> void:
 	player_owner.stop_rolling_sound()
+	_brace_left = 0.0
 	_takeoff_grace = TAKEOFF_GRACE_TIME if (msg.has("doJump") or msg.has("takeoff")) else 0.0
 	# Estado "limpio" al entrar
 	# (si venís de un bug o transición rara, esto evita flags pegados)
@@ -151,9 +153,6 @@ func sm_physics_process(delta: float) -> void:
 				return
 			# De costado contra un muro "wallride": el muro pasa a ser el piso
 			player_owner.try_attach_wallride()
-		if player_owner.is_on_floor():
-			# Aterrizó (piso o muro): conservar la tangencial de llegada + feedback de peso
-			player_owner.on_landed(pre_vel)
 
 	# Enganche a un riel: en física, antes de que sm_process lea el piso
 	var grind := player_owner.find_grind_candidate()
@@ -161,6 +160,9 @@ func sm_physics_process(delta: float) -> void:
 		state_machine.transition_to("Grind", grind)
 		return
 
+	if _takeoff_grace <= 0.0 and player_owner.is_on_floor():
+		player_owner.on_landed(pre_vel, _brace_left > 0.0)
+	_brace_left = maxf(0.0, _brace_left - delta)
 	if player_owner.on_board:
 		player_owner.update_skate_air_alignment(delta)
 
@@ -171,6 +173,10 @@ func sm_input(event: InputEvent) -> void:
 
 	# Evitar "re-disparo" por echo de teclado
 	if event is InputEventKey and event.echo:
+		return
+
+	if player_owner.on_board and event.is_action_pressed("crouch"):
+		_brace_left = player_owner.LANDING_WINDOW
 		return
 
 	# Coyote jump: saltar dentro de la ventana después de caer de un borde
@@ -225,7 +231,7 @@ func _try_air_trick() -> void:
 	var flip := SkateTricks.pick_flip(
 			player_owner.input_axis("left", "right"), player_owner.input_axis("down", "up"))
 
-	trick_tween = get_tree().create_tween()
+	trick_tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	trick_tween.set_trans(Tween.TRANS_LINEAR)
 	trick_tween.set_ease(Tween.EASE_IN_OUT)
 

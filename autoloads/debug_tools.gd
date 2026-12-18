@@ -20,6 +20,10 @@ const TUNABLES := {
 	"A pie": [
 		["WALK_SPEED", 0.5, 10.0, 0.1],
 		["SPRINT_SPEED", 1.0, 20.0, 0.1],
+		["FOOT_ACCEL", 5.0, 80.0, 1.0],
+		["FOOT_BRAKE", 5.0, 100.0, 1.0],
+		["FOOT_TURN_ACCEL", 5.0, 100.0, 1.0],
+		["FOOT_JUMP_BUFFER", 0.0, 0.25, 0.01],
 		["FOOT_JUMP_FORCE", 1.0, 12.0, 0.1],
 		["FOOT_FLOOR_MAX_ANGLE_DEG", 30.0, 80.0, 1.0],
 		["FOOT_SLOPE_EASY_DEG", 0.0, 60.0, 1.0],
@@ -45,6 +49,13 @@ const TUNABLES := {
 		["SKATE_MAX_SPRINT_SPEED", 2.0, 40.0, 0.5],
 		["SKATE_PUSH_ACCEL", 1.0, 60.0, 0.5],
 		["SKATE_ROLL_FRICTION", 0.0, 20.0, 0.1],
+		["SKATE_PUSH_PULSE", 0.0, 0.5, 0.01],
+		["SKATE_TURN_DEG", 40.0, 280.0, 5.0],
+		["SKATE_FAST_TURN_DEG", 20.0, 180.0, 5.0],
+		["SKATE_CARVE_ANGLE", 10.0, 85.0, 1.0],
+		["SKATE_SLIDE_SPEED", 2.0, 14.0, 0.5],
+		["SKATE_SLIDE_BRAKE", 4.0, 40.0, 0.5],
+		["DOWNHILL_TURN_FACTOR", 0.1, 1.0, 0.05],
 		["SKATE_CAP_CHANGE_RATE", 0.5, 30.0, 0.5],
 		["SKATE_DOWNHILL_MAX_SPEED", 2.0, 40.0, 0.5],
 		["COLLISION_FALL_SPEED", 1.0, 40.0, 0.5],
@@ -96,6 +107,8 @@ const TUNABLES := {
 		["WALLRIDE_REENTER_COOLDOWN", 0.0, 1.0, 0.05],
 	],
 	"Aterrizaje": [
+		["LANDING_WINDOW", 0.0, 0.4, 0.01],
+		["LANDING_HEAVY", 4.0, 16.0, 0.5],
 		["LANDING_SHAKE_PER_MS", 0.0, 1.0, 0.01],
 		["LANDING_DIP_PER_MS", 0.0, 0.1, 0.005],
 		["LANDING_DIP_MAX", 0.0, 0.6, 0.01],
@@ -126,8 +139,11 @@ const TUNABLES := {
 		["GRIND_BALANCE_START_OFFSET", 0.0, 0.9, 0.05],
 		["GRIND_BALANCE_TILT_DEG", 0.0, 45.0, 1.0],
 	],
-	# La sensibilidad del mouse está en Opciones > Juego
+	# La sensibilidad del mouse y la intensidad global están en Opciones > Juego
 	"Cámara": [
+		["CAMERA_SPEED_FOV", 0.0, 24.0, 0.5],
+		["CAMERA_CARVE_DEG", 0.0, 8.0, 0.25],
+		["CAMERA_STEP_HEIGHT", 0.0, 0.04, 0.001],
 		["CAMERA_SURFACE_FOLLOW", 0.0, 1.0, 0.05],
 		["CAMERA_TILT_SMOOTH", 1.0, 30.0, 0.5],
 	],

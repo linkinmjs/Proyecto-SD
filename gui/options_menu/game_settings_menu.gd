@@ -11,6 +11,8 @@ const LANGUAGE_NAMES: Array[String] = ["Español", "English"]
 @onready var sky_options := %SkyOptions as OptionButton
 @onready var mouse_slider := %MouseSlider as HSlider
 @onready var mouse_value := %MouseValue as Label
+@onready var motion_slider := %MotionSlider as HSlider
+@onready var motion_value := %MotionValue as Label
 
 
 func _ready() -> void:
@@ -44,6 +46,10 @@ func _ready() -> void:
 	_update_mouse_value()
 	_discard = mouse_slider.value_changed.connect(_on_mouse_sensitivity_changed)
 
+	motion_slider.value = 100.0 * GameSettings.get_camera_motion()
+	motion_value.text = "%d%%" % roundi(motion_slider.value)
+	_discard = motion_slider.value_changed.connect(_on_motion_changed)
+
 	bind_back_button(button_back)
 
 
@@ -63,6 +69,11 @@ func _on_sky_selected(idx: int) -> void:
 func _on_mouse_sensitivity_changed(value: float) -> void:
 	_update_mouse_value()
 	GameSettings.set_mouse_sensitivity(value)
+
+
+func _on_motion_changed(value: float) -> void:
+	motion_value.text = "%d%%" % roundi(value)
+	GameSettings.set_camera_motion(value / 100.0)
 
 
 func _update_mouse_value() -> void:

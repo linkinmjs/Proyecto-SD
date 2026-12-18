@@ -261,9 +261,8 @@ stream = ExtResource("11_i1nod")
 panning_strength = 0.0
 bus = &"Skate"
 
-[node name="PlayerStateMachine" parent="." unique_id=1529005435 node_paths=PackedStringArray("player", "camera_3d", "label_state") instance=ExtResource("12_jevs6")]
+[node name="PlayerStateMachine" parent="." unique_id=1529005435 node_paths=PackedStringArray("player", "label_state") instance=ExtResource("12_jevs6")]
 player = NodePath("..")
-camera_3d = NodePath("../Tilt/Head/Camera3D")
 label_state = NodePath("../CanvasLayer/Debug/VBoxContainer/StateLabel")
 
 [node name="TrickFeed" type="Node" parent="."]

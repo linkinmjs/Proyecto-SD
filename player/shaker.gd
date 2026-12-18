@@ -7,30 +7,37 @@ extends Node3D
 var current_intensity: float = 0.0
 var shake_time_duration: float = 0.8
 var shake_time_left: float = 0.0
-var intensity_tween: Tween
 var time_since_ready: float = 0.0
 @export var frequency: float = 10.0
 
+func reset() -> void:
+	shake_time_left = 0.0
+	current_intensity = 0.0
+	camera.h_offset = 0.0
+	camera.v_offset = 0.0
+
+
 func _process(delta: float) -> void:
 	time_since_ready += delta
-	var noise_value_x = noise.get_noise_1d(time_since_ready * frequency)
-	var noise_value_y = noise.get_noise_1d(time_since_ready * frequency)
-	shake_time_left = move_toward(shake_time_left,0.0,delta)
-	
-	if shake_time_left > 0.0:
-		camera.h_offset = current_intensity * noise_value_x
-		camera.v_offset = current_intensity * noise_value_y
-	else:
-		camera.h_offset = 0.0
-		camera.v_offset = 0.0
-		
+	if shake_time_left <= 0.0:
+		return
+	shake_time_left = maxf(0.0, shake_time_left - delta)
+	var strength := _envelope()
+	var t := time_since_ready * frequency * 4.0
+	camera.h_offset = strength * noise.get_noise_1d(t) * 0.55
+	camera.v_offset = strength * noise.get_noise_1d(t + 91.0)
+
+
+func _envelope() -> float:
+	return current_intensity * pow(shake_time_left / shake_time_duration, 2.0)
+
 
 func shake(duration: float, shake_intensity: float = intensity) -> void:
+	# Al cargar un ollie se solicita en cada tick. No acumular amplitud ni crear
+	# decenas de tweens que se cancelan entre sí.
+	var peak := minf(shake_intensity * 0.04, max_intensity)
+	if duration <= 0.0 or peak <= _envelope():
+		return
+	shake_time_duration = duration
 	shake_time_left = duration
-	current_intensity += shake_intensity * 0.1
-	current_intensity = min(current_intensity, max_intensity)
-	
-	if intensity_tween and intensity_tween.is_valid():
-		intensity_tween.kill()
-	intensity_tween = create_tween()
-	intensity_tween.tween_property(self, "current_intensity", 0.0, duration)
+	current_intensity = peak

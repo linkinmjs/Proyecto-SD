@@ -5,16 +5,12 @@ var _params := SkateGroundPhysics.Params.new()
 
 func sm_enter(_msg: Dictionary) -> void:
 	player_owner.is_crouching = true
-	# Bajamos la cámara
-	state_machine.camera_3d.position.y = -0.4
 	# Activamos la geometría de agachado
 	player_owner.toggle_crouch_geometry(true)
 	player_owner.head_check.force_shapecast_update()
 
 func sm_exit() -> void:
 	player_owner.is_crouching = false
-	# Restauramos la cámara
-	state_machine.camera_3d.position.y = 0.0
 	# Restauramos la geometría de pie
 	player_owner.toggle_crouch_geometry(false)
 
@@ -31,19 +27,7 @@ func sm_physics_process(delta: float) -> void:
 	if player_owner.on_board:
 		_process_skate_physics(delta)
 	else:
-		_process_foot_physics(delta)
-		player_owner.move_on_foot()
-
-
-func _process_foot_physics(delta: float) -> void:
-	# Movimiento lento y controlado (tu lógica original)
-	# Usamos un factor bajo (0.4) de WALK_SPEED
-	var speed := player_owner.WALK_SPEED * 0.4 * player_owner.foot_speed_factor()
-	var target_x := speed * player_owner.input_direction.x
-	var target_z := speed * player_owner.input_direction.z
-
-	player_owner.velocity.x = lerp(player_owner.velocity.x, target_x, player_owner.foot_friction(delta))
-	player_owner.velocity.z = lerp(player_owner.velocity.z, target_z, player_owner.foot_friction(delta))
+		player_owner.walk_step(player_owner.WALK_SPEED * 0.4, delta)
 
 
 func _process_skate_physics(delta: float) -> void:
@@ -56,8 +40,7 @@ func _process_skate_physics(delta: float) -> void:
 	_params.friction = player_owner.SKATE_ROLL_FRICTION
 	_params.friction_always = true
 	_params.slope_friction = player_owner.SKATE_CROUCH_SLOPE_FRICTION
-	_params.lateral_factor = player_owner.DOWNHILL_LATERAL_FACTOR
-	_params.lateral_accel = player_owner.DOWNHILL_LATERAL_ACCEL
+	_params.turn_factor = player_owner.DOWNHILL_TURN_FACTOR
 	_params.slope_gravity = player_owner.SKATE_CROUCH_SLOPE_GRAVITY
 	_params.uphill_scale = 0.0
 
@@ -65,11 +48,9 @@ func _process_skate_physics(delta: float) -> void:
 	if fall["fell"]:
 		state_machine.transition_to("Fallen", {"knockback": fall["knockback"]})
 
-func sm_input(_event: InputEvent) -> void:
-	if player_owner.action_just_pressed("mount"):
-		player_owner.on_board = false
-		player_owner.skate_pivot.visible = false
-		return
+func sm_input(event: InputEvent) -> void:
+	if event.is_action_pressed("mount") and player_owner.on_board:
+		player_owner.step_off_board()
 
 
 func _return_to_prev_state() -> void:

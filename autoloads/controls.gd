@@ -292,6 +292,7 @@ func create_action_list() -> void:
 			["mode_angle", "CTRL_ACTION_MODE_ANGLE"],
 			["mode_speed", "CTRL_ACTION_MODE_SPEED"],
 			["mode_position", "CTRL_ACTION_MODE_POSITION"],
+			["mode_cine", "CTRL_ACTION_MODE_CINE"],
 			["mode_turtle", "CTRL_ACTION_MODE_TURTLE"],
 			["mode_launch", "CTRL_ACTION_MODE_LAUNCH"],
 			["altitude_hold", "CTRL_ACTION_ALTITUDE_HOLD"]]
