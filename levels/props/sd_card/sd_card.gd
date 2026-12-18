@@ -59,7 +59,7 @@ func _build() -> void:
 	material.albedo_color = UIPalette.ACCENT
 	material.emission_enabled = true
 	material.emission = UIPalette.ACCENT
-	material.emission_energy_multiplier = 0.8
+	material.emission_energy_multiplier = 65.0
 	body.material = material
 	_look.add_child(body)
 	if Engine.is_editor_hint():
@@ -67,7 +67,8 @@ func _build() -> void:
 	var light := OmniLight3D.new()
 	light.light_color = UIPalette.ACCENT
 	light.omni_range = 3.0
-	light.light_energy = 0.8
+	light.light_intensity_lumens = 3800.0
+	light.light_energy = 6.0
 	_look.add_child(light)
 
 	var shape := CollisionShape3D.new()

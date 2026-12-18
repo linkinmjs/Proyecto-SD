@@ -55,7 +55,9 @@ func _process(_delta: float) -> void:
 	_time.modulate = HURRY_COLOR if _mission.time_left <= HURRY_SECONDS else Color.WHITE
 	_cards.custom_minimum_size = Vector2(_mission.total * (CARD_SIZE.x + 6.0) - 6.0, CARD_SIZE.y)
 	_cards.queue_redraw()
-	if _mission.extracting > 0.0:
+	if not _mission.show_objective_text:
+		_message.text = ""
+	elif _mission.extracting > 0.0:
 		_message.text = tr("MISSION_EXTRACTING") % roundi(_mission.extracting * 100.0)
 	elif _mission.count() >= _mission.total and _mission.total > 0:
 		_message.text = tr("MISSION_GO_EXTRACT")
@@ -65,6 +67,11 @@ func _process(_delta: float) -> void:
 
 ## Una tarjetita por memoria, llena si ya la consiguió.
 func _draw_cards() -> void:
+	if not _mission.show_objective_text and _mission.extracting > 0.0:
+		var bar := Rect2(0, CARD_SIZE.y + 6, _cards.size.x, 4)
+		_cards.draw_rect(bar, Color(0, 0, 0, 0.5))
+		bar.size.x *= _mission.extracting
+		_cards.draw_rect(bar, UIPalette.ACCENT)
 	for i in _mission.total:
 		var at := Vector2(i * (CARD_SIZE.x + 6.0), 0.0)
 		var shape := PackedVector2Array([at + Vector2(5, 0), at + Vector2(CARD_SIZE.x, 0), at + CARD_SIZE,

@@ -83,6 +83,7 @@ func _start_mission() -> void:
 	if mission == null:
 		return
 	var _discard := mission.extracted.connect(_on_extracted)
+	local_rig.alert_hud.show_scan_text = mission.show_objective_text
 	add_child(MissionHud.new(mission))
 	mission.begin(self, local_rig.player)
 
