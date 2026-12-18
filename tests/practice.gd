@@ -44,6 +44,7 @@ func _ready() -> void:
 					"dron en la base y desarmado")
 			_rings(lane)
 	await _columns()
+	await _street()
 	await _board()
 	await _flight()
 	await key(KEY_0)
@@ -102,6 +103,34 @@ func _columns() -> void:
 	check(not panel.clean and panel.index == 0 and rig.player.global_position.y > 2.0, "un salto fallido vuelve a la plataforma")
 	await key(KEY_2)
 	check(panel.clean and panel.index == 0 and not panel.best.has(1), "sin arrastrar intentos entre pistas")
+
+
+func _street() -> void:
+	await key(KEY_4)
+	# A velocidad de crucero alcanza un ollie corto en la valla. Al riel
+	# se llega cargando un poco más para engancharlo en la bajada.
+	var distances := [6.8, 8.25, 18.8, 21.5, 47.5, 57.0, 65.5]
+	var keys := [KEY_SPACE, KEY_SPACE, KEY_SPACE, KEY_SPACE, KEY_CTRL, KEY_CTRL]
+	var step := 0
+	Input.action_press("up")
+	for i in 11 * Engine.physics_ticks_per_second:
+		await get_tree().physics_frame
+		if panel.complete or not rig.player.on_board:
+			break
+		if step >= distances.size() or -panel._previous.z < distances[step]:
+			continue
+		if step < keys.size():
+			var event := InputEventKey.new()
+			event.physical_keycode = keys[step]
+			event.pressed = step % 2 == 0
+			Input.parse_input_event(event)
+		else:
+			Input.action_release("up")
+			Input.action_press("down")
+		step += 1
+	Input.action_release("up")
+	Input.action_release("down")
+	check(panel.complete and panel.clean and panel.best.has(3), "ollie, grind, barra baja y frenada en una sola pasada")
 
 
 func _board() -> void:

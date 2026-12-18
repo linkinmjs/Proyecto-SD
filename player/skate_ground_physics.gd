@@ -40,6 +40,7 @@ const CREST_HOLD := 1.5
 ## Distancia desde el centro de la tabla hasta las ruedas delanteras.
 const FRONT_AXLE := 0.36
 const DECK_TOLERANCE := 0.105
+const DOWNHILL_MARGIN := 0.0035
 ## En cuánto tiempo (s) se promedia lo que gira el piso, para que cada cara no cuente como un golpe
 const CREST_SMOOTHING := 0.1
 
@@ -250,7 +251,13 @@ func step(delta: float, p: Params) -> Dictionary:
 		pl.apply_floor_snap()
 
 	var pre_vel := pl.velocity
+	# Sobre una bajada lisa ya seguimos la tangente. Un margen de 2 cm
+	# amplifica el ajuste vertical del snap cuando la pendiente es empinada.
+	var margin := pl.safe_margin
+	if on_floor and plain > 0.99 and pre_vel.y < 0.0:
+		pl.safe_margin = lerpf(margin, minf(margin, DOWNHILL_MARGIN), smoothstep(0.0, 1.0, -pre_vel.y))
 	pl.move_and_slide()
+	pl.safe_margin = margin
 	if on_floor and not lip_release and plain > 0.5:
 		_hold_crest(n, delta)
 

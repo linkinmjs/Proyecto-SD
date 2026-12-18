@@ -500,6 +500,10 @@ func _detect_marked_contact() -> Dictionary:
 		elif col.get_normal().dot(Vector3.UP) > 0.7071:
 			contact["ground_plain"] = true
 	if is_on_floor() and not (contact["vert"] or contact["wallride"]):
+		# Al entrar cerca de la coronación el centro de la cápsula puede estar
+		# por encima del muro aunque las ruedas sigan apoyadas en la cara.
+		var capsule := collision_shape.shape as CapsuleShape3D
+		vert_probe.position.y = capsule.radius if wallride_active else collision_shape.position.y
 		vert_probe.target_position = -surface_normal_smoothed * VERT_PROBE_LENGTH
 		vert_probe.force_raycast_update()
 		if vert_probe.is_colliding():
