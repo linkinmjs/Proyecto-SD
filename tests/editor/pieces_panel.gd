@@ -348,6 +348,15 @@ func _create() -> void:
 		check(piece != block and String((piece.get_script() as Script).get_global_name()) == kind[1], "%s" % kind[0])
 		check(holder.size == view_size, "sin cambiar el tamaño de la vista 3D")
 		await undo_once()
+	for recipe: Array in PiecesPanel.URBAN + PiecesPanel.PRESETS:
+		await pick(recipe[0])
+		await click(at)
+		var added := last()
+		check(added != block and added.scene_file_path == recipe[1], "catálogo, %s" % recipe[0])
+		if added is UrbanAsset:
+			check(shown_measures() == ["Ancho", "Alto", "Largo"], "se edita desde el panel")
+		await undo_once()
+		check(last() == block, "se deshace sin dejar hijos")
 	await pick("Bloque")
 	await click(at + Vector3(0, 0, 0), true)
 	await click(at, true)
@@ -774,7 +783,7 @@ func _goals() -> void:
 		"Memoria SD": Vector3(-8, 0, -11), "Escombros SD": Vector3(-4, 0, -11), "Cuerpo": Vector3(0, 0, -11),
 		"Blanco": Vector3(4, 0, -11), "Compuerta": Vector3(8, 0, -11),
 		"Cámara": Vector3(-8, 0, -17), "Dron bomba": Vector3(-4, 0, -17), "Dron bebé": Vector3(0, 0, -17),
-		"Salida": Vector3(4, 0, -19), "Francotirador": Vector3(0, 0, -27),
+		"Civil": Vector3(8, 0, -16), "Salida": Vector3(4, 0, -19), "Francotirador": Vector3(0, 0, -27),
 	}
 	var floating := []
 	for kind: Array in kinds:

@@ -21,6 +21,18 @@ const PIECES: Array[Array] = [
 	["Anillo", "res://levels/blocks/ring.tscn", "Una pared redonda con un hueco redondo"],
 	["Puente", "res://levels/blocks/arch.tscn", "Un arco que se cruza por arriba o por abajo"],
 ]
+## Recetas de Urban Asset Factory. Las mismas escenas se pueden instanciar a mano.
+const URBAN: Array[Array] = [
+	["Vivienda", "res://levels/urban/housing.tscn", "Edificio con locales, ventanas y medianeras. Cambiá Variation y Destruction para variar el derrumbe."],
+	["Casco viejo", "res://levels/urban/quarter.tscn", "Portones, celosías, azoteas y plantas con la fachada arrancada. Ajustá Destruction y Variation."],
+	["Pasaje", "res://levels/urban/passage.tscn", "Deja libre un paso a nivel del piso. Opening controla la luz libre."],
+	["Ventana", "res://levels/urban/screen.tscn", "Muro con abertura para el dron. Ajustá Opening para encuadrar el vuelo."],
+	["Parada", "res://levels/urban/shelter.tscn", "Marquesina, banco y panel para cubrirse."],
+	["Banco", "res://levels/urban/ledge.tscn", "Canto delantero con grind. También sirve de barrera."],
+	["Subida", "res://levels/urban/bank.tscn", "Acceso desde +Z. Se puede activar el grind en el labio."],
+	["Farol", "res://levels/urban/light.tscn", "Luminaria con color configurable."],
+	["Arco", "res://levels/urban/goal.tscn", "De cancha. Pasá por debajo con la tabla o el dron."],
+]
 ## Lo que se le puede sacar a una pieza: [nombre, escena de la forma, ayuda]
 const HOLES: Array[Array] = [
 	["Hueco", "res://levels/blocks/block.tscn", "Puerta, ventana o paso para el dron. En el piso, un pozo"],
@@ -43,6 +55,7 @@ const GOALS: Array[Array] = [
 	["Salida", "res://levels/blocks/extraction.tscn", "Por dónde se extrae: quedarse adentro con al menos una memoria"],
 	["Escombros SD", "res://levels/props/search_spot/rubble_spot.tscn", "Se revisan orbitándolos con el dron. `has_card`: si esconden una memoria"],
 	["Cuerpo", "res://levels/props/search_spot/body_spot.tscn", "Se revisa orbitándolo con el dron, como los escombros"],
+	["Civil", "res://levels/props/civilian/civilian.tscn", "Cuerpo con rostro censurado. Sólo ambientación, sin memoria ni colisión."],
 	["Blanco", "res://levels/props/stone_switch/stone_switch.tscn", "Se acciona de una pedrada. En `opens` va lo que abre"],
 	["Compuerta", "res://levels/blocks/gate.tscn", "Un bloque que se hunde cuando un Blanco la acciona"],
 ]
@@ -52,6 +65,12 @@ const DANGERS: Array[Array] = [
 	["Cámara", "res://enemies/security_camera.tscn", "Si ve al jugador, manda un dron bomba desde su nodo DroneSpawn"],
 	["Dron bomba", "res://enemies/bomb_drone.tscn", "Vigila quieto y persigue al que ve"],
 	["Dron bebé", "res://enemies/lure_drone.tscn", "Llora para atraer y explota si se le acercan"],
+]
+const PRESETS: Array[Array] = [
+	["Ronda", "res://enemies/presets/patrol.tscn", "Vigila un circuito de puntos locales de Patrol."],
+	["Vigía", "res://enemies/presets/watch.tscn", "Cámara fija. Manda un perseguidor con la configuración de Ronda."],
+	["Señuelo", "res://enemies/presets/decoy.tscn", "Trampa menos sensible. Cambiá la grabación o dejala vacía."],
+	["Cruce", "res://enemies/presets/crossing.tscn", "Da prioridad al dron. Se puede distraer desde una posición segura."],
 ]
 const COLORS: Dictionary[Surface.Type, Color] = {
 	Surface.Type.PLAIN: Color("#C2C2C2"),
@@ -118,6 +137,11 @@ func _ready() -> void:
 	_step.suffix = "m"
 	_add_row(column, "Grilla", _step).tooltip_text = "A qué se ajusta una pieza nueva"
 
+	_add_title(column, "Ciudad")
+	var urban := _add_grid(column)
+	for piece in URBAN:
+		_add_tool(urban, piece[0], Tool.ADD, piece[1], piece[2])
+
 	_add_title(column, "Abrir")
 	var holes := _add_grid(column)
 	for hole in HOLES:
@@ -142,6 +166,11 @@ func _ready() -> void:
 	var dangers := _add_grid(column)
 	for danger in DANGERS:
 		_add_tool(dangers, danger[0], Tool.ADD, danger[1], danger[2])
+
+	_add_title(column, "Variantes")
+	var presets := _add_grid(column)
+	for preset in PRESETS:
+		_add_tool(presets, preset[0], Tool.ADD, preset[1], preset[2])
 
 	_add_title(column, "Marcar")
 	var marks := _add_grid(column)
