@@ -60,7 +60,8 @@ func _process(_delta: float) -> void:
 	elif _mission.extracting > 0.0:
 		_message.text = tr("MISSION_EXTRACTING") % roundi(_mission.extracting * 100.0)
 	elif _mission.count() >= _mission.total and _mission.total > 0:
-		_message.text = tr("MISSION_GO_EXTRACT")
+		var missing := _mission.needs_photo and not _mission.roll.has_evidence()
+		_message.text = tr("PHOTO_MISSING" if missing else "MISSION_GO_EXTRACT")
 	else:
 		_message.text = ""
 

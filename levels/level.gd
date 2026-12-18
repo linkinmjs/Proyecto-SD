@@ -30,6 +30,7 @@ const PARTIAL_SECONDS := 2.2
 var local_rig: PilotRig = null
 ## La partida, si este nivel la tiene
 var mission: Mission = null
+var field_camera: FieldCamera
 
 var _pause_menu: PauseMenu = null
 var _menu_layer: CanvasLayer = null
@@ -86,6 +87,8 @@ func _start_mission() -> void:
 	local_rig.alert_hud.show_scan_text = mission.show_objective_text
 	add_child(MissionHud.new(mission))
 	mission.begin(self, local_rig.player)
+	field_camera = FieldCamera.new(local_rig, mission)
+	add_child(field_camera)
 
 
 ## La muerte no se muestra: la señal se corta. Con partida se empieza todo de nuevo; sin partida
@@ -113,7 +116,7 @@ func _on_extracted(complete: bool) -> void:
 	if complete:
 		_finish()
 		return
-	local_rig.alert_hud.show_notice(&"MISSION_PARTIAL")
+	local_rig.alert_hud.show_notice(&"PHOTO_SAVE_FAILED" if mission.roll.failed else &"MISSION_PARTIAL")
 	await get_tree().create_timer(PARTIAL_SECONDS, false).timeout
 	if is_inside_tree():
 		_reload()
@@ -124,7 +127,12 @@ func _finish() -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	var next := LevelCatalog.next_chapter(scene_file_path)
 	var action := "MISSION_REPLAY" if next.is_empty() else "MISSION_NEXT"
-	if not await UI.confirm("MISSION_COMPLETE", action, "MENU_RETURN_TO_MAIN"):
+	var result := "MISSION_COMPLETE"
+	if mission.roll.failed:
+		result = "PHOTO_SAVE_FAILED"
+	elif mission.roll.saved > 0:
+		result = "PHOTO_SAVED"
+	if not await UI.confirm(result, action, "MENU_RETURN_TO_MAIN"):
 		_on_return_to_menu()
 		return
 	get_tree().paused = false

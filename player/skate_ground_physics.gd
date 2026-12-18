@@ -46,6 +46,7 @@ const CREST_SMOOTHING := 0.1
 
 # Valores con signo (-1 izquierda, +1 derecha) para animar la tabla y la vista.
 var lean := 0.0
+var _edge := 0.0
 var slide := 0.0
 var sliding := false
 var push_weight := 0.0
@@ -76,6 +77,7 @@ static func unflatten(v: Vector3, up: Vector3, n: Vector3, max_speed: float) -> 
 
 
 func reset_steering() -> void:
+	_edge = 0.0
 	lean = 0.0
 	slide = 0.0
 	sliding = false
@@ -96,6 +98,14 @@ func _steer(v: Vector3, n: Vector3, fwd: Vector3, steer: float, throttle: float,
 			and speed >= (1.5 if sliding else player.SKATE_SLIDE_SPEED)
 	var side := steer if sliding else 0.0
 	slide = lerpf(slide, side, 1.0 - exp(-16.0 * dt))
+	# El giro cambia de canto más despacio al ganar velocidad.
+	# Frenar o enderezar sigue dando control inmediato.
+	var settle := lerpf(44.0, 17.0, fast)
+	if is_zero_approx(steer) or sliding:
+		_edge = steer
+	else:
+		_edge = lerpf(_edge, steer, 1.0 - exp(-settle * dt))
+	steer = _edge
 	var limit := rate * dt
 	var turn := 0.0
 	if speed > 0.1:

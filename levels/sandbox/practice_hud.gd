@@ -33,7 +33,9 @@ func _draw() -> void:
 	var track := p.current
 	var c := track.tint if track else UIPalette.ACCENT
 	var wide := 431.0
-	var box_height := 369.0 if p.menu_open else (169.0 if track else 44.0)
+	var box_height := 439.0 if p.menu_open else (202.0 if track else 44.0)
+	if track and not p.menu_open and p.review.telemetry:
+		box_height += 66.0
 	_face.draw_rect(Rect2(54, 144, wide, box_height), INK)
 	_face.draw_rect(Rect2(54, 144, 4, box_height), c)
 	if p.menu_open:
@@ -44,10 +46,11 @@ func _draw() -> void:
 			var y := 220 + i * 35
 			if item == track:
 				_face.draw_rect(Rect2(61, y - 25, wide - 15, 33), Color(c, 0.16))
-			_text(MONO, 79, y, "%d" % (i + 1), 19, item.tint)
+			var code := "F4" if item.layout == PracticeTrack.Layout.STEALTH else str(i + 1)
+			_text(MONO, 79, y, code, 19, item.tint)
 			_text(REGULAR, 119, y, tr(item.key()), 21, UIPalette.TEXT, 246)
 			_text(MONO, 369, y, _best(i), 16, UIPalette.TEXT_2)
-		_text(MONO, 79, 498, "0   " + tr("PRACTICE_FREE"), 17, UIPalette.TEXT_2)
+		_text(MONO, 79, 568, "0   " + tr("PRACTICE_FREE"), 17, UIPalette.TEXT_2)
 	elif not track:
 		_text(MONO, 76, 173, "F3   /   " + tr("PRACTICE_TITLE"), 17, c)
 	else:
@@ -60,10 +63,19 @@ func _draw() -> void:
 		var record := tr("PRACTICE_BEST") + "  " + _best(track.layout)
 		if not p.clean:
 			record = tr("PRACTICE_RETRY")
-		elif not track.skate and not track.flight and not p.complete:
+		elif not p.review.ghost_enabled and not p.complete and p.best.has(track.layout):
+			record = tr("REVIEW_OFF")
+		elif track.layout <= PracticeTrack.Layout.PRECISION and not p.complete:
 			record = tr("PRACTICE_JUMP") % p.air_distance
 		_text(MONO, 76, 256, "%06.2f s    %s" % [p.elapsed, record], 18, UIPalette.TEXT)
 		_text(MONO, 76, 294, tr("PRACTICE_KEYS"), 16, UIPalette.TEXT_2)
+		var rev := p.review
+		var keys := "REVIEW_SHORT" if p.complete and rev._full else "REVIEW_KEYS"
+		_text(MONO, 76, 326, tr(keys), 16, c)
+		if rev.telemetry:
+			var live := "%4.1f m/s   h %4.1f m   %5.1f m" % [rev.speed, rev.height, rev.distance]
+			_text(MONO, 76, 358, live, 18, UIPalette.TEXT)
+			_text(MONO, 76, 389, tr("REVIEW_PEAK") % [rev.peak_speed, rev.peak], 17, UIPalette.TEXT_2)
 		if not p.complete:
 			_pointer(track.to_global(track.gates[p.index].frame.origin))
 
@@ -77,14 +89,16 @@ func _instruction() -> String:
 	if p.complete:
 		return tr("PRACTICE_DONE")
 	var gate := p.current.gates[p.index]
-	if p.current.flight:
+	if p.in_flight():
 		if p.rig.drone.stowed:
 			return tr("PRACTICE_LOST")
 		if p.rig.view == PilotRig.View.PLAYER:
 			return tr("PRACTICE_FPV")
 		if not p.rig.drone.is_flying():
 			return tr("PRACTICE_ARM")
-	if p.current.skate and not p.rig.player.on_board:
+		if p.current.layout == PracticeTrack.Layout.RELAY and gate.kind == CourseGate.Kind.RING:
+			return tr("PRACTICE_RELAY_AIR")
+	if p.current.skate and not p.in_flight() and not p.rig.player.on_board:
 		return tr("PRACTICE_MOUNT")
 	if gate.kind == CourseGate.Kind.LAND:
 		return tr("PRACTICE_DISTANCE") % gate.caption

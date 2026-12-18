@@ -246,6 +246,7 @@ var grind_cooldown: float = 0.0
 signal grind_started(rail: GrindRail)
 signal grind_ended
 ## Saltó (a pie, en skate o desde un riel)
+signal landed(impact: float, perfect: bool)
 signal jumped
 ## La tabla completó el giro de un truco de aire
 signal flip_finished(flip: SkateTricks.Flip)
@@ -395,7 +396,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 		# Pitch en cámara
 		camera.rotate_x(deg_to_rad(-event.relative.y * MOUSE_SENSITIVITY))
-		camera.rotation.x = clamp(camera.rotation.x, deg_to_rad(-60), deg_to_rad(60))
+		camera.rotation.x = clampf(camera.rotation.x, deg_to_rad(-76.0), deg_to_rad(68.0))
 
 
 func _process(_delta: float) -> void:

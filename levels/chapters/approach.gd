@@ -43,6 +43,7 @@ func _ready() -> void:
 	mission.card_collected.connect(_on_card)
 	if chapter == 3:
 		($Blocks/Escombros as SearchSpot).searched.connect(_on_searched)
+		add_child(SchoolAtmosphere.new())
 
 
 func _process(delta: float) -> void:
@@ -62,6 +63,10 @@ func _process(delta: float) -> void:
 
 
 func _objective(distance: float) -> String:
+	if chapter == 3 and not mission.roll.has_evidence():
+		return _photo_hint()
+	if chapter == 3 and mission.count() > 0 and local_rig.player.threats.worst() != null:
+		return "SCHOOL_HIDE"
 	if mission.count() > 0:
 		return "CHAPTER_RETURN"
 	match chapter:
@@ -84,6 +89,18 @@ func _objective(distance: float) -> String:
 	if local_rig.drone.global_position.y < 1.4:
 		return "SCHOOL_CLIMB"
 	return "SCHOOL_ORBIT"
+
+
+func _photo_hint() -> String:
+	if local_rig.drone.stowed:
+		return "CHAPTER_STOWED"
+	if local_rig.view == PilotRig.View.PLAYER:
+		return "SCHOOL_ENTER"
+	if not local_rig.drone.is_flying():
+		return "SCHOOL_ARM"
+	if local_rig.drone.global_position.y < 1.4:
+		return "SCHOOL_CLIMB"
+	return "SCHOOL_SHUTTER" if not field_camera.subject.is_empty() else "SCHOOL_FRAME"
 
 
 func _on_card(_id: String) -> void:

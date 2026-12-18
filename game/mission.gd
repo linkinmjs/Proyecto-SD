@@ -24,6 +24,9 @@ const CARDS := &"sd_card_source"
 
 ## Desactivar para mostrar la búsqueda y la extracción sólo con señales visuales.
 @export var show_objective_text := true
+@export var needs_photo := false
+
+var roll := PhotoRoll.new()
 
 ## Las que están a salvo de salidas anteriores, por nivel (ruta de su escena). Sobrevive a volver a
 ## cargar el nivel, pero no a cerrar el juego.
@@ -91,6 +94,7 @@ func collect(id: String) -> void:
 
 ## El jugador murió: se pierde todo.
 func fail() -> void:
+	roll.pending.clear()
 	running = false
 	forget(_level_key)
 
@@ -104,7 +108,7 @@ func _physics_process(delta: float) -> void:
 	if time_left <= 0.0 and _player.kill(&"time"):
 		return
 	var zone := _zone_here()
-	if zone == null or carried.is_empty():
+	if zone == null or carried.is_empty() or (needs_photo and not roll.has_evidence()):
 		extracting = 0.0
 		return
 	extracting = minf(extracting + delta / maxf(zone.seconds, 0.01), 1.0)
@@ -122,6 +126,7 @@ func _zone_here() -> ExtractionZone:
 
 func _extract() -> void:
 	running = false
+	roll.save(_level_key.get_file().get_basename())
 	var safe := secured()
 	safe.append_array(carried)
 	carried.clear()

@@ -41,7 +41,10 @@ func _ready() -> void:
 	await _view()
 	print("RESULTADO movimiento: %d fallas" % fails)
 	get_tree().unload_current_scene()
-	await seconds(0.5)
+	# El mezclador necesita tiempo real para retirar las voces con --fixed-fps.
+	for frame in 30:
+		OS.delay_msec(10)
+		await get_tree().process_frame
 	get_tree().quit(fails)
 
 
@@ -162,10 +165,16 @@ func _view() -> void:
 	var menu := preload("res://gui/options_menu/game_settings_menu.tscn").instantiate()
 	add_child(menu)
 	var slider := menu.get_node("%MotionSlider") as HSlider
+	var vibration := menu.get_node("%RumbleSlider") as HSlider
+	var gain := vibration.value
+	vibration.value = 0.0
 	var before := slider.value
 	slider.value = 0.0
 	GameSettings.game_config["camera_motion"] = 1.0
+	GameSettings.game_config["rumble"] = 1.0
 	GameSettings.load_game_settings()
+	check(is_zero_approx(GameSettings.get_rumble()), "se puede desactivar la vibración")
+	vibration.value = gain
 	check(GameSettings.get_camera_motion() == 0.0 and player.camera_motion == 0.0,
 			"la opción de cámara se aplica y se recupera del archivo")
 	act("up", true)

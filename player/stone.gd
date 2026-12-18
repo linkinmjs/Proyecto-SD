@@ -45,5 +45,6 @@ func _on_body_entered(body: Node) -> void:
 	if _spent:
 		return
 	_spent = true
+	get_tree().call_group(&"sound_watch", &"hear_stone", global_position)
 	if body.has_method(&"hit_by_stone"):
 		body.call(&"hit_by_stone")

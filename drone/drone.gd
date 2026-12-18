@@ -3,6 +3,7 @@ extends RigidBody3D
 
 
 ## Emitted when the drone leaves the world (true: put away or lost) or comes back to it (false)
+signal impacted(severity: float)
 signal stowed_changed(stowed: bool)
 ## Something the pilot should read on screen (a translation key)
 signal notice(key: StringName)
@@ -127,6 +128,7 @@ func _physics_process(delta: float) -> void:
 	_impact_cooldown = maxf(0.0, _impact_cooldown - delta)
 	if _pending_impact > safe_speed and _impact_cooldown <= 0.0:
 		var severity := clampf((_pending_impact - safe_speed) / 14.0, 0.0, 1.0)
+		impacted.emit(severity)
 		health = maxf(0.0, health - max_impact_damage * lerpf(0.06, 1.0, severity))
 		_impact_cooldown = IMPACT_INTERVAL
 		_repair_wait = repair_delay

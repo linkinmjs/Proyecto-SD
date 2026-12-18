@@ -103,6 +103,14 @@ func _radio(rig: PilotRig) -> void:
 		await seconds(0.1)
 		fc._on_arm_input()
 		await seconds(0.2)
+		_key(KEY_S, false)
+		_key(KEY_W, true)
+		await seconds(0.05)
+		check(fc.input.power > 0.0 and fc.input.power < 0.8, "en Acro una pulsación breve no satura los motores")
+		_key(KEY_W, false)
+		_key(KEY_S, true)
+		await seconds(0.15)
+		check(is_zero_approx(fc.input.power), "baja al mínimo sin arrastrar aceleración")
 		rig.set_view(PilotRig.View.PLAYER)
 		_key(KEY_S, false)
 		var left := drone.global_position.y
@@ -239,5 +247,8 @@ func _ready() -> void:
 	await seconds(1.0)
 	print("RESULTADO flight_envelope: %d fallas" % fails)
 	get_tree().unload_current_scene()
-	await seconds(0.5)
+	# El mezclador necesita tiempo real para retirar las voces con --fixed-fps.
+	for frame in 30:
+		OS.delay_msec(10)
+		await get_tree().process_frame
 	get_tree().quit(fails)

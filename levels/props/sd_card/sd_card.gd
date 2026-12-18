@@ -52,6 +52,7 @@ func _build() -> void:
 	var body := CSGPolygon3D.new()
 	for i in outline.size():
 		outline[i] *= Vector2(SIZE.x, SIZE.y)
+	body.layers = FieldCamera.MARKS
 	body.polygon = outline
 	body.depth = SIZE.z
 	body.position.z = SIZE.z * 0.5

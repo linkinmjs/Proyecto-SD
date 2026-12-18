@@ -32,6 +32,7 @@ func _ready() -> void:
 	# No es un MeshInstance3D porque en el editor un clic en cualquier lado de adentro elegiría la
 	# zona en vez de la pieza que se quiere
 	var drawing := GeometryInstance3D.new()
+	drawing.layers = FieldCamera.MARKS
 	drawing.set_base(_border.get_rid())
 	drawing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(drawing, false, Node.INTERNAL_MODE_BACK)

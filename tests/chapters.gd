@@ -1,5 +1,5 @@
 # Los tres recorridos de introducción. Movimiento real hasta el objetivo.
-# Se reposiciona al jugador para aislar la recogida y la extracción de cada memoria.
+# En los dos primeros se aísla la recogida. En la escuela se vuelve a pie sin reposicionar.
 extends Node
 
 var fails := 0
@@ -57,7 +57,10 @@ func _ready() -> void:
 			0: await _courtyard()
 			1: await _bus()
 			2: await _school()
-		await _extract()
+		if i == 2:
+			await _return_from_school()
+		else:
+			await _extract()
 	check(LevelCatalog.next_chapter(LevelCatalog.get_scene_path(ids[3])).is_empty() and
 			LevelCatalog.next_chapter(LevelCatalog.get_scene_path("sandbox")).is_empty(), "fin de campaña y práctica libre")
 	print("RESULTADO chapters: %d fallas" % fails)
@@ -128,6 +131,11 @@ func _school() -> void:
 	await wait(1.1)
 	Input.action_release("throttle_up")
 	await wait(1.4)
+	var subject := level.field_camera.subject
+	check(subject == "SCHOOL", "el cartel queda en cuadro al levantar vuelo")
+	# El servidor sin pantalla no renderiza un SubViewport.
+	level.mission.roll.archive_dir = "user://tests/chapters"
+	check(level.mission.roll.expose(subject, Image.create(16, 9, false, Image.FORMAT_RGB8)), "foto en la SD")
 	Input.action_press("roll_right")
 	for i in 24 * Engine.physics_ticks_per_second:
 		await get_tree().physics_frame
@@ -137,6 +145,33 @@ func _school() -> void:
 	print("METRICA orbita ", drone.global_position, " vueltas ", spot.scan.turns_done())
 	check(drone.is_flying() and spot.done, "desde el inicio alcanza la órbita con acelerador y roll")
 	level.local_rig.set_view(PilotRig.View.PLAYER)
+
+
+# Caminar hasta la tarjeta y volver corriendo. Comprueba el recorrido con la
+# patrulla activa sin teletransportar al jugador al otro lado de los muros.
+func _return_from_school() -> void:
+	level.mission.extracted.disconnect(level._on_extracted)
+	Input.action_press("up")
+	await advance(-9.95)
+	Input.action_release("up")
+	await wait(0.22)
+	player.interactor.interact()
+	await wait(0.44)
+	check(level.mission.count() == 1, "recogida a pie entre los muros")
+	check(not get_tree().get_nodes_in_group(&"sound_watch").is_empty(), "regreso con patrulla")
+	Input.action_press("down")
+	Input.action_press("sprint")
+	for i in 3 * Engine.physics_ticks_per_second:
+		await get_tree().physics_frame
+		if player.global_position.z > -1.16:
+			break
+	Input.action_release("down")
+	Input.action_release("sprint")
+	await wait(3.65)
+	check(is_instance_valid(level) and not level.mission.running and level.mission.roll.saved == 1,
+			"extracción con foto a pie")
+	if is_instance_valid(level):
+		check(is_zero_approx(level.get_node("Umbral").light_energy), "se apagó el timbre de la escuela")
 
 
 func _extract() -> void:

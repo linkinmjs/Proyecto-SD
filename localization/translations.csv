@@ -447,7 +447,7 @@ UI_NO_CONTROLLER,Sin mando conectado,No controller connected
 UI_OFF,Desactivado,Off
 UI_OK,Aceptar,OK
 UI_ON,Activado,On
-PRACTICE_TITLE,CIRCUITOS  /  1–8,COURSES  /  1–8
+PRACTICE_TITLE,CIRCUITOS  /  1–9,COURSES  /  1–9
 PRACTICE_FREE,VOLVER AL INICIO,RETURN TO START
 PRACTICE_KEYS,R Reiniciar   F3 Lista   0 Libre,R Restart   F3 List   0 Free
 PRACTICE_DONE,Circuito completo,Course complete
@@ -491,7 +491,7 @@ KEYS_JUMP,Saltá los dos desniveles con Espacio. Acercate a la memoria y pulsá 
 BUS_ENTER,Subí a la tabla con X. Usá W y Shift para tomar la rampa.,Press X to get on the board. Use W and Shift to take the ramp.
 BUS_JUMP,Acelerá con W y Shift. Cargá con Espacio y soltá antes del borde.,Use W and Shift to speed up. Hold Space and release before the edge.
 BUS_CARD,Recogé la memoria de la parada con E.,Collect the card at the bus stop with E.
-SCHOOL_ENTER,Usá C para ver la cancha desde el dron.,Press C to see the court through the drone.
+SCHOOL_ENTER,Pulsá C para fotografiar la escuela desde el dron.,Press C to photograph the school from the drone.
 SCHOOL_ARM,Bajá el acelerador con S y armá con Enter. Subí con W.,Hold S for low throttle and arm with Enter. Use W to climb.
 SCHOOL_ORBIT,"Soltá W, mirá al centro y mantené la flecha derecha para dar una vuelta.","Release W, face the center and hold the right arrow for one lap."
 SCHOOL_FOUND,La memoria está en la cancha. Volvé al jugador con C.,The card is on the court. Press C to return to the player.
@@ -502,7 +502,7 @@ BUS_SIGN,71   /   TERMINAL,71   /   TERMINAL
 SCHOOL_SIGN,ESCUELA   09,SCHOOL   09
 BUS_DETOUR,La rampa lateral lleva a la parada. Podés subir a pie.,The side ramp leads to the stop. You can walk up.
 SCHOOL_CLIMB,Mantené W un segundo para despegar.,Hold W for a second to take off.
-SCHOOL_COLLECT,Acercate a los escombros y recogé la memoria con E.,Approach the rubble and pick up the card with E.
+SCHOOL_COLLECT,Recogé la SD con E. Si escuchás hélices preparate para correr con Shift.,Pick up the card with E. If you hear rotors be ready to run with Shift.
 ROUTE_CHAPTER_1,A pie,On foot
 ROUTE_CHAPTER_2,Patineta,Skateboard
 ROUTE_CHAPTER_3,Dron  /  Posición,Drone  /  Position
@@ -511,6 +511,44 @@ ROUTE_SANDBOX,Práctica libre,Free practice
 ROUTE_FREE,08 CIRCUITOS,08 COURSES
 BRIEF_CHAPTER_1,Pasá bajo la persiana y recuperá la memoria del patio.,Duck under the shutter and retrieve the card from the courtyard.
 BRIEF_CHAPTER_2,Saltá al otro andén y volvé con la memoria de la parada.,Jump to the far platform and bring back the card from the bus stop.
-BRIEF_CHAPTER_3,Orbitá los escombros para localizar la memoria de la escuela.,Circle the rubble to find the card in the schoolyard.
+BRIEF_CHAPTER_3,Fotografiá la escuela y orbitá los escombros para encontrar la SD.,Photograph the school and circle the rubble to locate the card.
 BRIEF_LEVEL_1,Buscá las tres memorias y regresá a la terminal con vida.,Find all three cards and make it back to the terminal alive.
-BRIEF_SANDBOX,Elegí una pista con 1–8. F3 abre la lista y R reinicia el intento.,Select a course with 1–8. F3 opens the list and R restarts the run.
+BRIEF_SANDBOX,Elegí una pista con 1–9. F3 abre la lista. F4 abre el patio de sigilo.,Select a course with 1–9. F3 opens the list. F4 starts stealth practice.
+PHOTO_MISSING,Falta una foto del lugar,A photograph of the site is missing
+PHOTO_TAKEN,Foto en la SD · Falta salir,On the card · Return to the exit
+PHOTO_FULL,Cuatro tomas libres en la SD,Four free shots on the card
+PHOTO_ERROR,No se pudo tomar la foto,Unable to take a photograph
+PHOTO_SAVED,Memoria recuperada. Fotos guardadas en el archivo.,Memory recovered. Photos saved to the archive.
+PHOTO_SAVE_FAILED,SD recuperada. No se pudieron guardar todas las fotos en el disco.,Card recovered. Some photos could not be saved to disk.
+PHOTO_SCHOOL,Escuela 09,School 09
+PHOTO_DESKS,Pupitres,Desks
+PHOTO_SHELTER,Refugio,Shelter
+PHOTO_FREE,Foto libre,Free shot
+SCHOOL_SHUTTER,Pulsá F con el marco ámbar para registrar el lugar.,Press F when the amber frame appears to document the site.
+SCHOOL_FRAME,"Encuadrá el cartel de la escuela, los pupitres o el refugio.","Frame the school sign, desks or shelter."
+HELP_PHOTO,"[color={accent}]Fotografía y archivo[/color]
+En vuelo, desde el visor, pulsá F o X del mando. El marco ámbar señala un lugar para documentar. Otra foto del mismo motivo reemplaza la anterior de esa salida. También hay espacio para cuatro tomas libres. Recogé una SD y volvé a la salida para guardarlas en Archivo. Si morís o abandonás antes, perdés las tomas pendientes.","[color={accent}]Photos and archive[/color]
+In flight, press F or gamepad X in FPV. An amber frame marks a subject. A new photo of that subject replaces the previous one on this run. You can also take four free shots. Pick up a card and reach the exit to save them in Archive. Dying or leaving the level discards pending shots."
+MENU_ARCHIVE,Archivo,Archive
+ARCHIVE_EMPTY,Todavía no hay fotos.,No photos yet.
+ARCHIVE_GUIDE,"En vuelo, usá F o X del mando. Recogé la tarjeta y salí con ella para conservar lo que viste.","In flight, use F or gamepad X. Recover the card and leave with it to preserve what you saw."
+ARCHIVE_PREV,Anterior,Previous
+ARCHIVE_NEXT,Siguiente,Next
+ARCHIVE_ERROR,No se pudo abrir la foto.,Could not open the photo.
+THREAT_PATROL,TE ESTÁN LOCALIZANDO,BEING SPOTTED
+SCHOOL_HIDE,Corré con Shift y cubrite tras un muro. Si no te ve podés distraerlo con una piedra.,Run with Shift and take cover. Once out of sight you can distract it with a stone.
+GAME_RUMBLE,Vibración del mando,Controller vibration
+PRACTICE_RELAY,Relevo,Relay
+PRACTICE_RELAY_HELP,Pasá las marcas y frená para pilotar.,Cross the gates and stop to fly.
+PRACTICE_RELAY_AIR,Cruzá los aros y aterrizá.,Fly through the rings and land.
+PRACTICE_STEALTH,Sigilo,Stealth
+PRACTICE_STEALTH_HELP,A pie. Usá los muros y tirá piedras.,On foot. Use cover and throw stones.
+REVIEW_PLAY,%s×   %05.2f s   %4.1f m/s   h %4.1f m   %5.1f m     L Velocidad   V Salir,%s×   %05.2f s   %4.1f m/s   h %4.1f m   %5.1f m     L Speed   V Exit
+REVIEW_KEYS,T Datos   G Fantasma   V Repetición,T Data   G Ghost   V Replay
+REVIEW_PEAK,Máx.   %4.1f m/s   h %4.1f m,Peak   %4.1f m/s   h %4.1f m
+REVIEW_OFF,Fantasma apagado,Ghost off
+REVIEW_SHORT,V Repetición · Primeros 10 min,V Replay · First 10 min
+SCHOOL_MONDAY,Nos vemos el lunes,See you Monday
+MEMORY_SCHOOL,Las banderitas siguen colgadas sobre el arco.,The bunting still hangs above the goal.
+MEMORY_DESKS,En el pizarrón todavía se lee «Nos vemos el lunes».,The blackboard still says “See you Monday.”
+MEMORY_SHELTER,"Donde hacíamos fila, ahora hay cuatro camas.",There are four beds where we used to line up.

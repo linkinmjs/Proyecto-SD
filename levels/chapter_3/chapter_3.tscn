@@ -106,6 +106,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, -4)
 [node name="Mission" type="Node" parent="." index="7"]
 script = ExtResource("mission")
 time_limit = 180.0
+needs_photo = true
 
 [node name="Restos" type="StaticBody3D" parent="." index="8"]
 script = ExtResource("remnants")
@@ -127,5 +128,14 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, -30)
 light_color = Color(1, 0.54, 0.22, 1)
 light_energy = 7.5
 omni_range = 8.0
+
+[node name="SCHOOL" type="Marker3D" parent="." index="13" groups=["photo_subject"]]
+position = Vector3(0, 4.75, -30.9)
+
+[node name="DESKS" type="Marker3D" parent="." index="14" groups=["photo_subject"]]
+position = Vector3(-12.25, 0.98, -11.35)
+
+[node name="SHELTER" type="Marker3D" parent="." index="15" groups=["photo_subject"]]
+position = Vector3(10.91, 1.48, -18.6)
 
 [editable path="PilotRig"]

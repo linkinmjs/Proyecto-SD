@@ -5,15 +5,16 @@ Probes que corren el juego sin ventana (`godot --headless`) sobre una copia temp
 ```bash
 # desde la raíz del proyecto (GODOT_BIN apunta al ejecutable de consola de Godot 4.7)
 GODOT_BIN="C:/Users/Mauri/Godot/Godot_4.7/Godot_v4.7-stable_win64_console.exe" \
-  tests/run_headless.sh tests/suite.gd tests/halfpipe.gd tests/grind.gd tests/wallride.gd tests/landing.gd tests/camera.gd tests/regressions.gd tests/slopes.gd tests/interaction.gd tests/participants.gd tests/calibracion.gd tests/tricks.gd tests/maneuvers.gd tests/flight_modes.gd tests/drone_signal.gd tests/blocks.gd tests/round_pieces.gd tests/ground.gd tests/limits.gd tests/level_menu.gd tests/mission.gd tests/enemies.gd tests/urban.gd tests/flight_envelope.gd tests/courtyard.gd tests/feel.gd tests/acro_contact.gd tests/practice.gd tests/chapters.gd
+  tests/run_headless.sh tests/suite.gd tests/halfpipe.gd tests/grind.gd tests/wallride.gd tests/landing.gd tests/camera.gd tests/regressions.gd tests/slopes.gd tests/interaction.gd tests/participants.gd tests/calibracion.gd tests/tricks.gd tests/maneuvers.gd tests/flight_modes.gd tests/drone_signal.gd tests/blocks.gd tests/round_pieces.gd tests/ground.gd tests/limits.gd tests/level_menu.gd tests/mission.gd tests/enemies.gd tests/urban.gd tests/flight_envelope.gd tests/courtyard.gd tests/feel.gd tests/acro_contact.gd tests/practice.gd tests/chapters.gd tests/fieldwork.gd
 ```
 
 | Probe | Qué verifica |
 |---|---|
 | `suite.gd` | Escena (el sandbox, un `Level`), autoloads y su orden, participante local con su dron y su radio, vista en el jugador, suelo exterior, geometría de los bloques (raycasts, también la torre y el arco para el dron), teleports a los `debug_spawn`, panel de debug (overrides que sobreviven a F2), respawn tras caer, barra baja (parado choca, agachado pasa). |
 | `acro_contact.gd` | Siete inclinaciones de impacto contra una pared, cinco vuelcos, vuelo invertido sin contacto y desarme durante la recuperación. |
-| `practice.gd` | Las ocho pistas, pasos válidos, centros y bordes de aros, reintentos, columnas y desniveles, slalom, ollie y grind, descenso, paso en Acro y vuelta a la torre con aterrizaje. |
-| `chapters.gd` | Orden de campaña, paso agachado, saltos, andén en tabla y a pie, despegue y órbita de búsqueda en la cancha. Reubica al jugador para verificar recogida y extracción en cada capítulo. |
+| `practice.gd` | Circuitos, caídas, relevo de patineta a dron, aterrizaje, telemetría, repetición, fantasma y distracción con una piedra en el patio de sigilo. |
+| `chapters.gd` | Orden de campaña, persiana, saltos, andén, encuadre, órbita y extracción. En la escuela se vuelve a pie con la patrulla activa. |
+| `fieldwork.gd` | Encuadre de los tres motivos, oclusión, límite de tomas libres, pérdida, extracción, galería y estados de la patrulla. Las pruebas sin render usan una imagen sintética en una carpeta aislada. |
 | `feel.gd` | Distancia de arranque y frenado a pie, agachado, salto anticipado, impulso y giro en tabla, derrape, ollie breve, tres tipos de apoyo, transición al visor y guardado de la intensidad de cámara. |
 | `halfpipe.gd` | Conservación de energía en la transición, drop-in suave y empujado, altura sobre el labio a 8, 16 y 25 m/s con sprint, aterrizaje y salto en la pared. |
 | `grind.gd` | API de `GrindRail`, enganche desde el aire, recorrido exacto sobre la curva, salto con cooldown, no engancha desde el piso, riel inclinado y elección del riel según la trayectoria en un cruce. |

@@ -30,6 +30,8 @@ var keyboard_fpv := false :
 			_hand_over_keyboard()
 		keyboard_fpv = on
 var _keys := Vector3.ZERO
+var _key_power := 0.5
+var _throttle_held := false
 
 var axis_bindings: Array[ControllerAction] = []
 
@@ -142,15 +144,30 @@ func _hand_over_keyboard() -> void:
 func _read_keyboard(delta: float) -> void:
 	if not keyboard_fpv or not _keyboard_is_radio():
 		_keys = Vector3.ZERO
+		_throttle_held = false
+		_key_power = input.power
 		return
 	# Lowering throttle must reach zero to arm. The other three axes have a short
 	# ramp so taps can make fine corrections without limiting a sustained roll.
 	var throttle := _axis(KEY_W, KEY_S)
-	if throttle != 0.0:
-		input.power = (1.0 + throttle) * 0.5
+	var acro := target.is_flying() and target.flight_controller.flight_mode is FlightModeAcro
+	# Sólo para teclas en Acro armado. Una pulsación corta dosifica el empuje.
+	# Las emisoras conservan su curva calibrada y para armar S sigue siendo cero.
+	if acro and (throttle != 0.0 or _throttle_held):
+		var wanted := (1.0 + throttle) * 0.5 if throttle != 0.0 else input.power
+		_key_power = move_toward(_key_power, wanted, (5.0 if wanted > _key_power else 8.0) * delta)
+		_throttle_held = throttle != 0.0 or not is_equal_approx(_key_power, wanted)
+		input.power = _key_power
+	else:
+		if throttle != 0.0:
+			input.power = (1.0 + throttle) * 0.5
+		_key_power = input.power
+		_throttle_held = false
 	var sticks := Vector3(_axis(KEY_DOWN, KEY_UP), _axis(KEY_D, KEY_A), _axis(KEY_RIGHT, KEY_LEFT))
 	for axis in 3:
-		_keys[axis] = move_toward(_keys[axis], sticks[axis], delta * (10.0 if sticks[axis] else 16.0))
+		var reversing := acro and _keys[axis] * sticks[axis] < 0.0
+		var rate := 18.0 if reversing else (10.0 if sticks[axis] else 16.0)
+		_keys[axis] = move_toward(_keys[axis], sticks[axis], delta * rate)
 	input.pitch = clampf(input.pitch + _keys.x, -1.0, 1.0)
 	input.yaw = clampf(input.yaw + _keys.y, -1.0, 1.0)
 	input.roll = clampf(input.roll + _keys.z, -1.0, 1.0)

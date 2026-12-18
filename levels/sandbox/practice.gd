@@ -7,6 +7,8 @@ const HUD := preload("res://levels/sandbox/practice_hud.gd")
 const TICK := preload("res://assets/audio/ui/tick.wav")
 const FINISH := preload("res://assets/audio/game/scan_done.wav")
 
+var review: PracticeReview
+var patrol: SchoolPatrol
 var tracks: Array[PracticeTrack] = []
 var current: PracticeTrack
 var rig: PilotRig
@@ -42,6 +44,8 @@ func _ready() -> void:
 	_origin = rig.player.respawn_transform
 	_drone_origin = rig.drone.global_transform
 	rig.player.respawned.connect(_on_reset)
+	review = PracticeReview.new(self)
+	add_child(review)
 	var hud := HUD.new()
 	hud.practice = self
 	add_child(hud)
@@ -57,7 +61,9 @@ func _input(event: InputEvent) -> void:
 		if code == KEY_F3:
 			menu_open = not menu_open
 			_menu_time = INF
-		elif code >= KEY_0 and code <= KEY_0 + tracks.size():
+		elif code == KEY_F4:
+			_select = PracticeTrack.Layout.STEALTH + 1
+		elif code >= KEY_0 and code <= KEY_9:
 			_select = code - KEY_0
 		else:
 			return
@@ -71,8 +77,20 @@ func _on_reset() -> void:
 	if not _respawning and current:
 		current.highlight(-1)
 		current = null
+		_end_route()
 		rig.player.auto_step_off = true
 		running = false
+
+
+func _end_route() -> void:
+	review.reset()
+	if is_instance_valid(patrol):
+		patrol.queue_free()
+	patrol = null
+
+
+func in_flight() -> bool:
+	return current != null and (current.flight or (current.handoff >= 0 and index >= current.handoff))
 
 
 func start_route(number: int) -> void:
@@ -80,6 +98,7 @@ func start_route(number: int) -> void:
 		return
 	if current:
 		current.highlight(-1)
+	_end_route()
 	current = tracks[number - 1] if number else null
 	menu_open = false
 	running = false
@@ -104,6 +123,13 @@ func start_route(number: int) -> void:
 		for gate in current.gates:
 			gate.reset()
 		var spot := Vector3(0, 0.10, -2.7) if flight else Vector3(3.6, 0.12, 1)
+		if current.layout == PracticeTrack.Layout.RELAY:
+			spot = PracticeTrack.RELAY_PAD
+		if current.layout == PracticeTrack.Layout.STEALTH:
+			patrol = SchoolPatrol.new()
+			patrol.position = to_local(current.to_global(Vector3(8, 4.2, -22)))
+			patrol.training = true
+			add_child(patrol)
 		pose = current.global_transform * Transform3D(Basis.IDENTITY, spot)
 	drone.recharge.stop()
 	drone.health = 1.0
@@ -119,6 +145,7 @@ func start_route(number: int) -> void:
 		_previous = _position()
 		_spawn = _previous
 		_last_ground = _spawn
+		review.prepare()
 
 
 func _reset_player(at: Vector3) -> void:
@@ -133,7 +160,7 @@ func _reset_player(at: Vector3) -> void:
 
 
 func _position() -> Vector3:
-	var body: Node3D = rig.drone if current.flight else rig.player
+	var body: Node3D = rig.drone if in_flight() else rig.player
 	return current.to_local(body.global_position)
 
 
@@ -158,14 +185,22 @@ func _physics_process(delta: float) -> void:
 		return
 	elapsed += delta
 	var gate := current.gates[index]
-	if current.flight:
+	review.record()
+	if in_flight():
 		var flying := rig.drone.is_flying() and rig.view == PilotRig.View.DRONE
 		if gate.kind == CourseGate.Kind.TOUCHDOWN:
 			if gate.held(flying and gate.contains(point) and rig.drone.linear_velocity.length() < 0.6, delta):
 				_pass()
 		elif flying and point.distance_to(_previous) < 3.0 and gate.crossed(_previous, point):
 			_pass()
+	elif current.layout == PracticeTrack.Layout.STEALTH:
+		if not is_instance_valid(patrol) or patrol.catches > 0 or pl.on_board:
+			clean = false
+		if not pl.on_board and gate.crossed(_previous, point):
+			_pass()
 	elif current.skate:
+		if current.layout == PracticeTrack.Layout.RELAY and rig.drone.is_flying():
+			clean = false
 		if pl.on_board:
 			match gate.kind:
 				CourseGate.Kind.STOP:
@@ -199,15 +234,23 @@ func _physics_process(delta: float) -> void:
 			if not pl.on_board and gate.contains(point):
 				_pass()
 			_last_ground = point
-	_previous = point
+	_previous = _position()
 
 
 func _pass() -> void:
 	index += 1
 	current.highlight(index)
+	if index == current.handoff:
+		if rig.drone.is_flying():
+			rig.drone.flight_controller._on_disarm_input()
+		rig.drone._place(current.global_transform * Transform3D(Basis.IDENTITY, PracticeTrack.RELAY_PAD))
+		rig.drone.flight_controller.select_mode(FlightMode.Type.TRACK)
+		rig.set_view(PilotRig.View.DRONE)
+		review.record(true)
 	complete = index == current.gates.size()
 	if complete:
 		running = false
+		review.finish(clean and elapsed < best.get(current.layout, INF))
 		if clean:
 			best[current.layout] = minf(elapsed, best.get(current.layout, INF))
 	Sfx.play(self, FINISH if complete else TICK, -8.0)

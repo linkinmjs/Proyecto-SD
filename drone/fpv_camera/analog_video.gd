@@ -38,6 +38,7 @@ const FIELD_WRAP := 1 << 16
 var distance := 0.0
 ## What the picture shows right now, 0 to 1: signal lost with the distance, and the burst
 var loss := 0.0
+var interference := 0.0
 var burst := 0.0
 
 var _material: ShaderMaterial = null
@@ -73,7 +74,7 @@ func _process(delta: float) -> void:
 	_update_burst(delta)
 
 	_material.set_shader_parameter(&"loss", loss)
-	_material.set_shader_parameter(&"burst", burst)
+	_material.set_shader_parameter(&"burst", maxf(burst, interference))
 	_material.set_shader_parameter(&"field", int(_time * FIELD_RATE) % FIELD_WRAP)
 
 

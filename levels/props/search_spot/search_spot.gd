@@ -231,6 +231,7 @@ func _build_ring() -> void:
 	plane.size = Vector2.ONE * orbit_radius * 2.0
 	plane.material = _ring_material
 	_ring = MeshInstance3D.new()
+	_ring.layers = FieldCamera.MARKS
 	_ring.mesh = plane
 	_ring.position.y = 0.06
 	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

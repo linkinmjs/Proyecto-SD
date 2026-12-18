@@ -21,6 +21,7 @@ var rpm := 0.0 :
 	set(x):
 		rpm = clampf(x, -MAX_RPM, MAX_RPM)
 		propeller.rpm = rpm
+var _load := 0.0
 var rpm_target := 0.0
 var max_rpm_change := 0.0
 var powered := false
@@ -76,11 +77,14 @@ func _process(delta: float) -> void:
 	propeller.transform = propeller.transform.orthonormalized()
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if Engine.is_editor_hint():
 		return
 
 	var abs_rpm := absf(rpm)
+	# El cambio de carga se oye al dar gas y se relaja al alcanzar las RPM pedidas.
+	var demand := clampf((absf(rpm_target) - abs_rpm) / maxf(MAX_RPM * 0.32, 1.0), -1.0, 1.0)
+	_load = lerpf(_load, demand if powered else 0.0, 1.0 - exp(-delta * (33.0 if demand > _load else 11.0)))
 	update_sound(abs_rpm)
 
 
@@ -113,11 +117,11 @@ func update_sound(abs_rpm: float) -> void:
 
 func _play(index: int, pitch: float, gain: float) -> void:
 	var voice := _voices[index % 2]
-	voice.pitch_scale = pitch
+	voice.pitch_scale = pitch * (1.0 + _load * 0.045)
 	# The cap moves with the gain. Through the FPV camera the listener sits a few centimetres
 	# from the motors, and a fixed cap would hold both voices at the same level: no crossfade
 	# and no fade at low RPM.
-	var level := linear_to_db(maxf(gain, 0.0001))
+	var level := linear_to_db(maxf(gain, 0.0001)) + 1.8 * _load
 	voice.volume_db = -8.0 + level
 	voice.max_db = -6.0 + level
 	if voice.stream != LOOPS[index]:

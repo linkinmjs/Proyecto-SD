@@ -6,6 +6,7 @@ const NEIGHBORHOOD := preload("res://assets/levels/level_1.jpg")
 var _shade := _fade(UIPalette.BG, Color(UIPalette.BG, 0.38), Vector2(0.15, 0), Vector2(0.88, 0))
 var _floor_shade := _fade(Color(UIPalette.BG, 0.0), UIPalette.BG, Vector2(0, 0.56), Vector2(0, 1))
 
+var packed_archive := preload("res://gui/archive_menu.tscn")
 var packed_level_menu := preload("res://gui/level_menu.tscn")
 var packed_quad_settings_menu := preload("res://gui/quad_settings_menu.tscn")
 var packed_options_menu := preload("res://gui/options_menu/options_menu.tscn")
@@ -24,6 +25,7 @@ func _ready() -> void:
 	initial_focus = button_play
 	super()
 	var _discard := button_play.pressed.connect(_on_play_pressed)
+	_discard = %ButtonArchive.pressed.connect(func() -> void: open_submenu(packed_archive, menu_container))
 	_discard = button_quad.pressed.connect(_on_quad_settings_pressed)
 	_discard = button_options.pressed.connect(_on_options_pressed)
 	_discard = button_help.pressed.connect(_on_help_pressed)

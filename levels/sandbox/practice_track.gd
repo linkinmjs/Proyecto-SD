@@ -4,7 +4,9 @@ extends StaticBody3D
 ## Cada pista se puede mover o girar como una pieza. Las puertas usan el mismo
 ## sistema local que sus sólidos. El cronómetro y los intentos viven en Practice.
 
-enum Layout {REACH, PRECISION, SLALOM, STREET, DOWNHILL, FLIGHT, LOOP, ORBIT}
+enum Layout {REACH, PRECISION, SLALOM, STREET, DOWNHILL, FLIGHT, LOOP, ORBIT, RELAY, STEALTH}
+const RELAY_PAD := Vector3(0, 0.10, -39)
+var handoff := -1
 const Geo := preload("res://levels/urban/urban_geometry.gd")
 const TITLE := preload(UIPalette.FONT_TITLE)
 const FOG := Color("#657276")
@@ -29,8 +31,8 @@ func _ready() -> void:
 	collision_layer = Layers.TERRAIN
 	collision_mask = 0
 	_g = Geo.new(self)
-	flight = layout >= Layout.FLIGHT
-	skate = layout >= Layout.SLALOM and not flight
+	flight = layout >= Layout.FLIGHT and layout <= Layout.ORBIT
+	skate = (layout >= Layout.SLALOM and layout <= Layout.DOWNHILL) or layout == Layout.RELAY
 	tint = AIR if flight else (BOARD if skate else FOOT)
 	match layout:
 		Layout.REACH, Layout.PRECISION: _columns()
@@ -40,6 +42,8 @@ func _ready() -> void:
 		Layout.FLIGHT: _flight()
 		Layout.LOOP: _loop()
 		Layout.ORBIT: _orbit()
+		Layout.RELAY: _relay()
+		Layout.STEALTH: _stealth()
 	_grid()
 	if layout == Layout.FLIGHT:
 		_apron()
@@ -92,7 +96,8 @@ func _grid() -> void:
 	_g.solid(sign - Vector3.UP * sign.y * 0.5, Vector3(0.09, sign.y, 0.1), INK, Geo.METAL)
 	_g.box(sign, Vector3(3.4, 1.7, 0.11), INK)
 	_g.box(sign + Vector3.UP * 0.83, Vector3(3.4, 0.07, 0.13), tint)
-	_label(sign + Vector3(0, 0.27, 0.06), "SD    /    %02d" % (layout + 1), 0.48)
+	var shortcut := "F4" if layout == Layout.STEALTH else "%02d" % (layout + 1)
+	_label(sign + Vector3(0, 0.27, 0.06), "SD    /    " + shortcut, 0.48)
 	_label(sign + Vector3(0, -0.33, 0.06), key(), 0.32)
 	# Corte de salida, flechas en el piso y bordes de pista.
 	var runway := start + Vector3(0, 0.013, -1.4)
@@ -300,3 +305,31 @@ func _ring(at: Vector3, radius: float, normal := Vector3.BACK) -> void:
 		if height > 0.12 and not (layout == Layout.LOOP and at.y > 8.0):
 			_g.solid(Vector3(at.x, height * 0.5, at.z), Vector3(0.085, height, 0.085), INK, Geo.METAL)
 		_label(at + Vector3.UP * (radius + 0.51), "%02d" % gates.size(), 0.43, face)
+
+
+func _relay() -> void:
+	var previous := Vector3.ZERO
+	for point: Vector3 in [Vector3(-1, 0, -8), Vector3(1.6, 0, -18), Vector3(0, 0, -26)]:
+		_dash_line(point, previous)
+		_line(point, 4.3)
+		previous = point
+	_stop_box(-34)
+	handoff = gates.size()
+	_pad(RELAY_PAD * Vector3(1, 0, 1), 1.55)
+	_ring(Vector3(0, 2.6, -47), 2.15)
+	_ring(Vector3(1.5, 4.3, -57), 2.05)
+	_ring(Vector3(-1, 3.6, -68), 1.92)
+	_ring(Vector3(0, 2.2, -77), 1.8)
+	_pad(Vector3(0, 0, -86), 2.6)
+	_line(Vector3(0, 0, -86), 4.5, CourseGate.Kind.TOUCHDOWN, 0.32, 4.5)
+
+
+func _stealth() -> void:
+	for i in 4:
+		var side := 1.0 if i % 2 else -1.0
+		var z := -6.0 - 7.0 * i
+		_line(Vector3(side * 2.5, 0, z), 4.5)
+		_g.trimmed_solid(Vector3(-side * 2.7, 1.45, z), Vector3(5.4, 2.9, 0.63), FOG, CHALK, 0.08, Vector2.ZERO)
+		_g.solid(Vector3(side * 5.3, 0.94, z - 2.4), Vector3(1.6, 1.88, 2.4), INK)
+	_line(Vector3(0, 0, -34), 8.0)
+	_pad(Vector3(0, 0, -34), 2.4)

@@ -45,3 +45,13 @@ layout = 6
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 112, 0, 0)
 script = ExtResource("track")
 layout = 7
+
+[node name="Relevo" type="StaticBody3D" parent="."]
+position = Vector3(144, 0, 170)
+script = ExtResource("track")
+layout = 8
+
+[node name="Sigilo" type="StaticBody3D" parent="."]
+position = Vector3(112, 0, 170)
+script = ExtResource("track")
+layout = 9

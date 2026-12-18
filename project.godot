@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Proyecto SD"
-config/version="0.2.0"
+config/version="0.3.0"
 run/main_scene="res://gui/boot/boot_sequence.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
@@ -134,6 +134,12 @@ throw={
 "deadzone": 0.2,
 "events": [Object(InputEventMouseButton,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"button_mask":0,"position":Vector2(0, 0),"global_position":Vector2(0, 0),"factor":1.0,"button_index":1,"canceled":false,"pressed":false,"double_click":false,"script":null)
 , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":81,"key_label":0,"unicode":113,"location":0,"echo":false,"script":null)
+]
+}
+take_photo={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":70,"key_label":0,"unicode":102,"location":0,"echo":false,"script":null)
+, Object(InputEventJoypadButton,"resource_local_to_scene":false,"resource_name":"","device":0,"button_index":2,"pressure":0.0,"pressed":false,"script":null)
 ]
 }
 throttle_up={
@@ -272,6 +278,8 @@ locale/translations=PackedStringArray("res://localization/translations.es.transl
 
 3d_render/layer_2="player_body"
 3d_render/layer_11="fpv_fisheye"
+3d_render/layer_12="mission_markers"
+3d_render/layer_13="first_person"
 3d_physics/layer_1="player"
 3d_physics/layer_2="drone"
 3d_physics/layer_3="grindable"

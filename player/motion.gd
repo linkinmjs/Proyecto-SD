@@ -10,7 +10,7 @@ const STEPS := [preload("res://assets/audio/game/step_0.wav"), preload("res://as
 var last_landing := Landing.NONE
 var clean_landing_left := 0.0
 var _pl: Player
-var _phase := 0.0
+var stride_phase := 0.0
 var _bob := 0.0
 var _crouch := 0.0
 var _charge_dip := 0.0
@@ -22,7 +22,7 @@ func _init(player: Player) -> void:
 
 
 func reset() -> void:
-	_phase = 0.0
+	stride_phase = 0.0
 	_bob = 0.0
 	_crouch = 0.0
 	_charge_dip = 0.0
@@ -59,9 +59,9 @@ func step(dt: float) -> void:
 	var walking := not pl.on_board and pl.is_on_floor() and not pl.dead and speed > 0.1
 	var stride := lerpf(1.35, 2.1, smoothstep(3.0, 8.0, speed))
 	if walking:
-		var old_side := _phase >= PI
-		_phase = fposmod(_phase + PI * minf(speed, pl.SPRINT_SPEED) * dt / stride, TAU)
-		if old_side != (_phase >= PI):
+		var old_side := stride_phase >= PI
+		stride_phase = fposmod(stride_phase + PI * minf(speed, pl.SPRINT_SPEED) * dt / stride, TAU)
+		if old_side != (stride_phase >= PI):
 			var gain := lerpf(-22.0, -14.0, smoothstep(1.0, 8.0, speed))
 			Sfx.play_at(pl, STEPS[int(old_side)], pl.global_position, 2.2, gain - (7.0 if pl.is_crouching else 0.0))
 	var gait := smoothstep(0.0, 3.0, speed) * (0.45 if pl.is_crouching else 1.0)
@@ -79,8 +79,8 @@ func step(dt: float) -> void:
 	_charge_dip = lerpf(_charge_dip, pl.charge_crouch_dip * ratio, t)
 	_crouch = move_toward(_crouch, 1.0 if pl.is_crouching else 0.0, dt / Player.TWEEN_CROUCH_TIME)
 	var eye_height := -0.4 * smoothstep(0.0, 1.0, _crouch)
-	var sway := _bob * sin(_phase) + pl.skate_physics.lean * 0.035
-	var bounce := _bob * sin(2.0 * _phase) + _push + _charge_dip - pl._landing_dip
+	var sway := _bob * sin(stride_phase) + pl.skate_physics.lean * 0.035
+	var bounce := _bob * sin(2.0 * stride_phase) + _push + _charge_dip - pl._landing_dip
 	pl.camera.position = Vector3(sway * amount, eye_height + bounce * amount, 0.0)
 	pl._landing_dip = move_toward(pl._landing_dip, 0.0, dt * pl.LANDING_DIP_RECOVER)
 
@@ -97,6 +97,7 @@ func land(impact: float, braced: bool) -> void:
 	var perfect := last_landing == Landing.PERFECT
 	var heavy := last_landing == Landing.HEAVY
 	clean_landing_left = 0.7 if perfect else 0.0
+	_pl.landed.emit(impact, perfect)
 	impact_feedback(impact, 0.4 if perfect else (1.25 if heavy else 1.0))
 	if _pl.on_board:
 		var hit := _pl.skating_jump_end

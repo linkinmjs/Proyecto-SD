@@ -27,11 +27,12 @@ func key(code: Key) -> void:
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	await wait(0.3)
 	panel = get_tree().current_scene.get_node("Practice") as Practice
 	rig = panel.rig
-	check(panel.tracks.size() == 8 and not panel.current, "ocho circuitos y recorrido libre")
-	for id: int in range(1, 9):
+	check(panel.tracks.size() == 10 and not panel.current, "nueve circuitos, sigilo y recorrido libre")
+	for id: int in range(1, 10):
 		await key((KEY_0 + id) as Key)
 		await wait(0.2)
 		var lane := panel.current
@@ -48,6 +49,8 @@ func _ready() -> void:
 	await _street()
 	await _board()
 	await _flight()
+	await _relay()
+	await _patrol()
 	await key(KEY_0)
 	check(not panel.current and rig.view == PilotRig.View.PLAYER and rig.player.auto_step_off, "salir a libre")
 	print("RESULTADO practice: %d fallas" % fails)
@@ -199,12 +202,12 @@ func _board() -> void:
 
 
 # Completar la curva con el mouse simulado y frenar dentro del rectángulo.
-func _steer_and_stop() -> void:
-	var finish := panel.current.gates.size() - 1
+func _steer_and_stop(relay := false) -> void:
+	var finish := panel.current.handoff - 1 if relay else panel.current.gates.size() - 1
 	Input.action_press("up")
 	for i in 9 * Engine.physics_ticks_per_second:
 		await get_tree().physics_frame
-		if panel.complete:
+		if panel.complete or (relay and panel.in_flight()):
 			break
 		var to := panel.current.gates[panel.index].frame.origin - panel._previous
 		if panel.index == finish and to.length() < 2.6:
@@ -240,6 +243,12 @@ func _flight() -> void:
 	await key(KEY_8)
 	check(drone.flight_controller.flight_mode.type == FlightMode.Type.TRACK, "órbita en Posición")
 
+	await _fly_course()
+	check(panel.complete and panel.best.has(7), "nueve aros y aterrizaje en Posición")
+
+
+func _fly_course() -> void:
+	var drone := rig.drone
 	# Vuelo en Posición desde la salida. Apuntar un metro más allá de cada
 	# aro permite cruzar su plano. Descender sólo encima de la plataforma.
 	Input.action_press("throttle_down")
@@ -257,7 +266,7 @@ func _flight() -> void:
 		else:
 			goal.y = 3.4 if (goal - panel._previous).slide(Vector3.UP).length() > 1.15 else -0.25
 		var diff := goal - panel._previous
-		if panel.index == 0 and panel._previous.y < 2.9:
+		if panel.index == maxi(panel.current.handoff, 0) and panel._previous.y < goal.y - 0.25:
 			diff.z = 0.0
 		var target := diff * 1.25 - drone.linear_velocity * 0.15
 		var horizontal := Vector2(target.x, target.z).limit_length(3.2)
@@ -266,7 +275,6 @@ func _flight() -> void:
 		_axis("throttle_down", "throttle_up", clampf(target.y / 2.5, -1.0, 1.0))
 	for action in ["roll_left", "roll_right", "pitch_down", "pitch_up", "throttle_down", "throttle_up"]:
 		Input.action_release(action)
-	check(panel.complete and panel.best.has(7), "nueve aros y aterrizaje en Posición")
 
 
 func _axis(low: String, high: String, amount: float) -> void:
@@ -274,3 +282,50 @@ func _axis(low: String, high: String, amount: float) -> void:
 	Input.action_release(high)
 	if absf(amount) > 0.01:
 		Input.action_press(low if amount < 0.0 else high, absf(amount))
+
+
+func _relay() -> void:
+	await key(KEY_9)
+	await key(KEY_T)
+	await wait(0.16)
+	await _steer_and_stop(true)
+	print("METRICA relevo ", panel.index, " ", panel._previous)
+	check(panel.in_flight() and rig.view == PilotRig.View.DRONE, "frenar el skate entrega el control al dron")
+	if not panel.in_flight():
+		return
+	await _fly_course()
+	var review := panel.review
+	check(panel.complete and panel.best.has(8) and review.best.has(8), "relevo y fantasma registrados")
+	check(review.telemetry and review.peak > 3.0 and review.distance > 80 and review.distance < 100, "telemetría sin contar el cambio de vehículo")
+	if not panel.complete:
+		return
+	var time := panel.elapsed
+	await key(KEY_V)
+	check(get_tree().paused and review.playing and review.slow, "la repetición congela la partida")
+	await key(KEY_L)
+	check(not review.slow and is_equal_approx(panel.elapsed, time), "velocidad normal sólo en la repetición")
+	await key(KEY_ESCAPE)
+	check(not get_tree().paused and not review.playing and not panel.get_parent().is_paused_by_menu(), "cierra sin abrir la pausa")
+	await key(KEY_R)
+	Input.action_press("up")
+	await wait(0.66)
+	Input.action_release("up")
+	check(review._ghost.visible and review.best[8].size() > 80, "fantasma en la pasada siguiente")
+	await key(KEY_G)
+	check(not review._ghost.visible, "ocultar fantasma")
+
+
+func _patrol() -> void:
+	await key(KEY_F4)
+	await wait(0.4)
+	check(panel.current.layout == PracticeTrack.Layout.STEALTH and is_instance_valid(panel.patrol), "patio de práctica")
+	var patrol := panel.patrol
+	var at := patrol.global_position
+	var stone := Stone.new()
+	panel.add_child(stone)
+	stone.global_position = at + Vector3(-2, -3.8, 0)
+	await wait(0.46)
+	check(patrol.state == SchoolPatrol.State.INVESTIGATE and patrol.last_contact.distance_to(at + Vector3(-2, -4.2, 0)) < 0.3,
+			"la primera caída de la piedra desvía la patrulla")
+	await key(KEY_R)
+	check(not is_instance_valid(patrol) and panel.patrol.training, "reinicio sin duplicar patrullas")

@@ -56,6 +56,9 @@ func _ready() -> void:
 	drone.pilot = player
 	drone.flight_controller.flight_mode_idx = initial_mode
 	if is_local():
+		add_child(RideFeedback.new(self))
+		if DisplayServer.get_name() != "headless":
+			player.add_child(FirstPersonBody.new(player))
 		trick_hud = TrickHud.new()
 		trick_hud.name = "TrickHud"
 		add_child(trick_hud)
