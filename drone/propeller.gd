@@ -20,7 +20,7 @@ var max_ray_length := 0.0
 @export_range (0.0, 10.0) var cda := 0.1
 @export_range (0.0, 10.0) var cm0 := 0.1
 @export_range (0.0, 10.0) var cma := 0.1
-@export_range (0.0, 10.0) var disk_delta := 0.2
+@export_range (0.05, 0.95) var disk_delta := 0.2
 
 var clockwise := false :
 	set(is_cw):
@@ -56,10 +56,12 @@ var use_blur := false
 		prop_disk.mesh.surface_get_material(0).set_shader_parameter("emission_falloff", prop_disk_falloff)
 
 var velocity := Vector3.ZERO
-var forces: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
-
-var radius := diameter * 0.0254 / 2.0
-var theta_tip := 1.25 * pitch / (PI * diameter)
+var thrust := Vector3.ZERO
+var drag := Vector3.ZERO
+var moment := Vector3.ZERO
+var radius := 0.0
+var theta_tip := 0.0
+var _ground_factor := 1.0
 var w := 0.0
 
 # Ground effect parameters
@@ -89,7 +91,10 @@ func _ready() -> void:
 	ray.target_position = ray.target_position.normalized() * max_ray_length
 	ray.enabled = true
 
-	theta_tip = deg_to_rad(theta_tip)
+	# Exported dimensions are assigned after member initializers. Pitch / circumference
+	# already gives the small-angle approximation in radians.
+	radius = diameter * 0.0254 * 0.5
+	theta_tip = 1.25 * pitch / (PI * diameter)
 
 
 func _process(_delta: float) -> void:
@@ -121,15 +126,17 @@ func update_forces() -> void:
 	# Forces computed according to paper from ETH Zurich: Rajan Gill and Raffaello D'Andrea
 	# Computationally Efficient Force and Moment Models for Propellers in UAV Forward Flight Applications
 	var rho := 1.225
-	w = rpm * PI / 30.0
-	var v := -velocity
-	var v_len := v.length()
-	var beta := acos(-v.normalized().dot(Vector3.UP))
-	var lambda_c := 0.0
-	var mu := 0.0
-	if not is_zero_approx(w):
-		lambda_c = v_len * cos(beta) / (w * radius)
-		mu = v_len * sin(beta) / (w * radius)
+	w = absf(rpm) * PI / 30.0
+	if w < 0.1:
+		thrust = Vector3.ZERO
+		drag = Vector3.ZERO
+		moment = Vector3.ZERO
+		return
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	# Bound the advance ratios at idle and in fast dives, outside the fitted range.
+	var tip_speed := w * radius
+	var lambda_c := clampf(velocity.y * signf(rpm) / tip_speed, -0.5, 0.5)
+	var mu := minf(flat.length() / tip_speed, 0.6)
 	var sigma := num_blades * c_tip / (PI * radius)
 
 	# Induced inflow
@@ -140,7 +147,7 @@ func update_forces() -> void:
 	var a5 := cla * (disk_delta - 1) * disk_delta * sigma
 	var a6 := 8 * (2 * disk_delta + mu * mu * theta_tip)
 	var a7 := 8 * cl0 * mu * mu * sigma * log(disk_delta)
-	var lambda_i := (a1 + sqrt(a2 + a3 * (a4 + cla * (a5 - a6)) - a7)) / 8.0
+	var lambda_i := (a1 + sqrt(maxf(a2 + a3 * (a4 + cla * (a5 - a6)) - a7, 0.0))) / 8.0
 
 	var lambda := lambda_c + lambda_i
 
@@ -151,7 +158,8 @@ func update_forces() -> void:
 	a4 = cla * mu * mu * theta_tip
 	a5 = cl0 * disk_delta * mu * mu * log(disk_delta)
 	var cft := a1 * ((1 - disk_delta) * (a2 - a3 + a4) - a5)
-	var thrust := 0.5 * rho * PI * radius * radius * w * w * radius * radius * cft
+	var pressure := 0.5 * rho * PI * radius * radius * tip_speed * tip_speed
+	thrust = Vector3.UP * (pressure * cft * _ground_factor * (-0.5 if rpm < 0.0 else 1.0))
 
 	# Drag
 	a1 = mu * sigma / (2 * disk_delta)
@@ -160,7 +168,8 @@ func update_forces() -> void:
 	a4 = 2 * cda * theta_tip
 	a5 = cl0 * disk_delta * lambda * log(disk_delta)
 	var cfh := a1 * ((1 - disk_delta) * (a2 + theta_tip * (a3 + a4)) - a5)
-	var drag := 0.5 * rho * PI * radius * radius * w * w * radius * radius * cfh
+	var direction := -flat.normalized()
+	drag = direction * (pressure * maxf(cfh, 0.0))
 
 	# Torque
 	a1 = (1 - disk_delta) * sigma / 6.0
@@ -169,36 +178,27 @@ func update_forces() -> void:
 	a4 = 6 * (cda * (lambda - theta_tip) - cla * lambda) * (lambda - theta_tip)
 	a5 = (3 * mu * mu * (cd0 * disk_delta + cda * theta_tip * theta_tip)) / disk_delta
 	var cmq := a1 * (a2 + a3 + a4 + a5)
-	var torque := 0.5 * rho * PI * radius * radius * w * w * radius * radius * radius * cmq
+	var reaction := (1.0 if clockwise else -1.0) * signf(rpm)
+	moment = Vector3.UP * (pressure * radius * cmq * reaction)
 
 	# Rolling moment
 	a1 = (1 - disk_delta) * sigma * mu / 2.0
 	a2 = cl0 * (disk_delta + 1)
 	a3 = cla * (lambda - 2 * theta_tip)
 	var cmr := a1 * (a2 - a3)
-	var roll_moment := 0.5 * rho * PI * radius * radius * w * w * radius * radius * radius * cmr
+	moment -= direction * (pressure * radius * cmr * reaction)
 
 	# Pitching moment
 	a1 = c_tip / (2 * disk_delta * radius) * sigma * mu
 	a2 = cma * (disk_delta - 1) * (lambda - 2 * theta_tip)
 	a3 = 2 * cm0 * disk_delta * log(disk_delta)
 	var cmp := a1 * (a2 - a3)
-	var pitch_moment := 0.5 * rho * PI * radius * radius * w * w * radius * radius * radius * cmp
+	moment += Vector3.UP.cross(direction) * (pressure * radius * cmp)
 
-	# Vector form
-	var direction := 1
-	if clockwise:
-		direction = -1
-	var drag_direction := Vector3(v.x, 0.0, v.z).normalized()
-	var thrust_vec := thrust * Vector3.UP
-	var drag_vec := drag * drag_direction
-	var torque_vec := torque * Vector3.UP * direction
-	var roll_moment_vec := roll_moment * drag_direction * direction
-	var pitch_moment_vec := pitch_moment * Vector3.UP.cross(drag_direction)
 
-	thrust_vec = thrust_vec * get_ground_effect()
-
-	forces = [thrust_vec, drag_vec, torque_vec, roll_moment_vec, pitch_moment_vec]
+## RayCast3D is updated once by the engine, even when there are several control steps.
+func sample_ground() -> void:
+	_ground_factor = get_ground_effect()
 
 
 func set_ground_effect_parameters(rad: float, d: float, b: float, kb: float) ->  void:
@@ -214,7 +214,7 @@ func get_ground_effect() -> float:
 	var ground_effect := 1.0
 	var ray_length := max_ray_length
 	if ray.is_colliding():
-		ray_length = minf(absf((ray.get_collision_point() * global_transform).y), max_ray_length)
+		ray_length = clampf(global_position.distance_to(ray.get_collision_point()), gnd_radius * 0.3, max_ray_length)
 		var b_square := gnd_b * gnd_b
 		var d_square := gnd_d * gnd_d
 		var r_square := gnd_radius * gnd_radius
@@ -227,7 +227,5 @@ func get_ground_effect() -> float:
 		var a3 := 0.5 * r_square * ray_length / sqrt(b3 * b3 * b3)
 		var b4 := b_square + 4 * z_square
 		var a4 := 2 * r_square * ray_length / sqrt(b4 * b4 * b4) * gnd_kb
-		ground_effect = clampf(1.0 / (1 - a1 - a2 - a3 - a4), 1, 2)
-		if ground_effect < 1.01 and ray_length < 2 * gnd_radius:
-			ground_effect = 2
+		ground_effect = 1.0 / maxf(1.0 - a1 - a2 - a3 - a4, 0.5)
 	return ground_effect

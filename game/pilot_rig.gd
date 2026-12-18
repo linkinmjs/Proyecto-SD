@@ -6,7 +6,8 @@ extends Node3D
 ## El jugador (teclado y mouse) y el dron (joystick o radio) se simulan los dos todo el tiempo.
 ## `toggle_view` pasa la pantalla de los ojos del jugador a la cámara FPV del dron. Los sticks
 ## vuelan el dron siempre, así que también se puede volar mirándolo desde el piso; el teclado y
-## el mouse solo mueven al jugador mientras la pantalla muestra su vista.
+## el mouse sólo mueven al jugador mientras la pantalla muestra su vista. En FPV sin mando
+## conectado, el teclado toma los cuatro ejes del dron.
 ##
 ## Un nivel no conoce a Player ni a Drone: tiene uno de estos por participante. Hoy hay uno
 ## solo, puesto a mano en la escena del nivel. En multijugador habrá uno por conexión y solo
@@ -15,6 +16,9 @@ extends Node3D
 signal view_changed(view: View)
 
 enum View {PLAYER, DRONE}
+
+## Modo con el que se ofrece el dron al entrar. M sigue cambiándolo en vuelo.
+@export_enum("Acro", "Horizon", "Speed", "Posición") var initial_mode := 0
 
 ## El contorno del dron empieza a aparecer a esta distancia (m) del jugador y a la segunda
 ## se ve entero. Más cerca el dron se encuentra solo.
@@ -48,6 +52,7 @@ func _ready() -> void:
 	add_to_group(&"pilot_rig")
 	# El dron es de este jugador: él lo agarra, y a él vuelve cuando lo llama
 	drone.pilot = player
+	drone.flight_controller.flight_mode_idx = initial_mode
 	if is_local():
 		trick_hud = TrickHud.new()
 		trick_hud.name = "TrickHud"
@@ -78,7 +83,9 @@ func _physics_process(delta: float) -> void:
 		drone.tick_recharge(delta)
 		if not drone.recharge.is_running():
 			Sfx.play(self, DRONE_READY)
-	elif not drone.stowed and drone.global_position.y < player.respawn_transform.origin.y - DRONE_LOST_DEPTH:
+	elif drone.stowed:
+		drone.tick_repairs(delta)
+	elif drone.global_position.y < player.respawn_transform.origin.y - DRONE_LOST_DEPTH:
 		drone.break_down()
 
 
@@ -119,6 +126,7 @@ func set_view(new_view: View) -> void:
 	else:
 		fpv_camera.set_active(false)
 		player.set_view_active(true)
+	radio.keyboard_fpv = on_drone
 	drone.hud.visible = on_drone
 	analog_video.set_active(on_drone)
 	view_changed.emit(view)
@@ -146,6 +154,7 @@ func _update_inventory() -> void:
 	else:
 		inventory_hud.show_item(InventoryHud.Item.DRONE,
 				InventoryHud.State.READY if drone.stowed else InventoryHud.State.IN_USE)
+	inventory_hud.show_drone_health(drone.health)
 	var stone := player.stones.cooldown
 	inventory_hud.show_item(InventoryHud.Item.STONE,
 			InventoryHud.State.COOLDOWN if stone.is_running() else InventoryHud.State.READY,

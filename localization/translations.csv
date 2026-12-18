@@ -139,13 +139,15 @@ HELP_FLIGHT_MODES,"[b]Modos de vuelo y color del LED[/b]
   •  Amarillo: speed
   •  Verde: posición
   •  Rojo intermitente: recuperación
-M o el botón A pasan al modo siguiente. Los modos estabilizados también mantienen la altura y pasan a recuperación si el dron se inclina más de 45 grados.","[b]Flight modes and LED color[/b]
+M o el botón A pasan al modo siguiente. Speed y posición mantienen la altura con el acelerador al medio. En posición, al soltar los sticks el dron frena y se queda en ese lugar.
+Si un golpe inclina demasiado al dron, los modos estabilizados pasan a recuperación: lo endereza y te devuelve el control.","[b]Flight modes and LED color[/b]
   •  Red: acro
   •  Blue: horizon
   •  Yellow: speed
   •  Green: position
   •  Flashing red: recovery
-M or the A button switch to the next mode. Stabilized modes also hold altitude and switch to recovery when the bank angle exceeds 45 degrees."
+M or the A button switch to the next mode. Speed and position hold altitude with the throttle in the middle. In position, letting go of the sticks stops the drone and it stays there.
+If a hit tilts the drone too much, the stabilized modes switch to recovery: it levels the drone and gives you back the control."
 HELP_HUD,"[b]HUD de orientación[/b]
 Se ve en la vista del dron. Arriba al centro, la brújula. En el centro, la mira y la línea de horizonte, que por defecto coincide con el horizonte real de la cámara. A los costados, las cintas de velocidad y altura; arriba a la derecha, sus valores. Arriba a la izquierda, el modo de vuelo. Todo se configura en Opciones > Juego y HUD.","[b]Orientation HUD[/b]
 Shown in the drone view. Top center, the compass. In the center, the crosshair and the horizon line, which by default matches the real horizon of the camera. On the sides, the speed and altitude tapes; top right, their values. Top left, the flight mode. Everything can be configured in Options > Game and HUD."
@@ -209,9 +211,9 @@ Los nombres de los trucos que hacés seguidos aparecen abajo del centro de la pa
 The names of the tricks you do back to back show up below the center of the screen. The line clears after a moment without another trick, or if you fall or crash the drone."
 HELP_VIEWS,"[b]Dos vistas[/b]
 La pantalla muestra la vista del jugador o la cámara FPV del dron: C o el botón Y del gamepad cambian de una a otra. Los dos se simulan siempre, aunque no los estés mirando. Los sticks vuelan el dron desde cualquier vista, así que también podés volarlo a la vista desde los ojos del jugador; el teclado y el mouse mueven al jugador solo mientras se ve su vista.
-Si el dron choca fuerte o lo alcanza un tiro o una explosión, se pierde: la pantalla vuelve al jugador y el dron vuelve a tus manos cuando termina de recargarse. El ícono de abajo a la derecha muestra cuánto falta.","[b]Two views[/b]
+Un choque fuerte daña al dron: la barra de su ícono, abajo a la derecha, muestra cuánto le queda, y se repara sola a los pocos segundos de no golpearse. Si se queda sin vida, o lo alcanza un tiro o una explosión, se pierde: la pantalla vuelve al jugador y el dron vuelve a tus manos cuando termina de recargarse. El mismo ícono muestra cuánto falta.","[b]Two views[/b]
 The screen shows either the player's view or the drone's FPV camera: C or the Y button on the gamepad switches between them. Both are always simulated, even when you are not looking at them. The sticks fly the drone from either view, so you can also fly it line of sight through the player's eyes; the keyboard and mouse only move the player while their view is on screen.
-If the drone crashes hard or is hit by a shot or an explosion, it is lost: the screen goes back to the player and the drone returns to your hands once it recharges. The icon at the bottom right shows how long is left."
+A hard crash damages the drone: the bar on its icon, at the bottom right, shows how much it has left, and it repairs itself after a few seconds without another hit. If it runs out, or a shot or an explosion hits it, it is lost: the screen goes back to the player and the drone returns to your hands once it recharges. The same icon shows how long is left."
 HUD_ALT,ALT,ALT
 HUD_ALTITUDE,Altura,Altitude
 HUD_COMPASS,Brújula,Compass
