@@ -17,7 +17,7 @@ Para saltar a un lugar desde el panel de debug (`Tab`), agregar un `Marker3D` en
 
 El menú **Jugar** muestra todo lo que haya en `levels/<nombre>/<nombre>.tscn`: la carpeta y la escena tienen que llamarse igual. No hay que registrar nada.
 
-- **Orden:** alfabético, con los números en orden (`level_2` antes que `level_10`). El sandbox va al final.
+- Primero aparecen los cuatro capítulos de `LevelCatalog.CHAPTERS`. Las demás escenas siguen el orden natural (`level_2` antes que `level_10`). El sandbox va al final. Ver [recorridos y controles](circuitos.md).
 - **Nombre:** sale de la carpeta: `level_3` se muestra como «Nivel 3» y `azotea_norte`, como «Azotea norte». Para ponerle otro, o traducirlo, se agrega la clave `LEVEL_AZOTEA_NORTE` en `localization/translations.csv`.
 - **Niveles bloqueados:** hoy están todos abiertos. Lo decide una sola función, `LevelCatalog.is_unlocked()` en `levels/level_catalog.gd`; ahí va la regla para destrabarlos cuando la definamos. El selector ya muestra apagado un nivel bloqueado.
 
@@ -201,7 +201,7 @@ Para revisar **Escombros SD** o **Cuerpo**, orbitá la pieza con el dron armado.
 | Hasta dónde se puede orbitar (`orbit_radius`) | 8 m | 6 m |
 | Dónde aparece la memoria | 2 m adelante | 1 m adelante |
 
-- **Lugar**. Dejá unos 2,5 m libres entre el borde de la órbita y las paredes. El nivel 1 conserva 11 m de radio y 13,5 m hasta el muro más cercano, con los arcos dentro de ese margen. Con 8 y 9 m quedaba poco espacio para maniobrar.
+- **Lugar**. Dejá unos 2,5 m libres entre el borde de la órbita y las paredes. El barrio conserva 11 m de radio y 13,5 m hasta el muro más cercano, con los arcos dentro de ese margen. Con 8 y 9 m quedaba poco espacio para maniobrar.
 - **Asistencia de órbita**. Activá `assist_orbit` en el sitio. En Posición, encuadrá el centro dentro del aro y mové sólo el stick lateral. El dron acompaña el giro mientras mantengas el mando. Si soltás, avanzás o girás la nariz, recuperás el control habitual. Una pared que tapa el centro interrumpe la lectura.
 - **Vueltas:** `turns` (2). Se orbita desde 0,8 m del centro hasta `orbit_radius`, a no más de 8 m por arriba o por abajo, con la nariz a menos de unos 70° del centro.
 - **Salirse** menos de 1 s no cuesta nada; después se descarga a un cuarto de vuelta por segundo.
@@ -295,7 +295,7 @@ En **Piezas → Variantes** están las escenas heredadas de `enemies/presets/`. 
 
 En ambos drones enemigos se pueden ajustar el disparador, la mecha y el alcance de la explosión, y desactivar por separado el contacto con el dron del jugador y la reacción en cadena. Las señales `acquired`, `lost`, `triggered`, `exploded`, `alarm_raised` y `fired` permiten conectar otros mecanismos del nivel.
 
-### El nivel 1 como ejemplo
+### El barrio, cuarto capítulo
 
 Capturas de la maqueta en Godot · [Vista aérea sin niebla](capturas/barrio.png) · [A pie](capturas/nivel_1.png) · [Despegue en FPV](capturas/galeria_fpv.png) · [Mercado](capturas/mercado.png) · [Órbita](capturas/orbita.png)
 

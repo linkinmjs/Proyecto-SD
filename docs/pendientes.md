@@ -20,11 +20,13 @@ Sobre las cuatro rampas del sandbox (9°, 24°, 39°, 65°) y dos que arma el pr
 | Caminar cuesta arriba (3 m/s en plano) | 2,96 | 2,75 | 1,94 | 0,86 | no sube | no sube |
 | Skate crucero cuesta arriba (10 m/s en plano) | 9,8 | 9,0 | 7,3 | 5,0 | no se sostiene | choca |
 | Skate sprint cuesta arriba (16 m/s en plano) | 15,8 | 14,4 | 11,8 | 7,9 | no se sostiene | choca |
-| Skate parado bajando con W, máxima | 10,9 | 12,4 | 13,6 | 16,6 | 17,5 | caída libre |
+| Skate parado bajando con W, máxima | 10,9 | 12,4 | 13,6 | 14,6 | 17,5 | caída libre |
 | Skate parado sin tocar nada | se queda | se queda | se queda | casi se queda | se va | cae |
 | Agachado desde quieto, velocidad al segundo | 1,2 | 3,9 | 6,3 | 8,5 | 9,8 | 10,8 |
 
 Velocidades en m/s. "No se sostiene": con carrera se trepa un tramo por inercia y se vuelve a bajar.
+
+Al bajar en tabla, `SkateGroundPhysics` reduce el margen de colisión de forma progresiva hasta 3,5 mm durante el desplazamiento tangencial. Así el ajuste al suelo evita pequeños saltos de altura en las pendientes fuertes. Al terminar el movimiento se recupera el margen original.
 
 ## Cómo funciona
 

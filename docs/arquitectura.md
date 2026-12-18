@@ -109,7 +109,7 @@ Cada hélice toma la velocidad del aire en su propio eje, incluyendo la rotació
 
 | Modo | Qué piden los sticks |
 |---|---|
-| Acro | Velocidad de giro. El piloto hace todo |
+| Acro | Velocidad de giro. Vuelo manual con ayuda ante un atasco por contacto |
 | Horizon | Inclinación, hasta 35° |
 | Speed | Velocidad vista desde la nariz: hasta 10 m/s, y ±5 m/s de subida |
 | Posición (`FlightModeTrack`) | Lo mismo, más lento: 5 m/s y ±2,5 m/s. Con los sticks sueltos frena y se queda en ese punto |
@@ -118,12 +118,12 @@ Cada hélice toma la velocidad del aire en su propio eje, incluyendo la rotació
 - **Posición** solo decide a qué velocidad ir; volar a esa velocidad lo hace `FlightModeSpeed.fly_at()`. El punto que sostiene se toma cuando el dron ya frenó, no al soltar el stick: si no, se pasaría y volvería. El lugar y la altura se sostienen por separado, y el acelerador tiene una banda del 10 % alrededor del medio, porque el de una radio no vuelve solo. Tiene sus propios controladores de inclinación (`HOLD_ROLL`, `HOLD_PITCH`), con cuatro veces la fuerza de los de Horizon y Speed: con esa no se despega de una pared.
 - En **Cine** se suavizan los mandos antes de calcular la velocidad solicitada. Al centrar los sticks, la traslación empieza a frenar de inmediato. En Cine y Posición, la cámara FPV activa sondea el terreno de frente y hacia abajo durante el vuelo para las cintas laterales.
 - **Recuperación** (`FlightModeRecover`) entra sola si un modo estabilizado pasa los 55° de inclinación (`MAX_TILT`), casi siempre por un golpe. Lo endereza con toda la fuerza de los motores y le devuelve el control al piloto, que pierde unos centímetros de altura, o un par de metros si se quedó empujando contra la pared. Apoyado en una pared, los motores mismos lo aprietan y no puede girar: por eso, si en medio segundo no se enderezó, los corta un instante para que se suelte. A los 2 s se rinde y lo desarma (dado vuelta en el piso, por ejemplo).
-- **Contacto lateral**. En Speed, Posición y Cine, el controlador limita el empuje hacia la pared y permite alejarse o desplazarse en paralelo. Acro conserva el control manual.
+- **Contacto lateral**. En Speed, Posición y Cine, el controlador limita el empuje hacia la pared y permite alejarse o desplazarse en paralelo. En Acro, `Drone.assist_acro_contact` habilita una ayuda durante el contacto con una pared o con el piso al volcar. Si dura al menos 16 ms, se cortan las revoluciones y se da un impulso normal a la superficie para que los motores tengan espacio para nivelar el dron. Se conserva la velocidad paralela y el daño. La ayuda termina al nivelarse o al desarmar. Girar invertido en el aire sigue siendo manual.
 - **Órbita**. Si un `SearchSpot` con `assist_orbit` tiene línea de visión y está encuadrado, ofrece su centro a Posición y Cine. Con sólo roll, el modo calcula la velocidad tangente, la corrección radial y el giro de la nariz. Se mantienen la inercia y los choques.
 
 En el menú de la radio se pueden asignar interruptores a `mode_cine`, `mode_position`, `mode_speed` y `mode_horizon`. `mode_angle` selecciona el mismo control de inclinación limitada de Horizon. Funcionan como la llave de modos de una radio, igual que `arm`: el modo dura mientras el interruptor está puesto y con todos apagados el dron queda en Acro. Si hay más de uno puesto manda el de más ayuda (Cine, Posición, Speed, Horizon), sin importar en qué orden se movieron. Para cambiar de modo con un botón está `cycle_flight_modes`. Mientras se sostiene `altitude_hold` en Speed u Horizon, el dron toma como referencia la altura al pulsarlo. Al soltarlo vuelve a leer el acelerador. Acro sigue siendo manual.
 
-`PilotRig.initial_mode` elige el modo inicial por escena. El nivel 1 usa Posición con estabilización de cámara. El sandbox arranca en Acro.
+`PilotRig.initial_mode` elige el modo inicial por escena. Los cuatro capítulos arrancan en Posición. El sandbox empieza en Acro. Las pistas 6 y 7 eligen Acro y la 8 elige Posición.
 
 ## Señal de video y contorno del dron
 
@@ -202,7 +202,7 @@ Cómo está hecho:
 - `Level` la arranca con el jugador local (`begin`). `Mission` cuenta lo que está en el grupo `sd_card_source` y a cada memoria le pone de id su ruta desde el nivel (`card_id`). Así sabe cuáles ya están a salvo en la salida siguiente: esas no aparecen, y el lugar que escondía una queda revisado.
 - Lo que está a salvo vive en una variable estática de `Mission`, por escena: sobrevive a volver a cargar el nivel, pero no a cerrar el juego.
 - El reloj no corre durante la pantalla de carga ni en pausa. `MissionHud` lo muestra arriba al centro, en las dos vistas, con una tarjetita por memoria y cuánto va la extracción.
-- `Level` hace lo que se ve. Después de una extracción parcial muestra un aviso y vuelve a cargar el nivel; con todas afuera pausa el juego y pregunta si jugar de nuevo o volver al menú. Desde que extrae, el jugador es invulnerable.
+- `Level` hace lo que se ve. Después de una extracción parcial muestra un aviso y vuelve a cargar el nivel. Con todas afuera permite volver al menú o pasar al capítulo siguiente según `LevelCatalog.CHAPTERS`. Al final de la campaña, o fuera de ella, ofrece repetir. Desde que extrae, el jugador es invulnerable.
 - Las memorias sueltas (`SdCard`) las agarra el jugador con `E`, nunca el dron. Las escondidas aparecen al revisar un `SearchSpot` (escombros o un cuerpo) orbitándolo con el dron armado. `OrbitScan` (`core/`) suma el ángulo que el dron recorre alrededor del centro con la nariz hacia adentro, así que quedarse quieto o ir y volver no carga. Uno vacío se corta al cuarto de vuelta: equivocarse cuesta segundos, no la órbita entera.
 
 ### Cómo se muere

@@ -1,6 +1,6 @@
 # Movimiento y vuelo · 0.2
 
-El nivel 1 sirve para probar el recorrido con sus amenazas y el sandbox para repetir una maniobra en condiciones controladas. La campaña, los objetivos y el tono narrativo se mantienen.
+Los tres primeros capítulos presentan el movimiento a pie, la patineta y el dron. El barrio combina esas mecánicas con las amenazas. En el [sandbox](circuitos.md) podés repetir cada maniobra con el mismo punto de salida y comparar los tiempos.
 
 ## Una vuelta de prueba
 
@@ -12,6 +12,8 @@ El nivel 1 sirve para probar el recorrido con sus amenazas y el sandbox para rep
 | Salto | Tocá **Espacio** para un ollie corto o mantenelo y soltá para ganar altura. En movimiento, apretá **Ctrl** justo antes de apoyar. | Un **APOYO LIMPIO** se siente más amortiguado. Compará la cámara y el golpe con un salto común y con una caída desde altura. |
 | Mirador | Subí la rampa lateral y cruzá al andén. En el sandbox probá después el labio del medio tubo y un salto desde un riel. | La unión del andén se cruza rodando. El labio permite despegar. En el cruce de dos rieles, importa la dirección de llegada. |
 | Dron | Usá **C** para el visor. Desde Posición, tocá **M** una vez para entrar en **Cine**. Sin radio ni mando, mantené **S**, tocá **Enter**, soltá **S** y subí con **W**. Avanzá con la flecha arriba y soltala. | Observá el horizonte, cuánto tarda en frenar y las distancias en las cintas laterales. Al volver con **C**, las direcciones que seguías apretando se habilitan al soltarlas. |
+
+En **Acro**, probá rozar un aro, inclinarte contra la pared de la torre y hacer un flip en altura. Sólo el contacto que deja al dron empujando contra la superficie activa la recuperación. El dron conserva el daño y el movimiento paralelo a la pared. Al quedar derecho, vuelve a Acro.
 
 ## Ajustes
 

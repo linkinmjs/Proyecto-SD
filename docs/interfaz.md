@@ -25,9 +25,11 @@ Todo sale de la tarjeta de memoria: es lo que el grupo sale a llenar y lo que ti
 
 ## Textos
 
-En pantalla el relato es mínimo. Los menús no llevan lema, frases ni nombres: muestran la tarjeta y nada más. Los textos dicen qué hace cada cosa, cortos y de voseo.
+En pantalla el relato es mínimo. La portada superpone la tarjeta a una calle del barrio. Al elegir un recorrido se ven el lugar, la mecánica y la tarea. Los textos dicen qué hace cada cosa, cortos y de voseo.
 
 La cinta identifica la tarjeta con un número que recuerda a una fecha (`MemoryCard.CARD_ID`). La carga muestra solo su título y el avance.
+
+El [selector](capturas/selector.png) muestra una captura de cada nivel, tomada en Godot sin interfaz. `ChapterPreview` sigue el foco y el mouse. Para agregar una foto, sumala a `PLATES`, definí el tiempo y las memorias y traducí `ROUTE_<ID>` y `BRIEF_<ID>`. Los niveles sin foto siguen siendo jugables.
 
 ## Dónde está cada cosa
 
