@@ -63,6 +63,8 @@ func _ready() -> void:
 	await wait(0.1)
 	check(not get_tree().paused and not run.local_rig.player.input_enabled and run._pause_menu.can_process(),
 			"la pausa en red bloquea el control local y mantiene la sala")
+	check(is_equal_approx(run.local_rig.drone.flight_controller.input.power, 0.5),
+			"en Posición el menú mantiene el acelerador centrado")
 	run._pause_menu.unpause_game()
 	await wait(0.15)
 	check(run.local_rig.player.input_enabled, "recupera el control")

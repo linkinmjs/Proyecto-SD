@@ -245,7 +245,13 @@ func _block_controls() -> void:
 	local_rig.player.set_view_active(false)
 	local_rig.set_process_unhandled_input(false)
 	local_rig.radio.process_mode = Node.PROCESS_MODE_DISABLED
-	local_rig.drone.flight_controller.input = FlightCommand.new()
+	var neutral := FlightCommand.new()
+	var controller := local_rig.drone.flight_controller
+	# Con el menú en red la física sigue corriendo. En Posición, Cine y
+	# Speed, el acelerador centrado mantiene altura y en cero pide bajar.
+	if controller.flight_mode_idx in [FlightMode.Type.TRACK, FlightMode.Type.CINE, FlightMode.Type.SPEED]:
+		neutral.power = 0.5
+	controller.input = neutral
 
 
 func _on_resume() -> void:

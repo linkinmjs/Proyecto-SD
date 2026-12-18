@@ -133,8 +133,8 @@ HELP_AXIS_RANGES,"[b]Switches de varias posiciones[/b]
 Podés asignar el mismo eje a varias acciones (potenciómetros y switches de 3 posiciones): cada acción tiene su propio rango activo dentro del eje.","[b]Multi-position switches[/b]
 You can assign the same axis to several actions (potentiometers and 3-position switches): each action has its own active range on the axis."
 HELP_DEVICE,"[b]Qué necesitás[/b]
-El jugador se maneja con teclado y mouse. Para volar el dron hace falta un gamepad o una radio (emisora), o cualquier dispositivo con 4 ejes que tu computadora reconozca: acelerador, yaw, pitch y roll. Los ejes se asignan y se calibran en Opciones > Controles.","[b]What you need[/b]
-The player is controlled with keyboard and mouse. To fly the drone you need a gamepad or a radio transmitter, or really any device with 4 axes that your computer recognizes: throttle, yaw, pitch and roll. Assign and calibrate the axes in Options > Controls."
+Podés jugar con teclado y mouse. Sin mando conectado, tocá C para entrar al visor, mantené S y pulsá Enter para armar el dron. Soltá S. W y S controlan la altura en Posición, las flechas te mueven y A y D te hacen girar. Si usás gamepad o emisora, calibrá los ejes en Opciones > Controles.","[b]What you need[/b]
+You can play with a keyboard and mouse. With no controller connected, press C for FPV, hold S and press Enter to arm. Release S. In Position mode use W and S for altitude, arrows to move and A and D to turn. To use a gamepad or radio, calibrate its axes in Options > Controls."
 HELP_FLIGHT_MODES,"[b]Modos de vuelo y color del LED[/b]
   •  Rojo: acro
   •  Azul: horizon
@@ -166,13 +166,13 @@ HELP_KEYBOARD,"[b]Teclas y botones[/b] (entre paréntesis, el botón del gamepad
   •  M (A) cambia el modo de vuelo
   •  Retroceso (Back) da el dron por perdido: vuelve a tus manos cuando termina de recargarse
   •  Escape (Start) abre el menú de pausa
-Herramientas de desarrollo: Tab abre el panel de debug del jugador, R reinicia al jugador, F2 reinicia la escena y F1 fuerza una caída.","[b]Keys and buttons[/b] (gamepad button in parentheses)
+En red, Esc muestra la IP local del anfitrión en su pantalla.","[b]Keys and buttons[/b] (gamepad button in parentheses)
   •  C (Y) switches between the player's view and the drone's
   •  Enter (LB) arms and disarms the drone
   •  M (A) cycles through flight modes
   •  Backspace (Back) gives the drone up as lost: it comes back to your hands once it recharges
   •  Escape (Start) opens the pause menu
-Development tools: Tab opens the player debug panel, R resets the player, F2 restarts the scene and F1 forces a fall."
+When hosting, press Esc to see your local IP."
 HELP_MENU_NAVIGATION,"[b]Menús con un solo periférico[/b]
 Con gamepad: cruceta para moverte, A para aceptar y B para volver.
 Con radio: pitch arriba y abajo para moverte, roll a la derecha para aceptar y roll a la izquierda para volver (sobre un deslizador, roll ajusta el valor). Podés cambiar el esquema en Opciones > Juego y HUD.","[b]Menus with a single device[/b]
@@ -189,7 +189,7 @@ HELP_PLAYER,"[b]A pie y en skate[/b] (teclado y mouse)
   •  E levanta la patineta del piso después de una caída
   •  E agarra el dron cuando lo tenés cerca y desarmado; con el dron encima, E lo deja en el piso delante tuyo
   •  E agarra una memoria SD
-  •  Clic izquierdo o Q tira una piedra hacia donde mirás; para la siguiente hay que esperar unos segundos. Una pedrada hace explotar un dron enemigo, deja ciega una cámara o acciona un blanco
+  •  Clic izquierdo o Q tira una piedra hacia donde mirás. Apuntá al centro del guardián y esperá unos segundos entre tiros.
 La sensibilidad del mouse se ajusta en Opciones > Juego y HUD.","[b]On foot and on the skateboard[/b] (keyboard and mouse)
   •  W A S D to move and the mouse to look around
   •  Space jumps, Shift runs and Ctrl crouches
@@ -201,20 +201,20 @@ La sensibilidad del mouse se ajusta en Opciones > Juego y HUD.","[b]On foot and 
   •  E picks the skateboard up from the ground after a fall
   •  E picks the drone up when it is close and disarmed; while you carry it, E sets it down in front of you
   •  E picks up an SD memory card
-  •  Left click or Q throws a stone where you are looking; you have to wait a few seconds for the next one. A stone blows up an enemy drone, blinds a camera or triggers a target
+  •  Left click or Q throws a stone where you are looking. Aim at the center of the guardian and wait a few seconds between throws.
 Mouse sensitivity is set in Options > Game and HUD."
 HELP_TITLE,Ayuda,Help
 HELP_TRICKS,"[b]Trucos[/b]
   •  En el aire, Espacio hace un truco según la dirección que mantengas: solo o con W, kickflip; con D, heelflip; con A, pop shove-it; con S, 360 flip, que tarda más. Si aterrizás antes de que termine, te caés.
   •  Al caer sobre un riel o un borde, la tabla se desliza: derecho es un 50-50 y entrando cruzado, un boardslide. Mantené el equilibrio con A y D para que el marcador quede en el centro; cuanto más dura, más difícil se pone. Si llega a un extremo, te caés. Espacio salta del riel.
   •  Con el dron se reconocen flips, rolls, giros 360, picadas, split-S, Immelmann, órbitas y power loops.
-  •  En el parque el equipo tiene 45 segundos para llegar a 600 puntos. El primer truco inicia el reloj. Al agotarse el tiempo se puede volver a intentar.
+  •  En el parque el equipo tiene 45 segundos para llegar a 600 puntos. El primer truco o aro inicia el reloj. Cada aro suma 150 puntos una vez por intento.
   •  En medio de un flip o un roll, el dron esquiva tiros y explosiones.
 Los nombres de los trucos que hacés seguidos aparecen abajo del centro de la pantalla. La línea se borra cuando pasa un momento sin hacer otro, o si te caés o chocás el dron.","[b]Tricks[/b]
   •  In the air, Space does a trick depending on the direction you hold: alone or with W, kickflip; with D, heelflip; with A, pop shove-it; with S, 360 flip, which takes longer. If you land before it finishes, you fall.
   •  When you land on a rail or a ledge, the board slides: straight on it is a 50-50, and coming in crossed, a boardslide. Keep your balance with A and D so the marker stays in the center; the longer it lasts, the harder it gets. If it reaches an end, you fall. Space jumps off the rail.
   •  The drone recognizes flips, rolls, 360 spins, dives, split-S, Immelmanns, orbits and power loops.
-  •  In the park your team has 45 seconds to reach 600 points. The first trick starts the clock. Try again if time runs out.
+  •  In the park your team has 45 seconds to reach 600 points. The first trick or ring starts the clock. Each ring is worth 150 points once per attempt.
   •  In the middle of a flip or a roll, the drone dodges shots and explosions.
 The names of the tricks you do back to back show up below the center of the screen. The line clears after a moment without another trick, or if you fall or crash the drone."
 HELP_VIEWS,"[b]Dos vistas[/b]
