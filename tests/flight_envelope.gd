@@ -1,5 +1,5 @@
 # Límites de las curvas, masa, mando diagonal, viento y lectura del giróscopo.
-extends Node
+extends "res://tests/support/simulation.gd"
 
 var fails := 0
 var drone: Drone
@@ -246,9 +246,4 @@ func _ready() -> void:
 	fc._on_disarm_input()
 	await seconds(1.0)
 	print("RESULTADO flight_envelope: %d fallas" % fails)
-	get_tree().unload_current_scene()
-	# El mezclador necesita tiempo real para retirar las voces con --fixed-fps.
-	for frame in 30:
-		OS.delay_msec(10)
-		await get_tree().process_frame
-	get_tree().quit(fails)
+	await finish_simulation(fails)

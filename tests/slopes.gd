@@ -7,7 +7,7 @@
 #   - en skate parado subir cuesta cada vez más y bajar suma velocidad por encima del máximo en plano;
 #     sin tocar nada la tabla se queda (salvo en la rampa que ya es casi una pared);
 #   - agachado siempre se baja, cada vez más rápido y más rápido que parado.
-extends Node
+extends "res://tests/support/simulation.gd"
 
 const FACE_WEST := Basis(Vector3(0, 0, -1), Vector3.UP, Vector3(1, 0, 0))   # cuesta arriba (-X)
 const FACE_EAST := Basis(Vector3(0, 0, 1), Vector3.UP, Vector3(-1, 0, 0))   # cuesta abajo (+X)
@@ -275,4 +275,4 @@ func _ready() -> void:
 		prev_s1 = d["s1"]
 
 	print("\nRESULTADO pendientes: %d fallas" % fails)
-	get_tree().quit(fails)
+	await finish_simulation(fails)

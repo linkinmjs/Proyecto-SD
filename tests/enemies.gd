@@ -3,7 +3,7 @@
 # dron bebé explota si se le acercan; las piedras detonan, ciegan y accionan; el dron propio se
 # rompe, esquiva en un flip y vuelve al inventario.
 # Correr con: tests/run_headless.sh tests/enemies.gd (ver tests/README.md)
-extends Node
+extends "res://tests/support/simulation.gd"
 
 const TEMPLATE := "res://levels/template/level_template.tscn"
 const HOME := Vector3(0, 0.05, 0)
@@ -146,7 +146,7 @@ func _ready() -> void:
 	await _stones()
 	await _own_drone()
 	print("\nRESULTADO enemies: %d fallas" % fails)
-	get_tree().quit(fails)
+	await finish_simulation(fails)
 
 
 func _sniper() -> void:

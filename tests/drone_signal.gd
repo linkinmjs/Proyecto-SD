@@ -2,7 +2,7 @@
 # vista del dron; el contorno solo está en la vista del jugador y con el dron lejos. También el
 # contorno de la patineta suelta, que usa el mismo componente.
 # Correr con: tests/run_headless.sh tests/drone_signal.gd (ver tests/README.md)
-extends Node
+extends "res://tests/support/simulation.gd"
 
 # Zona libre del piso exterior (y = 0.48)
 const BASE := Vector3(150.0, 0.48, -40.0)
@@ -155,4 +155,4 @@ func _ready() -> void:
 	check(seen_on and seen_off, "y parpadea antes de volver sola")
 
 	print("\nRESULTADO drone_signal: %d fallas" % fails)
-	get_tree().quit(fails)
+	await finish_simulation(fails)

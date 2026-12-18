@@ -1,6 +1,6 @@
 # Regresiones de bugs arreglados: cámara bajo techo, reinicio agachado, yaw tras caída, dirección de F1, agachado cayendo a InAir.
 # Correr con: tests/run_headless.sh tests/regressions.gd (ver tests/README.md)
-extends Node
+extends "res://tests/support/simulation.gd"
 # Los ticks del probe están pensados a 60 Hz; ticks(n) los pasa al tick rate del proyecto (mismo tiempo).
 # pf() espera process frames (teclas que se sueltan antes del siguiente tick): no se convierte.
 var fails := 0
@@ -102,4 +102,4 @@ func _ready() -> void:
 	check(st() == "Fallen" and p().is_on_floor() and p().global_position.y < 1.0, "caído y en el piso (estado=%s piso=%s y=%.2f)" % [st(), p().is_on_floor(), p().global_position.y])
 	print("
 RESULTADO regresiones: %d fallas" % fails)
-	get_tree().quit(fails)
+	await finish_simulation(fails)

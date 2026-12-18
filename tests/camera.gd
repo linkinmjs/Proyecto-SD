@@ -1,6 +1,6 @@
 # Cámara parcial (nodo Tilt): input direccional, inclinación en la pared y recuperación, yaw inclinado.
 # Correr con: tests/run_headless.sh tests/camera.gd (ver tests/README.md)
-extends Node
+extends "res://tests/support/simulation.gd"
 # T4: cámara parcial (Tilt)
 # Los ticks del probe están pensados a 60 Hz; ticks(n) los pasa al tick rate del proyecto (mismo tiempo).
 var fails := 0
@@ -102,4 +102,4 @@ func _ready() -> void:
 	check(absf(absf(turned) - 90.0) < 15.0, "girar 90° la cabeza gira ~90° el forward aplanado")
 
 	print("\nRESULTADO T4: %d fallas" % fails)
-	get_tree().quit(fails)
+	await finish_simulation(fails)

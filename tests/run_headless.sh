@@ -25,6 +25,9 @@ fi
 rm -rf "$WORK"
 mkdir -p "$COPY" "$WORK/userdata" "$WORK/logs"
 tar --exclude=./.godot --exclude=./tests --exclude=./.git --exclude=./.claude -cf - -C "$PROJECT" . | tar -xf - -C "$COPY"
+mkdir -p "$COPY/tests/support"
+cp "$HERE/.gdignore" "$COPY/tests/"
+cp "$HERE/support/simulation.gd" "$COPY/tests/support/"
 
 # user:// (ajustes del juego, logs) y los datos del editor van a la carpeta temporal: el juego real
 # puede estar abierto y los probes arrancan siempre con los ajustes por defecto.

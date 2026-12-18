@@ -1,5 +1,5 @@
 # Acro usa la asistencia sólo cuando hay contacto con el terreno.
-extends Node
+extends "res://tests/support/simulation.gd"
 
 # Zona libre del piso exterior (y = 0.48)
 const BASE := Vector3(150.0, 0.48, -40.0)
@@ -96,10 +96,4 @@ func _ready() -> void:
 	drone.flight_controller._on_disarm_input()
 	check(mode() == FlightMode.Type.ACRO and not drone.is_flying(), "desarmar interrumpe el rescate")
 	print("RESULTADO acro_contact: %d fallas" % fails)
-	get_tree().unload_current_scene()
-	# El mezclador usa tiempo real incluso con --fixed-fps. Dejar que retire
-	# los sonidos pendientes después de soltar el nivel.
-	for frame in 30:
-		OS.delay_msec(10)
-		await get_tree().process_frame
-	get_tree().quit(fails)
+	await finish_simulation(fails)

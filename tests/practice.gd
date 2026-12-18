@@ -1,5 +1,5 @@
 # Pistas del sandbox. Prueba entradas reales, colisiones, cruces entre ticks y reinicio.
-extends Node
+extends "res://tests/support/simulation.gd"
 
 var fails := 0
 var panel: Practice
@@ -54,13 +54,7 @@ func _ready() -> void:
 	await key(KEY_0)
 	check(not panel.current and rig.view == PilotRig.View.PLAYER and rig.player.auto_step_off, "salir a libre")
 	print("RESULTADO practice: %d fallas" % fails)
-	get_tree().unload_current_scene()
-	# El mezclador usa tiempo real incluso con --fixed-fps. Dejar que retire
-	# los sonidos pendientes después de soltar el nivel.
-	for frame in 30:
-		OS.delay_msec(10)
-		await get_tree().process_frame
-	get_tree().quit(fails)
+	await finish_simulation(fails)
 
 
 func _rings(track: PracticeTrack) -> void:

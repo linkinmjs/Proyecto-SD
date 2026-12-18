@@ -1,6 +1,6 @@
 # Half-pipe: energía en la transición, drop-in, salida por el labio, aterrizar en la pared, salto en la pared.
 # Correr con: tests/run_headless.sh tests/halfpipe.gd (ver tests/README.md)
-extends Node
+extends "res://tests/support/simulation.gd"
 # T2/T3: half-pipe (centro z=-27, piso y=0.5, labio y=2.98)
 # Los ticks del probe están pensados a 60 Hz; ticks(n) los pasa al tick rate del proyecto (mismo tiempo).
 var fails := 0
@@ -186,6 +186,4 @@ func _ready() -> void:
 	check(_jumped and _speed_after >= _speed_before - 0.1, "salto en pared conserva la velocidad")
 
 	print("\nRESULTADO T2/T3: %d fallas" % fails)
-	get_tree().unload_current_scene()
-	await get_tree().create_timer(0.5).timeout
-	get_tree().quit(fails)
+	await finish_simulation(fails)

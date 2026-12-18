@@ -1,6 +1,6 @@
 # Nivel 1 por tramos. Se ubica al jugador para cada interacción y se simulan las pedradas.
 # El dron sale desde su punto inicial. El vuelo, las rampas y la extracción corren en el juego.
-extends Node
+extends "res://tests/support/simulation.gd"
 
 const LEVEL := "res://levels/level_1/level_1.tscn"
 var fails := 0
@@ -101,9 +101,7 @@ func _ready() -> void:
 	check(complete and get_tree().paused, "tres memorias y extracción completa en la terminal")
 	get_tree().paused = false
 	print("RESULTADO courtyard: %d fallas" % fails)
-	get_tree().unload_current_scene()
-	await seconds(0.5)
-	get_tree().quit(fails)
+	await finish_simulation(fails)
 
 
 # Comprobamos el ancho útil de la vía con los sólidos reales, incluso en los giros.

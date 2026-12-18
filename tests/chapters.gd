@@ -1,6 +1,6 @@
 # Los tres recorridos de introducción. Movimiento real hasta el objetivo.
 # En los dos primeros se aísla la recogida. En la escuela se vuelve a pie sin reposicionar.
-extends Node
+extends "res://tests/support/simulation.gd"
 
 var fails := 0
 var level: Level
@@ -64,13 +64,7 @@ func _ready() -> void:
 	check(LevelCatalog.next_chapter(LevelCatalog.get_scene_path(ids[3])).is_empty() and
 			LevelCatalog.next_chapter(LevelCatalog.get_scene_path("sandbox")).is_empty(), "fin de campaña y práctica libre")
 	print("RESULTADO chapters: %d fallas" % fails)
-	get_tree().unload_current_scene()
-	# El mezclador usa tiempo real incluso con --fixed-fps. Dejar que retire
-	# los sonidos pendientes después de soltar el nivel.
-	for frame in 30:
-		OS.delay_msec(10)
-		await get_tree().process_frame
-	get_tree().quit(fails)
+	await finish_simulation(fails)
 
 
 func _courtyard() -> void:

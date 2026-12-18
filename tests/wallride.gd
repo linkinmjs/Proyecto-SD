@@ -1,7 +1,7 @@
 # Wallride: solo sobre muros marcados (capa 5), solo desde el aire, de costado; gravedad reducida;
 # salida por salto, borde o piso. Muro marcado en x=-30 (z de -40 a -32), muro sin marcar en x=-24.
 # Correr con: tests/run_headless.sh tests/wallride.gd (ver tests/README.md)
-extends Node
+extends "res://tests/support/simulation.gd"
 # Los ticks del probe están pensados a 60 Hz; ticks(n) los pasa al tick rate del proyecto (mismo tiempo).
 var fails := 0
 
@@ -192,4 +192,4 @@ func _ready() -> void:
 	check(_ground_tick > 0 and absf(_ground_vel.z) >= 2.0, "conserva la lateral al tocar el piso (vz=%.2f)" % _ground_vel.z)
 
 	print("\nRESULTADO wallride: %d fallas" % fails)
-	get_tree().quit(fails)
+	await finish_simulation(fails)

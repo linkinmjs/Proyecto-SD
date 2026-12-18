@@ -1,5 +1,5 @@
 # Mismas entradas en pasos de física. Repetir a 30, 60 y 120 FPS con RENDER_FPS.
-extends Node
+extends "res://tests/support/simulation.gd"
 
 const FLOOR := Vector3(150, 0.48, -40)
 var fails := 0
@@ -40,12 +40,7 @@ func _ready() -> void:
 	await _landings()
 	await _view()
 	print("RESULTADO movimiento: %d fallas" % fails)
-	get_tree().unload_current_scene()
-	# El mezclador necesita tiempo real para retirar las voces con --fixed-fps.
-	for frame in 30:
-		OS.delay_msec(10)
-		await get_tree().process_frame
-	get_tree().quit(fails)
+	await finish_simulation(fails)
 
 
 func _foot() -> void:

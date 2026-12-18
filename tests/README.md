@@ -61,6 +61,8 @@ Cada probe termina con `RESULTADO ... (N fallas)` y el proceso sale con ese cód
 
 ## Cómo corre
 
+Los probes que reproducen sonidos pueden extender `"res://tests/support/simulation.gd"` y cerrar con `await finish_simulation(fails)`. El runner incluye ese archivo en la copia. Al terminar se descarga la escena y se deja que el mezclador retire las voces en tiempo real, incluso con `--fixed-fps`.
+
 - La copia va a `${TMPDIR:-/tmp}/proyecto-sd-headless-tests/project` (sin `.godot`, `.git`, `.claude` ni `tests`); se importa una vez y después corre cada probe. La importación headless a veces se corta sola a mitad de camino: el runner comprueba que cada `.import` tenga su archivo generado, la repite hasta 3 veces y, si no termina, aborta en vez de correr los probes con escenas rotas.
 - La escena principal es la placa de arranque, así que el runner pasa el sandbox por línea de comandos: `godot --headless --path <copia> res://levels/sandbox/sandbox.tscn`. No pasa por el menú ni por `Global.load_startup_settings()`.
 - `user://` (ajustes, logs) y los datos del editor van a `.../proyecto-sd-headless-tests/userdata` (`APPDATA` en Windows, `XDG_DATA_HOME` en Linux): no se tocan los del juego real y los probes arrancan con los ajustes por defecto.

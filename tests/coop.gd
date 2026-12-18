@@ -1,6 +1,6 @@
 # Prueba el circuito sin red en la copia del runner. Usa la física real del
 # skate, el dron y las piedras. Reubica al piloto al comienzo de cada tramo.
-extends Node
+extends "res://tests/support/simulation.gd"
 
 var fails := 0
 var run: BlockRun
@@ -65,11 +65,7 @@ func _ready() -> void:
 	check(run.progress.kind() == BlockProgress.Kind.POOL and run.progress.number == 4 and run.progress.count() == 0,
 			"otra vuelta con las tres memorias")
 	print("RESULTADO coop: %d fallas" % fails)
-	get_tree().unload_current_scene()
-	for frame in 30:
-		OS.delay_msec(10)
-		await get_tree().process_frame
-	get_tree().quit(fails)
+	await finish_simulation(fails)
 
 
 func _pool() -> void:

@@ -1,6 +1,6 @@
 # Aterrizaje: conserva la velocidad tangencial de llegada; el peso va a la cámara (dip + shake).
 # Correr con: tests/run_headless.sh tests/landing.gd (ver tests/README.md)
-extends Node
+extends "res://tests/support/simulation.gd"
 # Los ticks del probe están pensados a 60 Hz; ticks(n) los pasa al tick rate del proyecto (mismo tiempo).
 var fails := 0
 
@@ -108,4 +108,4 @@ func _ready() -> void:
 	check(not l.fell, "sin Fallen")
 
 	print("\nRESULTADO aterrizaje: %d fallas" % fails)
-	get_tree().quit(fails)
+	await finish_simulation(fails)

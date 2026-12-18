@@ -1,6 +1,6 @@
 # Suite general: escena, geometría de los bloques, teleports, panel de debug, respawn, barra baja, half-pipe (informativo).
 # Correr con: tests/run_headless.sh tests/suite.gd (ver tests/README.md)
-extends Node
+extends "res://tests/support/simulation.gd"
 
 const AUTOLOADS := ["Global", "Audio", "Controls", "GameSettings", "Graphics", "QuadSettings",
 		"UI", "StickNavigation", "SceneTransition", "BlockNet", "DebugTools"]
@@ -165,7 +165,7 @@ func _ready() -> void:
 	print("  altura máx alcanzada=%.2f (labio en y=%.2f)  estados=%s  pos final=%s" % [max_y, hp_deck, states.keys(), player().global_position.snapped(Vector3.ONE * 0.01)])
 
 	print("\nRESULTADO: %s (%d fallas)" % ["OK" if fails == 0 else "CON FALLAS", fails])
-	get_tree().quit(fails)
+	await finish_simulation(fails)
 
 
 func _ride_to_bar(crouch: bool) -> void:

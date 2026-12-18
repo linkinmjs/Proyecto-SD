@@ -3,7 +3,7 @@
 # derecho y parejo, ningún corte deja triángulos degenerados, un hueco se atraviesa, la escena
 # guarda solo lo que se configuró y el nivel base arranca.
 # Correr con: tests/run_headless.sh tests/blocks.gd (ver tests/README.md)
-extends Node
+extends "res://tests/support/simulation.gd"
 
 const TEMPLATE := "res://levels/template/level_template.tscn"
 # Zona libre del piso exterior del sandbox (y = 0.48)
@@ -117,7 +117,7 @@ func _ready() -> void:
 	_saved_scene()
 	await _template()
 	print("\nRESULTADO blocks: %d fallas" % fails)
-	get_tree().quit(fails)
+	await finish_simulation(fails)
 
 
 func _faces() -> void:

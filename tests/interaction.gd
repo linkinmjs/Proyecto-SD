@@ -1,7 +1,7 @@
 # Interacción con `interact` (E): agarrar y dejar el dron, levantar la patineta, el cartel del HUD
 # y los casos en que no se puede (dron armado, de espaldas, detrás de una pared).
 # Correr con: tests/run_headless.sh tests/interaction.gd (ver tests/README.md)
-extends Node
+extends "res://tests/support/simulation.gd"
 
 # Zona libre del piso exterior (y = 0.48), lejos de los bloques del sandbox
 const BASE := Vector3(150.0, 0.48, 40.0)
@@ -256,4 +256,4 @@ func _ready() -> void:
 		check(false, "no apareció la tabla (%d)" % boards.size())
 
 	print("\nRESULTADO interacción: %d fallas" % fails)
-	get_tree().quit(fails)
+	await finish_simulation(fails)

@@ -1,5 +1,5 @@
 # Registro desde la escuela, sigilo y guardado aislado del archivo del jugador.
-extends Node
+extends "res://tests/support/simulation.gd"
 
 var fails := 0
 var level: Level
@@ -71,11 +71,7 @@ func _ready() -> void:
 	DirAccess.remove_absolute(folder)
 	await _archive()
 	print("RESULTADO fieldwork: %d fallas" % fails)
-	get_tree().unload_current_scene()
-	for frame in 30:
-		OS.delay_msec(10)
-		await get_tree().process_frame
-	get_tree().quit(fails)
+	await finish_simulation(fails)
 
 
 func _sight() -> void:

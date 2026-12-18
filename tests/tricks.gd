@@ -1,6 +1,6 @@
 # Trucos de skate, la línea de trucos y su HUD, y el minijuego de equilibrio del grind.
 # Correr con: tests/run_headless.sh tests/tricks.gd (ver tests/README.md)
-extends Node
+extends "res://tests/support/simulation.gd"
 
 # Zona libre del piso exterior (y = 0.48), lejos de los bloques del sandbox
 const BASE := Vector3(150.0, 0.48, 0.0)
@@ -122,7 +122,7 @@ func _ready() -> void:
 	await test_balance()
 
 	print("\nRESULTADO trucos: %d fallas" % fails)
-	get_tree().quit(fails)
+	await finish_simulation(fails)
 
 
 func test_feed() -> void:

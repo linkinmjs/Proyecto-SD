@@ -2,7 +2,7 @@
 # está, los sticks lo mueven según la nariz, al soltarlos frena ahí, rearmarlo en otro lado no lo
 # lleva de vuelta, y un golpe contra una pared no lo termina en el piso.
 # Correr con: tests/run_headless.sh tests/flight_modes.gd (ver tests/README.md)
-extends Node
+extends "res://tests/support/simulation.gd"
 
 # Zona libre del piso exterior (y = 0.48)
 const BASE := Vector3(150.0, 0.48, -40.0)
@@ -81,7 +81,7 @@ func _ready() -> void:
 	await _walls()
 	sticks(0.5)
 	print("\nRESULTADO flight_modes: %d fallas" % fails)
-	get_tree().quit(fails)
+	await finish_simulation(fails)
 
 
 func _hold() -> void:

@@ -2,7 +2,7 @@
 # el remoto no se queda con la cámara, la entrada, el HUD ni las herramientas de debug, y cada uno
 # es dueño de su dron y de su patineta. Es la base sobre la que va a montarse el multijugador.
 # Correr con: tests/run_headless.sh tests/participants.gd (ver tests/README.md)
-extends Node
+extends "res://tests/support/simulation.gd"
 
 const RIG_SCENE := "res://game/pilot_rig.tscn"
 const REMOTE_PEER := 2
@@ -150,4 +150,4 @@ func _ready() -> void:
 	check(get_tree().get_nodes_in_group("player").size() == 1, "queda un jugador")
 
 	print("\nRESULTADO participantes: %d fallas" % fails)
-	get_tree().quit(fails)
+	await finish_simulation(fails)
