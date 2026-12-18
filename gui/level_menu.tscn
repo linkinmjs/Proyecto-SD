@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://gui/level_menu.gd" id="1"]
 [ext_resource type="Script" path="res://gui/components/screen_header.gd" id="header"]
+[ext_resource type="Script" path="res://gui/components/chapter_preview.gd" id="preview"]
 
 [node name="LevelMenu" type="MarginContainer"]
 process_mode = 3
@@ -11,6 +12,11 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1")
+
+[node name="Preview" type="Control" parent="."]
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("preview")
 
 [node name="PanelContainer" type="PanelContainer" parent="."]
 custom_minimum_size = Vector2(560, 0)

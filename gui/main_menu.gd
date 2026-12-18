@@ -2,6 +2,10 @@ extends MenuScreen
 ## Start screen of the game. "Play" opens the level select.
 
 
+const NEIGHBORHOOD := preload("res://assets/levels/level_1.jpg")
+var _shade := _fade(UIPalette.BG, Color(UIPalette.BG, 0.38), Vector2(0.15, 0), Vector2(0.88, 0))
+var _floor_shade := _fade(Color(UIPalette.BG, 0.0), UIPalette.BG, Vector2(0, 0.56), Vector2(0, 1))
+
 var packed_level_menu := preload("res://gui/level_menu.tscn")
 var packed_quad_settings_menu := preload("res://gui/quad_settings_menu.tscn")
 var packed_options_menu := preload("res://gui/options_menu/options_menu.tscn")
@@ -33,6 +37,17 @@ func _ready() -> void:
 	for error in Global.startup_errors:
 		Global.show_error_popup(error)
 	Global.startup_errors.clear()
+
+
+func _draw() -> void:
+	super()
+	# La misma calle que se ve en el último capítulo, en el fondo de la tarjeta.
+	var source := NEIGHBORHOOD.get_size()
+	var crop := size / maxf(size.x / source.x, size.y / source.y)
+	var screen := Rect2(Vector2.ZERO, size)
+	draw_texture_rect_region(NEIGHBORHOOD, screen, Rect2((source - crop) * 0.5, crop))
+	draw_texture_rect(_shade, screen, false)
+	draw_texture_rect(_floor_shade, screen, false)
 
 
 func _on_play_pressed() -> void:

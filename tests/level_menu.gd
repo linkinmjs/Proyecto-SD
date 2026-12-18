@@ -152,6 +152,12 @@ func _ready() -> void:
 
 	print("== 6. El foco inicial")
 	check(focused() == list.get_child(0), "sin nivel jugado, arranca en el primero")
+	var preview := menu.get_node("Preview") as ChapterPreview
+	check(preview.visible and preview.selected == "chapter_1", "foto inicial del patio")
+	level_button(menu, "sandbox").grab_focus()
+	check(preview.selected == "sandbox", "la ficha sigue al foco")
+	level_button(menu, "chapter_3").mouse_entered.emit()
+	check(preview.selected == "chapter_3", "la ficha sigue al mouse")
 	var lang := TranslationServer.get_locale()
 	TranslationServer.set_locale("en")
 	await wait(0.1)
@@ -165,6 +171,8 @@ func _ready() -> void:
 	check(menu != null and focused() == level_button(menu, FAKE_LEVEL),
 			"vuelve a abrir en el último jugado (%s)" % (str(focused().get_path()) if focused() else "nada"))
 
+	if menu:
+		check(not menu.get_node("Preview").visible, "sin ficha para un nivel nuevo sin foto")
 	print("== 7. «Volver» regresa al menú principal")
 	if menu:
 		(menu.get_node("%ButtonBack") as Button).pressed.emit()

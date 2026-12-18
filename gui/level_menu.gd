@@ -3,6 +3,7 @@ extends MenuScreen
 ## itself as soon as its scene exists. A locked one is listed, but disabled.
 
 
+@onready var preview := $Preview as ChapterPreview
 @onready var level_list := %LevelList as VBoxContainer
 @onready var button_back := %ButtonBack as Button
 
@@ -13,6 +14,8 @@ var _buttons := {}
 func _ready() -> void:
 	_build_list()
 	initial_focus = _pick_initial_focus()
+	if initial_focus != button_back:
+		preview.show_level(_buttons.find_key(initial_focus))
 	super()
 	bind_back_button(button_back)
 
@@ -36,6 +39,8 @@ func _build_list() -> void:
 		button.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		button.disabled = not LevelCatalog.is_unlocked(id)
 		var _discard := button.pressed.connect(_on_level_pressed.bind(id))
+		_discard = button.focus_entered.connect(preview.show_level.bind(id))
+		_discard = button.mouse_entered.connect(preview.show_level.bind(id))
 		level_list.add_child(button)
 		_buttons[id] = button
 	_update_texts()

@@ -503,3 +503,14 @@ SCHOOL_SIGN,ESCUELA   09,SCHOOL   09
 BUS_DETOUR,La rampa lateral lleva a la parada. Podés subir a pie.,The side ramp leads to the stop. You can walk up.
 SCHOOL_CLIMB,Mantené W un segundo para despegar.,Hold W for a second to take off.
 SCHOOL_COLLECT,Acercate a los escombros y recogé la memoria con E.,Approach the rubble and pick up the card with E.
+ROUTE_CHAPTER_1,A pie,On foot
+ROUTE_CHAPTER_2,Patineta,Skateboard
+ROUTE_CHAPTER_3,Dron  /  Posición,Drone  /  Position
+ROUTE_LEVEL_1,Recorrido urbano,City run
+ROUTE_SANDBOX,Práctica libre,Free practice
+ROUTE_FREE,08 CIRCUITOS,08 COURSES
+BRIEF_CHAPTER_1,Pasá bajo la persiana y recuperá la memoria del patio.,Duck under the shutter and retrieve the card from the courtyard.
+BRIEF_CHAPTER_2,Saltá al otro andén y volvé con la memoria de la parada.,Jump to the far platform and bring back the card from the bus stop.
+BRIEF_CHAPTER_3,Orbitá los escombros para localizar la memoria de la escuela.,Circle the rubble to find the card in the schoolyard.
+BRIEF_LEVEL_1,Buscá las tres memorias y regresá a la terminal con vida.,Find all three cards and make it back to the terminal alive.
+BRIEF_SANDBOX,Elegí una pista con 1–8. F3 abre la lista y R reinicia el intento.,Select a course with 1–8. F3 opens the list and R restarts the run.
