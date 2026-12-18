@@ -16,7 +16,7 @@ func sm_physics_process(delta: float) -> void:
 	var speed := player_owner.WALK_SPEED * player_owner.foot_speed_factor()
 	player_owner.velocity.x = lerp(player_owner.velocity.x, speed * player_owner.input_direction.x, player_owner.foot_friction(delta))
 	player_owner.velocity.z = lerp(player_owner.velocity.z, speed * player_owner.input_direction.z, player_owner.foot_friction(delta))
-	player_owner.move_and_slide()
+	player_owner.move_on_foot()
 
 func sm_input(event: InputEvent) -> void:
 	# A PIE: salto al PRESIONAR

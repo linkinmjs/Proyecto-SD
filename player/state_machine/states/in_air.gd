@@ -176,7 +176,7 @@ func sm_input(event: InputEvent) -> void:
 	# Coyote jump: saltar dentro de la ventana después de caer de un borde
 	if player_owner.can_coyote_jump():
 		# Skate: coyote al SOLTAR jump (carga), A pie: coyote al PRESIONAR
-		if player_owner.on_board and event.is_action_released("jump"):
+		if player_owner.on_board and player_owner.jump_velocity > 0.0 and event.is_action_released("jump"):
 			player_owner.consume_coyote_jump()
 			var jump_force: float = clampf(
 				player_owner.jump_velocity,

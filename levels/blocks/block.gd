@@ -41,6 +41,10 @@ const EDGE_GRID := preload("res://assets/textures/greybox_teal_grid.png")
 const SIDE_COS := 0.7071
 ## Cuánto sobresale el recorte de la caja, para que no queden caras pegadas
 const CUT_MARGIN := 0.5
+## Cuánto más adentro que una arista o una cara de la caja pasa un corte que termina justo ahí (m).
+## Exacto, el redondeo deja triángulos de altura casi nula, y la física empuja al que los pisa hasta
+## la otra punta del triángulo: al pie de una rampa, un salto de más de un metro al costado.
+const EDGE_INSET := 0.001
 ## Dónde quedan los polígonos de los recortes según el eje por el que se extruyen (`_cut_axis`):
 ## las dos primeras columnas son los ejes x e y del polígono en la pieza y la tercera, el eje de la
 ## extrusión. Por X, x = Z e y = Y (de perfil); por Y, x = X e y = Z; por Z, x = X e y = Y.

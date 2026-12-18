@@ -194,6 +194,8 @@ var _skate_visual_rest_scale: Vector3
 @export var SURFACE_NORMAL_SMOOTH: float = 20.0     # suavizado de la normal para up_direction/cámara
 @export var AIR_UP_DECAY: float = 4.0               # cuánto tarda up_direction en volver a UP en el aire
 @export var VERT_LIP_RELEASE_VY: float = 2.0        # vy subiendo a partir de la cual no hay snap (salida por el labio)
+## Altura máxima sobre la salida de una transición, antes del extra por ollie.
+@export_range(0.25, 4.0, 0.05, "suffix:m") var VERT_AIR_HEIGHT := 1.35
 @export var VERT_ENERGY_KEEP: float = 1.0           # cuánta velocidad se devuelve tras cada cara del trimesh
 @export var VERT_JUMP_ALONG_NORMAL: float = 1.0     # 0 = salto vertical, 1 = salto a lo largo de la normal
 
@@ -583,6 +585,21 @@ func foot_friction(delta: float) -> float:
 	return 1.0 - pow(1.0 - FRICTION, delta * 60.0)
 
 
+## Mueve el cuerpo a pie, apoyado en el piso. Cuesta abajo la velocidad sigue la pendiente: si fuera
+## horizontal, el cuerpo quedaría en el aire y `move_and_slide()` lo bajaría de a escalones de
+## `safe_margin`, que se ven como un temblor. Cuesta arriba ya sube solo, y con velocidad hacia
+## arriba despegaría al final de la rampa.
+func move_on_foot() -> void:
+	var fall := velocity.y
+	if is_on_floor() and fall <= 0.0:
+		var n := get_floor_normal()
+		velocity.y = minf(-(n.x * velocity.x + n.z * velocity.z) / n.y, 0.0)
+	move_and_slide()
+	# Al pasarse de un borde la normal es la del borde, casi de costado: no es una caída
+	if not is_on_floor():
+		velocity.y = fall
+
+
 ## Factor de la velocidad a pie según la pendiente: 1 en plano, de costado, bajando y subiendo
 ## hasta FOOT_SLOPE_EASY_DEG; subiendo algo más empinado baja hasta FOOT_STEEP_SPEED_FACTOR en
 ## el límite caminable (más allá es una pared y directamente no se sube).
@@ -670,8 +687,10 @@ func _update_jump_charge(delta: float) -> void:
 		jump_fully_charged = false
 		return
 
-	# Solo en piso
+	# Una carga sólo se conserva durante la tolerancia de salida del borde.
 	if not is_on_floor():
+		if not can_coyote_jump():
+			jump_velocity = 0.0
 		jump_fully_charged = false
 		return
 
@@ -1115,6 +1134,7 @@ func landing_feedback(impact: float) -> void:
 ## de la normal conservando la velocidad tangencial (subiendo una pared no frena).
 func apply_jump(force: float) -> void:
 	var dir := Vector3.UP
+	var from_curve := on_board and is_on_floor() and on_vert_surface and vert_weight > 0.0 and not wallride_active
 	if on_board and is_on_floor():
 		dir = Vector3.UP.lerp(get_floor_normal(), VERT_JUMP_ALONG_NORMAL * vert_weight).normalized()
 		# En wallride la normal es horizontal: mezclar hacia arriba para que el salto tenga altura
@@ -1124,6 +1144,8 @@ func apply_jump(force: float) -> void:
 		wallride_active = false
 		_wallride_cooldown = WALLRIDE_REENTER_COOLDOWN
 	velocity = velocity - dir * velocity.dot(dir) + dir * force
+	if from_curve:
+		skate_physics.limit_air(force)
 
 
 ## Velocidad sobre la superficie (3D tangencial en skate y piso; horizontal en el resto).

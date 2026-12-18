@@ -142,7 +142,7 @@ func _ready() -> void:
 	check(r.max_y < foot_limit_y + 0.1 and r.max_y < 2.7, "a pie no pasa del límite caminable y=%.2f ni llega al labio (max_y=%.2f)" % [foot_limit_y, r.max_y])
 	check(not r.fell, "sin Fallen")
 
-	print("== T3.1 salida por el labio (v=10, h teórica 5 m)")
+	print("== T3.1 salida por el labio (v=10 m/s)")
 	place(Vector3(0, 0.5, -27), Vector3.RIGHT, true)
 	await frames(10)
 	pl.velocity = Vector3(10, 0, 0)
@@ -152,6 +152,16 @@ func _ready() -> void:
 	check(r.first_air_tick >= 0 and r.first_air_vy > 0.0, "salió a InAir subiendo (vy=%.2f)" % r.first_air_vy)
 	check(not r.fell, "sin Fallen")
 	check(absf(pl.global_position.x) < 12.0 and pl.is_on_floor() and r.end_state != "InAir", "terminó en piso cerca del tubo (x=%.1f estado=%s)" % [pl.global_position.x, r.end_state])
+
+	print("== T3.1b salida con sprint y con velocidad extra")
+	for speed: float in [8.0, 16.0, 25.0]:
+		place(Vector3(0, 0.5, -27), Vector3.RIGHT, true)
+		await frames(10)
+		pl.velocity = Vector3.RIGHT * speed
+		r = await run_ticks(170, ["up", "sprint"])
+		var height := r.max_y - 2.98
+		check(r.first_air_vy > 0.0 and height > 0.3 and height < pl.VERT_AIR_HEIGHT + 0.12,
+				"entrada a %.0f m/s con sprint, %.2f m sobre el labio" % [speed, height])
 
 	print("== T3.2 aterrizar en la pared")
 	place(Vector3(5.6, 5.0, -27), Vector3.LEFT, true)
@@ -176,4 +186,6 @@ func _ready() -> void:
 	check(_jumped and _speed_after >= _speed_before - 0.1, "salto en pared conserva la velocidad")
 
 	print("\nRESULTADO T2/T3: %d fallas" % fails)
+	get_tree().unload_current_scene()
+	await get_tree().create_timer(0.5).timeout
 	get_tree().quit(fails)
