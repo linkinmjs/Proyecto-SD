@@ -155,7 +155,7 @@ func _ready() -> void:
 	var lang := TranslationServer.get_locale()
 	TranslationServer.set_locale("en")
 	await wait(0.1)
-	check(level_button(menu, "level_1").text == "Level 1", "cambiar el idioma cambia los títulos")
+	check(level_button(menu, "level_1").text == "04   The neighborhood", "cambiar el idioma cambia los títulos")
 	TranslationServer.set_locale(lang)
 	await wait(0.1)
 	LevelCatalog.last_played = FAKE_LEVEL

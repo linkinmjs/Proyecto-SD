@@ -481,3 +481,25 @@ PRACTICE_LOOP_1,Pasá por debajo del arco,Fly under the arch
 PRACTICE_LOOP_2,Volvé por encima del arco,Return over the arch
 PRACTICE_LOOP_3,Bajá por el aro horizontal,Dive through the horizontal ring
 PRACTICE_LOOP_4,Salí hacia el último aro,Exit through the last ring
+LEVEL_CHAPTER_1,01   Las llaves,01   The keys
+LEVEL_CHAPTER_2,02   Último servicio,02   Last service
+LEVEL_CHAPTER_3,03   La señal,03   The signal
+LEVEL_LEVEL_1,04   El barrio,04   The neighborhood
+MISSION_NEXT,Siguiente capítulo,Next chapter
+KEYS_ENTER,Pasá bajo la persiana con Ctrl. La memoria quedó en el patio.,Crouch under the shutter with Ctrl. The card is in the courtyard.
+KEYS_JUMP,Saltá los dos desniveles con Espacio. Acercate a la memoria y pulsá E.,Jump the two steps with Space. Approach the card and press E.
+BUS_ENTER,Subí a la tabla con X. Usá W y Shift para tomar la rampa.,Press X to get on the board. Use W and Shift to take the ramp.
+BUS_JUMP,Acelerá con W y Shift. Cargá con Espacio y soltá antes del borde.,Use W and Shift to speed up. Hold Space and release before the edge.
+BUS_CARD,Recogé la memoria de la parada con E.,Collect the card at the bus stop with E.
+SCHOOL_ENTER,Usá C para ver la cancha desde el dron.,Press C to see the court through the drone.
+SCHOOL_ARM,Bajá el acelerador con S y armá con Enter. Subí con W.,Hold S for low throttle and arm with Enter. Use W to climb.
+SCHOOL_ORBIT,"Soltá W, mirá al centro y mantené la flecha derecha para dar una vuelta.","Release W, face the center and hold the right arrow for one lap."
+SCHOOL_FOUND,La memoria está en la cancha. Volvé al jugador con C.,The card is on the court. Press C to return to the player.
+CHAPTER_RETURN,Volvé al rectángulo verde en la entrada y quedate ahí tres segundos.,Return to the green rectangle at the entrance and stay for three seconds.
+CHAPTER_STOWED,Dejá el dron con E cuando esté disponible.,Press E to put the drone down when it is available.
+DOOR_NUMBER,PATIO  14,COURT  14
+BUS_SIGN,71   /   TERMINAL,71   /   TERMINAL
+SCHOOL_SIGN,ESCUELA   09,SCHOOL   09
+BUS_DETOUR,La rampa lateral lleva a la parada. Podés subir a pie.,The side ramp leads to the stop. You can walk up.
+SCHOOL_CLIMB,Mantené W un segundo para despegar.,Hold W for a second to take off.
+SCHOOL_COLLECT,Acercate a los escombros y recogé la memoria con E.,Approach the rubble and pick up the card with E.

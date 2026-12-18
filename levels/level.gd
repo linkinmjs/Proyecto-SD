@@ -122,12 +122,17 @@ func _on_extracted(complete: bool) -> void:
 func _finish() -> void:
 	get_tree().paused = true
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-	var again: bool = await UI.confirm("MISSION_COMPLETE", "MISSION_REPLAY", "MENU_RETURN_TO_MAIN")
-	if again:
-		get_tree().paused = false
+	var next := LevelCatalog.next_chapter(scene_file_path)
+	var action := "MISSION_REPLAY" if next.is_empty() else "MISSION_NEXT"
+	if not await UI.confirm("MISSION_COMPLETE", action, "MENU_RETURN_TO_MAIN"):
+		_on_return_to_menu()
+		return
+	get_tree().paused = false
+	if next.is_empty():
 		_reload()
 	else:
-		_on_return_to_menu()
+		LevelCatalog.last_played = next
+		SceneTransition.change_scene(LevelCatalog.get_scene_path(next), true)
 
 
 func _reload() -> void:

@@ -15,6 +15,8 @@ const LEVELS_DIR := "res://levels/"
 ## Va siempre al final de la lista
 const SANDBOX_ID := "sandbox"
 const NUMBERED_PREFIX := "level_"
+## El barrio conserva la ruta original para las escenas y herramientas ya existentes.
+const CHAPTERS := ["chapter_1", "chapter_2", "chapter_3", "level_1"]
 
 ## El último nivel que se abrió desde el selector en esta sesión ("" si todavía ninguno)
 static var last_played := ""
@@ -30,7 +32,22 @@ static func get_ids() -> PackedStringArray:
 		var id := entry.trim_suffix("/")
 		if ResourceLoader.list_directory(LEVELS_DIR + entry).has(id + ".tscn"):
 			var _discard := ids.append(id)
-	return sort_ids(ids)
+	var ordered := sort_ids(ids)
+	var chapters := PackedStringArray()
+	for chapter: String in CHAPTERS:
+		var index := ordered.find(chapter)
+		if index >= 0:
+			chapters.append(chapter)
+			ordered.remove_at(index)
+	chapters.append_array(ordered)
+	return chapters
+
+
+static func next_chapter(path: String) -> String:
+	var index := CHAPTERS.find(path.get_file().get_basename())
+	if index < 0 or index + 1 >= CHAPTERS.size() or path != get_scene_path(CHAPTERS[index]):
+		return ""
+	return CHAPTERS[index + 1]
 
 
 ## Orden natural (`level_2` antes que `level_10`), sin mirar mayúsculas, y el sandbox al final.

@@ -6,6 +6,7 @@ extends RefCounted
 enum Landing {NONE, SOFT, PERFECT, HEAVY}
 
 const BASE_FOV := 75.0
+const STEPS := [preload("res://assets/audio/game/step_0.wav"), preload("res://assets/audio/game/step_1.wav")]
 var last_landing := Landing.NONE
 var clean_landing_left := 0.0
 var _pl: Player
@@ -58,7 +59,11 @@ func step(dt: float) -> void:
 	var walking := not pl.on_board and pl.is_on_floor() and not pl.dead and speed > 0.1
 	var stride := lerpf(1.35, 2.1, smoothstep(3.0, 8.0, speed))
 	if walking:
+		var old_side := _phase >= PI
 		_phase = fposmod(_phase + PI * minf(speed, pl.SPRINT_SPEED) * dt / stride, TAU)
+		if old_side != (_phase >= PI):
+			var gain := lerpf(-22.0, -14.0, smoothstep(1.0, 8.0, speed))
+			Sfx.play_at(pl, STEPS[int(old_side)], pl.global_position, 2.2, gain - (7.0 if pl.is_crouching else 0.0))
 	var gait := smoothstep(0.0, 3.0, speed) * (0.45 if pl.is_crouching else 1.0)
 	var t := 1.0 - exp(-13.0 * dt)
 	_bob = lerpf(_bob, gait * pl.CAMERA_STEP_HEIGHT if walking else 0.0, t)
