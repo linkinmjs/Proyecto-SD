@@ -134,9 +134,6 @@ func _pad(at: Vector3, radius: float) -> void:
 
 func _line(at: Vector3, width: float, kind := CourseGate.Kind.PASS, height := 2.2, depth := 1.0) -> CourseGate:
 	var gate := CourseGate.new(kind, at + Vector3.UP * height * 0.5, Vector3(width, height, depth) * 0.5)
-	# Sobre el piso exterior los pies pueden quedar dentro del margen de la cápsula.
-	if kind != CourseGate.Kind.LAND:
-		gate.half_size.y += 0.055
 	var strip := BoxMesh.new()
 	strip.size = Vector3(width, 0.025, 0.16)
 	_marker(gate, strip, Transform3D(Basis.IDENTITY, at + Vector3.UP * 0.026))
@@ -236,8 +233,13 @@ func _downhill() -> void:
 	ramp.color = Block.GridColor.DARK
 	add_child(ramp, false, Node.INTERNAL_MODE_BACK)
 	_low_bar(-40.0)
-	_line(Vector3(-1.7, 0, -52), 4.8)
-	_line(Vector3(1.5, 0, -64), 4.5)
+	var left := Vector3(-2.9, 0, -53)
+	var right := Vector3(2.9, 0, -65)
+	_line(left, 4.8)
+	_line(right, 4.5)
+	_dash_line(left, Vector3(0, 0, -40))
+	_dash_line(right, left)
+	_dash_line(Vector3(0, 0, -79), right)
 	_stop_box(-79.0)
 
 

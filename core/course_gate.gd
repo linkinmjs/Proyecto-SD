@@ -5,6 +5,10 @@ extends RefCounted
 
 enum Kind {RING, PASS, LAND, GRIND, CROUCH, STOP, TOUCHDOWN}
 
+## Los pies pueden quedar unos milímetros bajo el piso por el margen del
+## cuerpo. Se conserva el tamaño físico para los reintentos en la plataforma.
+const GROUND_TOLERANCE := 0.055
+
 var kind: Kind
 var frame: Transform3D
 var half_size: Vector3
@@ -28,12 +32,12 @@ func crossed(previous: Vector3, current: Vector3) -> bool:
 	var hit := a.lerp(b, a.z / (a.z - b.z))
 	if kind == Kind.RING:
 		return Vector2(hit.x, hit.y).length_squared() <= half_size.x * half_size.x
-	return absf(hit.x) <= half_size.x and absf(hit.y) <= half_size.y
+	return absf(hit.x) <= half_size.x and absf(hit.y) <= half_size.y + GROUND_TOLERANCE
 
 
 func contains(point: Vector3) -> bool:
 	var local := (frame.inverse() * point).abs()
-	return local.x <= half_size.x and local.y <= half_size.y and local.z <= half_size.z
+	return local.x <= half_size.x and local.y <= half_size.y + GROUND_TOLERANCE and local.z <= half_size.z
 
 
 func reset() -> void:

@@ -44,6 +44,7 @@ func _ready() -> void:
 					"dron en la base y desarmado")
 			_rings(lane)
 	await _columns()
+	await _precision()
 	await _street()
 	await _board()
 	await _flight()
@@ -105,6 +106,33 @@ func _columns() -> void:
 	check(panel.clean and panel.index == 0 and not panel.best.has(1), "sin arrastrar intentos entre pistas")
 
 
+# El tiempo de vuelo depende de la altura del próximo apoyo. Apuntar al
+# centro y aterrizar un metro antes deja espacio para cambiar de dirección.
+func _precision() -> void:
+	await key(KEY_2)
+	Input.action_press("up")
+	Input.action_press("sprint")
+	var jumps := 0
+	var pl := rig.player
+	for i in 14 * Engine.physics_ticks_per_second:
+		await get_tree().physics_frame
+		if panel.complete or not panel.clean:
+			break
+		var next := panel.current.gates[panel.index]
+		var to := next.frame.origin - panel._previous
+		pl.head.rotation.y = atan2(-to.x, -to.z)
+		if jumps == panel.index:
+			var height := to.y - next.half_size.y
+			var vy := pl.FOOT_JUMP_FORCE
+			var air_time := (vy + sqrt(maxf(0, vy * vy - 2 * pl.GRAVITY * height))) / pl.GRAVITY
+			if to.slide(Vector3.UP).length() < pl.SPRINT_SPEED * air_time + 1.1:
+				jumps += 1
+				await key(KEY_SPACE)
+	Input.action_release("up")
+	Input.action_release("sprint")
+	check(panel.complete and panel.clean, "seis plataformas con cambio de altura y dirección")
+
+
 func _street() -> void:
 	await key(KEY_4)
 	# A velocidad de crucero alcanza un ollie corto en la valla. Al riel
@@ -142,23 +170,7 @@ func _board() -> void:
 	Input.action_release("up")
 	print("METRICA slalom ", panel._previous, " pasos ", panel.index)
 	check(panel.running and panel.index == 1, "atraviesa el primer control de slalom")
-	# Completar la curva con el mouse simulado y frenar dentro del rectángulo.
-	Input.action_press("up")
-	for i in 9 * Engine.physics_ticks_per_second:
-		await get_tree().physics_frame
-		if panel.complete:
-			break
-		var to := panel.current.gates[panel.index].frame.origin - panel._previous
-		if panel.index == 6 and to.length() < 2.6:
-			Input.action_release("up")
-			Input.action_press("down")
-		else:
-			if panel.index < 6 and to.z > -2.0:
-				var following := panel.current.gates[panel.index + 1].frame.origin - panel._previous
-				to = to.lerp(following, (2.0 + to.z) / 4.0)
-			rig.player.head.rotation.y = atan2(-to.x, -to.z)
-	Input.action_release("up")
-	Input.action_release("down")
+	await _steer_and_stop()
 	print("METRICA fin ", panel._previous, " ", panel.index, " ", rig.player.player_state_machine.state.name)
 	check(panel.complete and panel.best.has(2), "slalom y frenada completa (%d pasos)" % panel.index)
 	await key(KEY_5)
@@ -169,12 +181,38 @@ func _board() -> void:
 	duck.action = &"crouch"
 	duck.pressed = true
 	Input.parse_input_event(duck)
-	await wait(3.8)
+	for i in 6 * Engine.physics_ticks_per_second:
+		await get_tree().physics_frame
+		if panel._previous.z < -41.5:
+			break
 	var stand := InputEventAction.new()
 	stand.action = &"crouch"
 	Input.parse_input_event(stand)
+	check(panel.index == 1 and rig.player.on_board, "pasa la barra del descenso en tabla")
+	await _steer_and_stop()
 	print("METRICA descenso ", panel._previous, " pasos ", panel.index)
-	check(panel.index >= 1 and rig.player.on_board, "pasa la barra del descenso en tabla")
+	check(panel.complete and panel.best.has(4), "curvas y frenada del descenso")
+
+
+# Completar la curva con el mouse simulado y frenar dentro del rectángulo.
+func _steer_and_stop() -> void:
+	var finish := panel.current.gates.size() - 1
+	Input.action_press("up")
+	for i in 9 * Engine.physics_ticks_per_second:
+		await get_tree().physics_frame
+		if panel.complete:
+			break
+		var to := panel.current.gates[panel.index].frame.origin - panel._previous
+		if panel.index == finish and to.length() < 2.6:
+			Input.action_release("up")
+			Input.action_press("down")
+		else:
+			if panel.index < finish and to.z > -2.0:
+				var following := panel.current.gates[panel.index + 1].frame.origin - panel._previous
+				to = to.lerp(following, (2.0 + to.z) / 4.0)
+			rig.player.head.rotation.y = atan2(-to.x, -to.z)
+	Input.action_release("up")
+	Input.action_release("down")
 
 
 func _flight() -> void:
@@ -197,3 +235,38 @@ func _flight() -> void:
 			"reintento inmediato tras romper el dron")
 	await key(KEY_8)
 	check(drone.flight_controller.flight_mode.type == FlightMode.Type.TRACK, "órbita en Posición")
+
+	# Vuelo en Posición desde la salida. Apuntar un metro más allá de cada
+	# aro permite cruzar su plano. Descender sólo encima de la plataforma.
+	Input.action_press("throttle_down")
+	await wait(0.15)
+	drone.flight_controller._on_arm_input()
+	Input.action_release("throttle_down")
+	for i in 65 * Engine.physics_ticks_per_second:
+		await get_tree().physics_frame
+		if panel.complete:
+			break
+		var gate := panel.current.gates[panel.index]
+		var goal := gate.frame.origin
+		if gate.kind == CourseGate.Kind.RING:
+			goal -= gate.frame.basis.z * 1.0
+		else:
+			goal.y = 3.4 if (goal - panel._previous).slide(Vector3.UP).length() > 1.15 else -0.25
+		var diff := goal - panel._previous
+		if panel.index == 0 and panel._previous.y < 2.9:
+			diff.z = 0.0
+		var target := diff * 1.25 - drone.linear_velocity * 0.15
+		var horizontal := Vector2(target.x, target.z).limit_length(3.2)
+		_axis("roll_left", "roll_right", horizontal.x / 5.0)
+		_axis("pitch_down", "pitch_up", horizontal.y / 5.0)
+		_axis("throttle_down", "throttle_up", clampf(target.y / 2.5, -1.0, 1.0))
+	for action in ["roll_left", "roll_right", "pitch_down", "pitch_up", "throttle_down", "throttle_up"]:
+		Input.action_release(action)
+	check(panel.complete and panel.best.has(7), "nueve aros y aterrizaje en Posición")
+
+
+func _axis(low: String, high: String, amount: float) -> void:
+	Input.action_release(low)
+	Input.action_release(high)
+	if absf(amount) > 0.01:
+		Input.action_press(low if amount < 0.0 else high, absf(amount))
