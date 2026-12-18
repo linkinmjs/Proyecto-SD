@@ -9,6 +9,7 @@ extends EditorPlugin
 const PieceShape := preload("res://addons/level_pieces/piece_shape.gd")
 const PiecesPanel := preload("res://addons/level_pieces/pieces_panel.gd")
 const ZoneGizmo := preload("res://addons/level_pieces/zone_gizmo.gd")
+const DroneGizmo := preload("res://addons/level_pieces/drone_gizmo.gd")
 const Tool := PiecesPanel.Tool
 
 ## El nodo donde van las piezas nuevas, si la escena lo tiene (ver level_template.tscn)
@@ -20,6 +21,7 @@ const FLOOR_COS := 0.7
 
 var _panel: PiecesPanel = null
 var _toggle: Button = null
+var _drone_gizmo: DroneGizmo
 var _zone_gizmo: ZoneGizmo = null
 
 var _tool := Tool.NONE
@@ -49,6 +51,8 @@ func _enter_tree() -> void:
 
 	_zone_gizmo = ZoneGizmo.new(get_undo_redo())
 	add_node_3d_gizmo_plugin(_zone_gizmo)
+	_drone_gizmo = DroneGizmo.new()
+	add_node_3d_gizmo_plugin(_drone_gizmo)
 	set_input_event_forwarding_always_enabled()
 	scene_changed.connect(func(_root: Node) -> void: _panel.release_tool())
 	EditorInterface.get_selection().selection_changed.connect(_remember_transforms)
@@ -59,6 +63,7 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	_drop_tool()
 	remove_node_3d_gizmo_plugin(_zone_gizmo)
+	remove_node_3d_gizmo_plugin(_drone_gizmo)
 	RenderingServer.frame_pre_draw.disconnect(_settle_exposure)
 	EditorInterface.get_selection().selection_changed.disconnect(_remember_transforms)
 	get_undo_redo().history_changed.disconnect(_on_history_changed)

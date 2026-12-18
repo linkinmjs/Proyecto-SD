@@ -14,14 +14,18 @@ const TICK := preload("res://assets/audio/enemies/sniper_tick.wav")
 const SHOT := preload("res://assets/audio/enemies/sniper_shot.wav")
 const RADIO := preload("res://assets/audio/enemies/radio_chatter.wav")
 const COLOR := Color(0.9, 0.22, 0.16)
-## La puntería se pierde este tanto más rápido de lo que se gana
-const LOSE_FACTOR := 1.5
 ## Entre tic y tic: recién apuntado y a punto de disparar (s)
 const TICK_SLOW := 0.55
 const TICK_FAST := 0.07
 const TRACER_SECONDS := 0.12
 const RADIO_DB := -14.0
 
+@export_group("Vigilancia")
+## Velocidad relativa a la que pierde la mira al buscar cobertura.
+@export_range(0.1, 8.0, 0.1) var lose_factor := 1.5
+@export var aims_at_players := true
+## Con ambas opciones activas se puede distraer al tirador con un dron.
+@export var prefer_drones := false
 ## Cuánto tiene que tenerlo en la mira para disparar
 @export_range(0.5, 15.0, 0.1, "suffix:s") var aim_seconds := 3.0
 ## Cuánto tarda en volver a apuntar después de un tiro
@@ -82,13 +86,15 @@ func _physics_process(delta: float) -> void:
 	_tracer_left = maxf(_tracer_left - delta, 0.0)
 	var seen := _pick_target() if _reload <= 0.0 else null
 	if seen == null:
-		aim = maxf(aim - delta * LOSE_FACTOR / aim_seconds, 0.0)
+		aim = maxf(aim - delta * lose_factor / aim_seconds, 0.0)
 	else:
 		if seen != target:
 			target = seen
 			aim = 0.0
 		aim += delta / aim_seconds
 		_tick(delta)
+	if is_zero_approx(aim) or not is_instance_valid(target):
+		target = null
 	if target is Player and aim > 0.0:
 		(target as Player).threats.report(self, &"THREAT_SNIPER", aim)
 	_show_laser(seen != null)
@@ -96,15 +102,24 @@ func _physics_process(delta: float) -> void:
 		_fire()
 
 
-## El jugador que tiene a la vista; si no hay ninguno, un dron. Mientras lo vea, sigue con el mismo.
+## Conserva la mira entre objetivos de la misma prioridad.
 func _pick_target() -> Node3D:
 	var candidates: Array[Node3D] = []
-	candidates.assign(Sight.players(get_tree()))
-	candidates.sort_custom(func(a: Node3D, _b: Node3D) -> bool: return a == target)
+	var aircraft: Array[Node3D] = []
+	if aims_at_players:
+		candidates.assign(Sight.players(get_tree()))
 	if aims_at_drones:
 		for drone in Sight.drones(get_tree()):
 			if drone.is_flying():
-				candidates.append(drone)
+				aircraft.append(drone)
+	for group: Array[Node3D] in [candidates, aircraft]:
+		if is_instance_valid(target) and group.has(target):
+			group.erase(target)
+			group.push_front(target)
+	if prefer_drones:
+		candidates = aircraft + candidates
+	else:
+		candidates.append_array(aircraft)
 	for candidate in candidates:
 		if not contains(candidate.global_position):
 			continue

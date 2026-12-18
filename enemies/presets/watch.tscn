@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://enemies/security_camera.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://enemies/presets/patrol.tscn" id="2"]
+
+[node name="Vigía" instance=ExtResource("1")]
+sweep = 0.0
+sight_range = 18.0
+notice_seconds = 1.2
+blind_seconds = 15.0
+reinforcement = ExtResource("2")

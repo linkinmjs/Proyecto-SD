@@ -10,6 +10,7 @@ extends CharacterBody3D
 ## guardaría de nuevo.
 
 signal exploded
+signal triggered
 
 const HUM := preload("res://assets/audio/enemies/drone_loop.wav")
 const FUSE_BEEP := preload("res://assets/audio/enemies/fuse_beep.wav")
@@ -21,11 +22,21 @@ const CHAIN_SECONDS := 0.12
 const FUSE_BEEP_EVERY := 0.09
 const LIGHT_ENERGY := 4.0
 
+@export_group("Detonación")
+@export var reacts_to_drone := true
+@export var chain_reaction := true
+
 ## A esta distancia de un jugador enciende la mecha
-@export_range(0.5, 15.0, 0.1, "suffix:m") var trigger_distance := 1.8
+@export_range(0.5, 15.0, 0.1, "suffix:m") var trigger_distance := 1.8:
+	set(value):
+		trigger_distance = value
+		update_gizmos()
 ## De la mecha a la explosión
 @export_range(0.0, 3.0, 0.05, "suffix:s") var fuse_seconds := 0.35
-@export_range(0.5, 20.0, 0.1, "suffix:m") var blast_radius := 3.5
+@export_range(0.5, 20.0, 0.1, "suffix:m") var blast_radius := 3.5:
+	set(value):
+		blast_radius = value
+		update_gizmos()
 
 ## Cuánto le queda a la mecha. INF: apagada.
 var fuse_left := INF
@@ -43,10 +54,12 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	for drone in Sight.drones(get_tree()):
-		if drone.global_position.distance_to(global_position) < TOUCH_DISTANCE:
-			explode()
-			return
+	if reacts_to_drone:
+		for drone in Sight.drones(get_tree()):
+			if drone.global_position.distance_to(global_position) < TOUCH_DISTANCE \
+					and Sight.clear(get_world_3d(), global_position, drone.global_position):
+				explode()
+				return
 	if not is_fuse_lit():
 		return
 	fuse_left -= delta
@@ -64,7 +77,10 @@ func is_fuse_lit() -> bool:
 
 
 func light_fuse(seconds := fuse_seconds) -> void:
+	var was_lit := is_fuse_lit()
 	fuse_left = minf(fuse_left, seconds)
+	if not was_lit:
+		triggered.emit()
 
 
 func explode() -> void:
@@ -83,7 +99,8 @@ func hit_by_stone() -> void:
 
 
 func on_blast(_blast: Blast) -> void:
-	light_fuse(CHAIN_SECONDS)
+	if chain_reaction:
+		light_fuse(CHAIN_SECONDS)
 
 
 func get_sight_points() -> Array[Vector3]:
