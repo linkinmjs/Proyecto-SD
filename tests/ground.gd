@@ -2,7 +2,7 @@
 # patineta se frena con su inercia y el jugador la guarda solo, no se puede volver a subir hasta
 # salir, y lo que sobresale de la capa (piedras, rieles) sirve para cruzar.
 # Correr con: tests/run_headless.sh tests/ground.gd (ver tests/README.md)
-extends Node
+extends "res://tests/support/simulation.gd"
 
 # Zona libre del piso exterior del sandbox (y = 0.48)
 const FLOOR_Y := 0.48
@@ -106,7 +106,7 @@ func _ready() -> void:
 	await _slope()
 	await _piece()
 	print("\nRESULTADO ground: %d fallas" % fails)
-	get_tree().quit(fails)
+	await finish_simulation(fails)
 
 
 func _on_foot() -> void:

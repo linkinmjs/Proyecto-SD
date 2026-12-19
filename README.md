@@ -45,6 +45,10 @@ Cuando se abre la puerta, **reúnanse en el pasillo**. La compuerta se cierra de
 
 En **Ayuda** están los modos de vuelo y los trucos. **Opciones** permite configurar mando o emisora.
 
+## Crear cubos en Godot
+
+En la vista 3D, abrí **Piezas → Nuevo…** o probá [Primer salto](levels/loop/cubos/primer_salto.tscn) con **F6**. Elegí **Genérico** y hacé clic en el mapa para dejar una nota de diseño. El [manual de cubos](docs/niveles.md#crear-un-cubo) explica las plantillas, los objetivos y cómo sumar el nivel al circuito cooperativo.
+
 ## Para seguir desarrollando
 
 - [Identidad del juego](docs/identidad.md) y [arquitectura del cooperativo](docs/arquitectura.md#multijugador).

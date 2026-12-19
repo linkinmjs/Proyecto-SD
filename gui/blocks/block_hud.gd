@@ -6,6 +6,9 @@ var title: Label
 var objective: Label
 var tip: Label
 var _last := ""
+var changing_room := false
+var _curtain: ColorRect
+var _fade: Tween
 
 
 func _ready() -> void:
@@ -29,6 +32,31 @@ func _ready() -> void:
 	objective = _line(stack, 31, Color.WHITE)
 	tip = _line(stack, 20, BlockKit.WHITE)
 	objective.text = "BLOCK_WAIT"
+	# Por encima de los HUD y debajo del menú de pausa.
+	var layer_fx := CanvasLayer.new()
+	layer_fx.layer = 40
+	add_child(layer_fx)
+	_curtain = ColorRect.new()
+	_curtain.color = Color("#0a101b00")
+	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer_fx.add_child(_curtain)
+	_curtain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func begin_passage() -> void:
+	changing_room = true
+	# La puerta trasera termina de bajar a la vista del jugador.
+	_fade = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	_fade.tween_interval(BlockProgress.SEAL_SECONDS - 0.38)
+	_fade.tween_property(_curtain, "color:a", 1.0, 0.31).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func end_passage() -> void:
+	changing_room = false
+	if _fade:
+		_fade.kill()
+	_fade = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	_fade.tween_property(_curtain, "color:a", 0.0, 0.34).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 func _line(stack: VBoxContainer, size: int, color: Color) -> Label:
@@ -52,10 +80,10 @@ func refresh(state: BlockProgress, total: int, inside: int, rig: PilotRig) -> vo
 	_last = status
 	var kind := state.kind()
 	var party := tr("BLOCK_PARTY") % [slot + 1, total] if BlockNet.online else tr("BLOCK_SOLO")
-	title.text = "%s   /   %02d    ·    %s" % [party, state.number + 1, tr(BlockProgress.NAMES[kind])]
+	title.text = "%s   /   %02d    ·    %s" % [party, state.number + 1, tr(state.room_name(state.number))]
 	if state.sealing:
 		objective.text = "BLOCK_SEALED"
-		tip.text = tr(BlockProgress.NAMES[(state.number + 1) % BlockProgress.NAMES.size()])
+		tip.text = tr(state.room_name(state.number + 1))
 	elif state.complete():
 		objective.text = "BLOCK_FINISHED"
 		tip.text = tr("BLOCK_GROUP") % [inside, total]
@@ -84,6 +112,13 @@ func refresh(state: BlockProgress, total: int, inside: int, rig: PilotRig) -> vo
 	elif kind == BlockProgress.Kind.SENTRIES:
 		objective.text = tr("BLOCK_HITS") % state.count()
 		tip.text = "BLOCK_THROW"
+	elif kind == BlockProgress.Kind.CUSTOM:
+		if state.count() < state.card_total:
+			objective.text = "SD   %d / %d" % [state.count(), state.card_total]
+			tip.text = "BLOCK_CUBE_TAKE"
+		else:
+			objective.text = "BLOCK_REACH"
+			tip.text = "BLOCK_CUBE_GOAL"
 	else:
 		objective.text = "BLOCK_REACH"
 		tip.text = "BLOCK_JUMP"

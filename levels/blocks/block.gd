@@ -36,6 +36,8 @@ const GRIDS: Dictionary[GridColor, Texture2D] = {
 const WALLRIDE_GRID := preload("res://assets/textures/greybox_red_grid.png")
 const VERT_GRID := preload("res://assets/textures/greybox_purple_grid.png")
 const EDGE_GRID := preload("res://assets/textures/greybox_teal_grid.png")
+enum Finish {GRILLA, BALDOSAS, PIEDRA, ALFOMBRA, MADERA, METAL, AJEDREZ}
+const FINISHES := [null, BlockKit.TILE, BlockKit.FLOOR, BlockKit.CARPET, BlockKit.WOOD, BlockKit.METAL, BlockKit.TILES]
 
 ## Una cara mira hacia un lado si su normal está a menos de 45° de ese lado
 const SIDE_COS := 0.7071
@@ -60,6 +62,12 @@ const OWN_PROPERTIES: Array[StringName] = [&"material", &"use_collision", &"coll
 @export var color := GridColor.LIGHT:
 	set(value):
 		color = value
+		_refresh()
+
+## Las caras y los bordes de skate conservan sus marcas con cualquier acabado.
+@export var acabado := Finish.GRILLA:
+	set(value):
+		acabado = value
 		_refresh()
 
 @export_group("Caras", "face_")
@@ -322,7 +330,8 @@ func _paint() -> void:
 		var line := _edge_line(side)
 		from.append(line[0])
 		to.append(line[1])
-	_own_material.set_shader_parameter(&"plain_grid", GRIDS[color])
+	_own_material.set_shader_parameter(&"plain_grid", GRIDS[color] if acabado == Finish.GRILLA else FINISHES[acabado])
+	_own_material.set_shader_parameter(&"plain_scale", 1.0 if acabado == Finish.GRILLA else 1.0 / 3.0)
 	_own_material.set_shader_parameter(&"faces", Vector4i(face_right, face_left, face_back, face_front))
 	_own_material.set_shader_parameter(&"front_from", _front_from())
 	_own_material.set_shader_parameter(&"edge_count", from.size())

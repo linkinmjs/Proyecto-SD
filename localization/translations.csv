@@ -615,6 +615,8 @@ BLOCK_TRICK_VALUES,Ollie +100   ·   Aro +150   ·   Otros trucos +200   ·   Dr
 BLOCK_HITS,Guardianes eliminados   %d / 3,Guardians defeated   %d / 3
 BLOCK_THROW,[Clic] Tirales piedras   ·   Evitá los círculos rojos,[Click] Throw stones at them   ·   Avoid the red circles
 BLOCK_REACH,Cruzá de A a B,Get from A to B
+BLOCK_CUBE_TAKE,[E] Juntá las memorias SD antes de ir a B,[E] Collect the SD cards before reaching B
+BLOCK_CUBE_GOAL,Entrá en el círculo dorado,Step inside the gold ring
 BLOCK_JUMP,[Shift] Tomá impulso   ·   [Espacio] Saltá entre las plataformas,[Shift] Build speed   ·   [Space] Jump between platforms
 HELP_BLOCKS,"[b]Proyecto SD   /   Bloques cooperativos[/b]
 Jugá solo o creá una sala para hasta cuatro pilotos. Quien se une usa la IP del anfitrión en la misma red y la misma versión del juego. La conexión usa UDP 27147. En red el menú no detiene el reloj. Si el anfitrión sale se cierra la sala.

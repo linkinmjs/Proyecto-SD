@@ -342,6 +342,19 @@ func deploy(at: Transform3D) -> void:
 	stowed_changed.emit(false)
 
 
+## Move a flying drone with its surroundings, preserving velocity and control input.
+func shift_with_room(offset: Vector3) -> void:
+	global_position += offset
+	drone_transform = global_transform
+	drone_pos = global_position
+	var tracking := flight_controller.flight_mode as FlightModeTrack
+	if tracking:
+		tracking.shift_reference(offset)
+	# An orbit sample from the previous room cannot count toward the new event.
+	maneuvers.reset()
+	reset_physics_interpolation()
+
+
 func _place(at: Transform3D) -> void:
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO

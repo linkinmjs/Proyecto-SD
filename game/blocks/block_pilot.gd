@@ -117,24 +117,32 @@ func _interpolate(weight: float) -> void:
 
 func enter_next(offset: float) -> void:
 	last_hoop = -1
-	if not local:
-		_pose.clear()
-		hide()
-		return
-	rig.set_view(PilotRig.View.PLAYER)
+	# Los dos pasillos son idénticos. Trasladar también la pose que se interpola
+	# evita que el compañero desaparezca hasta el próximo paquete.
+	var shift := Vector3.BACK * offset
 	var p := rig.player
-	# Recentrar el mundo dentro del pasillo, manteniendo posición y rumbo.
-	var destination := p.global_position + Vector3.BACK * offset
-	var yaw := p.head.rotation.y
-	if destination.z < 0.5 or destination.z > 9.9:
-		destination = Vector3(start().x, 0.05, 5.0)
-	p.respawn_transform = Transform3D(Basis.IDENTITY, start())
-	p.respawn(p.on_board)
-	p.global_position = destination
-	p.head.rotation.y = yaw
-	p.reset_physics_interpolation()
 	var d := rig.drone
-	if not d.stowed:
+	if not local and _pose.is_empty():
+		return
+	p.global_position += shift
+	p.reset_physics_interpolation()
+	var in_passage := d.global_position.z < -BlockKit.LENGTH and d.global_position.z > -offset
+	if not local:
+		_pose[0] += shift
+		if in_passage:
+			_pose[5] = (_pose[5] as Transform3D).translated(shift)
+		else:
+			_pose[5] = launch()
+			_pose[3] &= ~FLYING
+		d.global_transform = _pose[5]
+		d.reset_physics_interpolation()
+		return
+	p.respawn_transform = Transform3D(Basis.IDENTITY, start())
+	if p.get_lost_board():
+		p.obtain_world_board()
+	if in_passage and not d.stowed:
+		d.shift_with_room(shift)
+	elif not d.stowed:
 		if d.is_flying():
 			d.flight_controller._on_disarm_input()
 		d.stow()

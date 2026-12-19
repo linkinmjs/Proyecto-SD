@@ -1,4 +1,28 @@
-# Bocetar niveles
+# Crear un cubo
+
+En Godot, abrí la vista **3D → Piezas**. Si querés partir de un ejemplo, elegí **Abrir → Primer Salto**. La [escena de ejemplo](../levels/loop/cubos/primer_salto.tscn) tiene dos islas, una memoria, una nota y una meta. Se puede jugar con **F6**.
+
+1. En **Nuevo…** escribí un nombre y elegí **Piso completo**, **Islas con saltos** o **Sólo entrada y salida**. Elegí el ambiente de piscina, castillo o galería. Al crear el cubo se guarda una escena independiente en `levels/loop/cubos/`.
+2. Construí dentro del contorno de **32 × 48 m**. Entrás por el marco turquesa y salís por el dorado. Dejá libres los dos vanos y apoyos a altura cero junto a ellos. El juego agrega las paredes, el techo a 14 m, el fondo de la fosa y las puertas. En el editor podés trabajar desde arriba.
+3. Elegí una pieza y hacé clic en el piso. Con **Mayús** podés repetirla, con **Esc** soltás la herramienta y con **Ctrl+Z** deshacés. Ajustá **Grilla** para el encastre y **Medidas** para el tamaño. El campo **Acabado** permite cambiar la textura de bloques y rampas sin perder las marcas de skate.
+4. **Meta · B** selecciona el círculo dorado que hay que alcanzar. Movelo con la herramienta de traslación, dejando el nodo `Meta` en la raíz. Con **Agregar SD** podés colocar hasta 31 memorias. Si hay alguna, el equipo tiene que recogerlas todas con **E** antes de llegar a B. Si no hay memorias, basta con llegar a B. Después hay que cruzar el pasillo.
+5. **Probar · F6** guarda y juega el cubo en solitario. Al cruzar el pasillo volvés al inicio del mismo cubo. Con **F8** salís de la prueba.
+
+## Dejar una mecánica pendiente
+
+Elegí **Genérico**, hacé clic donde debería ir el objeto y escribí en **Descripción** en el Inspector. Podés usar varias líneas para explicar quién lo activa, qué tiene que pasar y a qué otra pieza afecta.
+
+> TODO: reemplazar esto por una palanca que abra la puerta A.
+
+El menú **Notas** lista los comentarios del cubo. Elegí uno y usá **F** en la vista 3D para centrarlo. Guardá la escena con **Ctrl+S**. La posición y el texto quedan juntos en el archivo `.tscn`, listos para implementar la mecánica. El indicador aparece en el editor y al probar con F6, sin colisión ni efectos en los objetivos. Está oculto en las partidas normales.
+
+![Indicador de una palanca pendiente durante la prueba del cubo](capturas/cubo_nota.png)
+
+## Sumar un cubo a la vuelta
+
+Los cubos nuevos quedan como borradores. En **Ajustes** activá **Incluir en circuito**, guardá y empezá otra partida. Los cubos habilitados aparecen después de las cuatro salas originales, por nombre de archivo. Usá prefijos como `01_patio` y `02_torres` para elegir el orden. Al terminar el último, volvés a la piscina. En red todos necesitan la misma versión del proyecto con los mismos cubos habilitados.
+
+## Niveles de la campaña anterior
 
 Cómo armar un nivel de prueba desde el editor de Godot con piezas que ya traen la grilla, la colisión, lo que se puede patinar y los terrenos donde no se puede.
 

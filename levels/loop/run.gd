@@ -23,6 +23,12 @@ var _leaving := false
 
 func _ready() -> void:
 	super()
+	if not BlockNet.preview_cube.is_empty():
+		progress.preview = true
+		progress.cubes.append(load(BlockNet.preview_cube))
+		BlockNet.preview_cube = ""
+	else:
+		progress.cubes = CubeLayout.published()
 	_passage.name = "Passage"
 	add_child(_passage)
 	_passage.hallway(0)
@@ -89,7 +95,7 @@ func _act(id: int, number: int, action: StringName, index: int) -> void:
 	var pilot := pilots[id]
 	var feet := pilot.feet()
 	match progress.kind():
-		BlockProgress.Kind.POOL:
+		BlockProgress.Kind.POOL, BlockProgress.Kind.CUSTOM:
 			if action != &"sd" or index < 0 or index >= room.cards.size():
 				return
 			var card := room.cards[index].global_position + Vector3.UP * 0.6
@@ -115,6 +121,10 @@ func _physics_process(delta: float) -> void:
 	if _leaving or not _ready_to_play or not local_rig:
 		return
 	var player := local_rig.player
+	# Durante el cierre sólo se impide volver a cruzar la puerta de atrás.
+	if progress.sealing and player.global_position.z > -BlockKit.LENGTH - 0.65:
+		player.global_position.z = -BlockKit.LENGTH - 0.65
+		player.velocity.z = minf(player.velocity.z, 0.0)
 	if player.global_position.y < PILOT_DEPTH or _caught(player.global_position):
 		player.respawn(player.on_board)
 	if not local_rig.drone.stowed and local_rig.drone.global_position.y < -3.6:
@@ -134,9 +144,7 @@ func _physics_process(delta: float) -> void:
 			inside += 1
 	if multiplayer.is_server():
 		if progress.tick(delta, inside == pilots.size()):
-			var number := progress.number + 1
-			progress = BlockProgress.new()
-			progress.number = number
+			progress = progress.next_room()
 			_replace_room(true)
 		_publish_if_changed(delta)
 	elif progress.remaining > 0 and not progress.complete():
@@ -180,6 +188,9 @@ func _sense(pilot: BlockPilot) -> void:
 		BlockProgress.Kind.CROSSING:
 			if feet.distance_to(BlockMap.FINISH) <= 2.0:
 				progress.collected = 1
+		BlockProgress.Kind.CUSTOM:
+			if progress.count() == progress.card_total and feet.distance_to(room.finish) <= 2.0:
+				progress.switches = 1
 
 
 func _publish_if_changed(delta: float) -> void:
@@ -205,13 +216,14 @@ func _receive_state(data: PackedInt32Array, seconds: float) -> void:
 
 func _apply() -> void:
 	room.apply(progress)
-	if progress.sealing and local_rig:
+	if progress.sealing and local_rig and not hud.changing_room:
+		hud.begin_passage()
 		# Si el último piloto retrocedió durante la latencia, que no quede
 		# atrapado detrás de la puerta que se está cerrando.
 		var player := local_rig.player
 		if not _in_hall(player.global_position):
 			player.global_position = Vector3(0, 0.05, -BlockKit.LENGTH - 2.5)
-		player.velocity = Vector3.ZERO
+			player.reset_physics_interpolation()
 
 
 func _replace_room(advance: bool) -> void:
@@ -227,6 +239,7 @@ func _replace_room(advance: bool) -> void:
 	if advance:
 		for pilot: BlockPilot in pilots.values():
 			pilot.enter_next(HALL_OFFSET)
+		hud.end_passage()
 		if is_paused_by_menu():
 			_block_controls()
 	_passage.set_open(_entry, true, not advance)

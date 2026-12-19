@@ -61,6 +61,12 @@ func update_loop_dt(delta: float) -> void:
 	speed_mode.update_loop_dt(delta)
 
 
+## Keep the same point relative to the drone when the room changes coordinates.
+func shift_reference(offset: Vector3) -> void:
+	_hold += offset
+	_poi += offset
+
+
 ## A survey site may offer a point of interest. It expires unless it is still
 ## visible. The pilot owns the throttle, the direction of travel and the exit.
 func offer_center(center: Vector3) -> void:

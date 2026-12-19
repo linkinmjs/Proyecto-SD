@@ -19,6 +19,7 @@ const DRONE_COLOR := Color("#38d5ff")
 var cards: Array[SdCard] = []
 var sentries: Array[BlockSentry] = []
 var bridges: Array[StaticBody3D] = []
+var finish := FINISH
 var exit: StaticBody3D
 var _exit_label: Label3D
 var _indicators: Array[MeshInstance3D] = []
@@ -33,7 +34,12 @@ func build(progress: BlockProgress) -> void:
 	name = "Block%d" % progress.number
 	var kind := progress.kind()
 	var fantasy := kind == BlockProgress.Kind.TRICKS or kind == BlockProgress.Kind.CROSSING
-	_shell(kind, fantasy)
+	if kind == BlockProgress.Kind.CUSTOM:
+		var layout := progress.cube().instantiate() as CubeLayout
+		_shell(layout.tema == CubeLayout.Tema.PISCINA, layout.tema == CubeLayout.Tema.CASTILLO)
+		_custom(layout, progress)
+	else:
+		_shell(kind == BlockProgress.Kind.POOL, fantasy)
 	match kind:
 		BlockProgress.Kind.POOL:
 			_pool()
@@ -46,8 +52,7 @@ func build(progress: BlockProgress) -> void:
 	apply(progress, true)
 
 
-func _shell(kind: BlockProgress.Kind, fantasy: bool) -> void:
-	var pool := kind == BlockProgress.Kind.POOL
+func _shell(pool: bool, fantasy: bool) -> void:
 	var wall := STONE if fantasy else (POOL if pool else YELLOW)
 	var trim := SAND if fantasy else (RIM if pool else BLUE)
 	var accent := GOLD if fantasy else MINT
@@ -55,12 +60,16 @@ func _shell(kind: BlockProgress.Kind, fantasy: bool) -> void:
 	# Las paredes bajan hasta el fondo de la fosa. No hay salidas laterales.
 	solid(Vector3(0, -4.4, -24), Vector3(32, 0.8, LENGTH), material(SLIME if fantasy else WATER, 3))
 	solid(Vector3(0, 14.5, -24), Vector3(32, 1, LENGTH), material(WOOD if fantasy else CEILING, 4))
+	# El hueco incluye el espesor del pasillo, que ya aporta piso, techo y laterales.
+	var lintel := 14.0 - PORTAL.y - HALL_THICKNESS
+	var base := 4.0 - HALL_THICKNESS
+	var side_width := (32.0 - HALL_OUTER_WIDTH) * 0.5
 	for z in [0.0, -LENGTH]:
 		var offset := 0.5 if z == 0.0 else -0.5
-		solid(Vector3(0, 9.5, z + offset), Vector3(7, 9, 1), material(wall, 4))
-		solid(Vector3(0, -2, z + offset), Vector3(7, 4, 1), material(wall, 4))
+		solid(Vector3(0, 14.0 - lintel * 0.5, z + offset), Vector3(HALL_OUTER_WIDTH, lintel, 1), material(wall, 4))
+		solid(Vector3(0, -4.0 + base * 0.5, z + offset), Vector3(HALL_OUTER_WIDTH, base, 1), material(wall, 4))
 		for side in [-1, 1]:
-			solid(Vector3(side * 9.75, 5, z + offset), Vector3(12.5, 18, 1), material(wall, 4))
+			solid(Vector3(side * (16.0 - side_width * 0.5), 5, z + offset), Vector3(side_width, 18, 1), material(wall, 4))
 			visual(Vector3(side * 9, 6, z - offset * 0.1), Vector3(3.8, 7.4, 0.08),
 					material(BANNER if fantasy else trim, 0))
 	for side in [-1, 1]:
@@ -85,13 +94,15 @@ func _shell(kind: BlockProgress.Kind, fantasy: bool) -> void:
 
 ## Una plataforma se especifica por el ancho y las dos distancias a la entrada.
 func _deck(x: float, width: float, near_z: float, far_z: float, y: float, tile: Texture2D,
-		color: Color = MINT) -> StaticBody3D:
+		color: Color = MINT, front_trim := true) -> StaticBody3D:
+	const EDGE := 0.04
 	var depth := far_z - near_z
 	var at := Vector3(x, y - 0.55, -(near_z + far_z) / 2.0)
 	var body := solid(at, Vector3(width, 1.1, depth), material(tile, 3))
 	for side in [-1, 1]:
-		stripe(Vector3(0, 0.505, side * depth * 0.5), Vector3(width, 0.12, 0.04), color, body)
-		stripe(Vector3(side * (width / 2.0 - 0.08), 0.55, 0), Vector3(0.12, 0.018, depth), color, body)
+		if side < 0 or front_trim:
+			stripe(Vector3(0, 0.505, side * depth * 0.5), Vector3(width + EDGE, 0.12, EDGE), color, body)
+		stripe(Vector3(side * (width / 2.0 - 0.08), 0.55, 0), Vector3(0.12, 0.018, depth - EDGE), color, body)
 	return body
 
 
@@ -110,7 +121,8 @@ func _pool() -> void:
 	for i in 2:
 		var x := -5.0 if i == 0 else 5.0
 		var color := SKATE_COLOR if i == 0 else DRONE_COLOR
-		var bridge := _deck(x, 5, 14, 20, 0, TRACK, color)
+		# El borde de la plataforma inicial ya marca la unión con ambos puentes.
+		var bridge := _deck(x, 5, 14, 20, 0, TRACK, color, false)
 		bridges.append(bridge)
 		_deck(x, 7, 21.5, 29, 0.45, RIM, color)
 		for j in 3:
@@ -120,12 +132,37 @@ func _pool() -> void:
 	for i in CARDS.size():
 		var card := SdCard.new()
 		card.position = CARDS[i]
-		card.high_contrast = true
-		card.pickup_requested.connect(func(_by: Node3D) -> void: picked.emit(i))
-		cards.append(card)
+		_register_card(card)
 		add_child(card)
-		_marks.append(sign_at(CARDS[i] + Vector3.UP * 1.8, "SD 0%d" % (i + 1), GOLD, 0.53, true))
-		ring(CARDS[i] + Vector3.UP * 0.04, 0.82, GOLD, true).reparent(card)
+		_mark_card(card)
+
+
+func _custom(layout: CubeLayout, progress: BlockProgress) -> void:
+	for note in layout.find_children("*", "Marker3D", true, false):
+		if note is CubeNote:
+			note.preview = progress.preview
+	for card in layout.cards():
+		_register_card(card)
+	progress.card_total = cards.size()
+	add_child(layout)
+	for card in cards:
+		_mark_card(card)
+	finish = (layout.get_node("Meta") as Marker3D).global_position
+	ring(finish + Vector3.UP * 0.08, 2, GOLD, true)
+	sign_at(finish + Vector3.UP * 2.25, "B", GOLD, 1.45, true)
+
+
+func _register_card(card: SdCard) -> void:
+	var index := cards.size()
+	card.high_contrast = true
+	card.pickup_requested.connect(func(_by: Node3D) -> void: picked.emit(index))
+	cards.append(card)
+
+
+func _mark_card(card: SdCard) -> void:
+	var at := to_local(card.global_position)
+	_marks.append(sign_at(at + Vector3.UP * 1.8, "SD %02d" % (_marks.size() + 1), GOLD, 0.53, true))
+	ring(at + Vector3.UP * 0.08, 0.82, GOLD, true).reparent(card)
 
 
 func _park() -> void:
@@ -136,7 +173,9 @@ func _park() -> void:
 		for end in [-1, 1]:
 			var ramp := solid(Vector3(x, 0.8, -24 + end * 6.0), Vector3(6, 0.4, 8.25), material(WOOD))
 			ramp.rotation.x = end * atan(0.25)
-		solid(Vector3(x, 1, -24), Vector3(6, 2, 4), material(BLOCK, 4))
+		# El revestimiento cubre los extremos inclinados sin ensanchar la colisión.
+		var support := terrain_body(Vector3(x, 1, -24), Vector3(6, 2, 4))
+		visual(Vector3.ZERO, Vector3(6.04, 2, 4), material(BLOCK, 4), support)
 		_rail(3.7 * side, 12, 35, 0.55)
 		for z in [-8, -40]:
 			solid(Vector3(x, 0.46, z), Vector3(4.4, 0.92, 2.1), material(PATTERN))

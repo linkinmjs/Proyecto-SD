@@ -17,6 +17,8 @@ const RUN := "res://levels/loop/run.tscn"
 const HOST := 1
 
 var online := false
+## F6 sobre un cubo. Se consume una sola vez al entrar en BlockRun.
+var preview_cube := ""
 var connecting := false
 var message := ""
 var _active := false

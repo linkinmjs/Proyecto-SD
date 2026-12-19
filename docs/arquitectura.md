@@ -301,7 +301,9 @@ Esta versión está pensada para un grupo de confianza. Los clientes informan su
 
 Las piezas de la sala se generan en `BlockMap.build()`. Para sumar un objetivo, agregá su tipo, nombre y condición de victoria en `BlockProgress`, el recorrido en `BlockMap`, su detección en `BlockRun` y la consigna en `BlockHud` y `translations.csv`. Las reglas de tiempo y puntaje están en `game/blocks/block_progress.gd`.
 
-La entrada está en Z = 0 y la salida en Z = −48. Los dos extremos del pasillo tienen las mismas medidas. Cuando todos entran, la puerta se cierra y se esperan 1,25 segundos. Se retira el nodo de la sala anterior, se crea el siguiente y se desplazan los pilotos 58 metros en Z conservando su posición relativa y su rumbo. Así las coordenadas siguen acotadas al repetir el circuito. Los drones desplegados vuelven a la zona de lanzamiento y los que estaban guardados o recargándose mantienen ese estado.
+La entrada está en Z = 0 y la salida en Z = −48. Los dos extremos del pasillo tienen las mismas medidas. Cuando todos entran, la puerta trasera se cierra. Durante los últimos instantes de los 1,25 segundos de espera, `BlockHud` funde la imagen para cubrir el cambio de iluminación. El juego libera la sala anterior y desplaza los pilotos y sus poses remotas 58 metros en Z conservando el impulso, la cámara y el estado de la tabla. Los drones dentro del pasillo cruzan con el jugador. Los que quedaron en la sala vuelven a la zona de lanzamiento. Los guardados o recargándose mantienen su estado.
+
+Los [cubos del editor](niveles.md#crear-un-cubo) usan `CubeLayout`. Al comenzar la partida se forma la lista ordenada de escenas habilitadas. Se instancia el interior elegido dentro de `BlockMap`. Las SD se numeran por orden en el árbol y se sincronizan con la misma máscara que en la piscina. Después de juntarlas, cualquier piloto puede activar la meta. Al ejecutar una escena de cubo con F6 se repite sólo ese cubo y se dibujan las notas `CubeNote`.
 
 Las pruebas `tests/coop.gd` y `tests/coop_network.gd` cubren una vuelta individual y una sesión de dos procesos, respectivamente. Ver [cómo ejecutarlas](../tests/README.md).
 

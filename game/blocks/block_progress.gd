@@ -3,7 +3,7 @@ extends RefCounted
 ## Estado compacto de una vuelta. Sólo lo avanza el anfitrión, incluso jugando solo.
 ## El número absoluto de bloque descarta mensajes tardíos de vueltas anteriores.
 
-enum Kind {POOL, TRICKS, SENTRIES, CROSSING}
+enum Kind {POOL, TRICKS, SENTRIES, CROSSING, CUSTOM}
 const NAMES := ["BLOCK_POOL", "BLOCK_TRICKS", "BLOCK_SENTRIES", "BLOCK_CROSSING"]
 const SKATE := 1
 const DRONE := 2
@@ -22,10 +22,38 @@ var remaining := 0.0
 var attempt := 0
 var sealing := false
 var seal_left := 0.0
+var cubes: Array[PackedScene] = []
+var preview := false
+var card_total := 0
+
+
+func next_room() -> BlockProgress:
+	var next := BlockProgress.new()
+	next.number = number + 1
+	next.cubes = cubes
+	next.preview = preview
+	return next
+
+
+func _index(n: int) -> int:
+	if preview:
+		return NAMES.size()
+	return n % (NAMES.size() + cubes.size())
 
 
 func kind() -> Kind:
-	return (number % NAMES.size()) as Kind
+	return mini(_index(number), Kind.CUSTOM) as Kind
+
+
+func cube() -> PackedScene:
+	return cubes[_index(number) - NAMES.size()]
+
+
+func room_name(n: int) -> String:
+	var index := _index(n)
+	if index < NAMES.size():
+		return NAMES[index]
+	return cubes[index - NAMES.size()].resource_path.get_file().get_basename().capitalize()
 
 
 func complete() -> bool:
@@ -38,11 +66,18 @@ func complete() -> bool:
 			return collected == ALL
 		Kind.CROSSING:
 			return collected == 1
+		Kind.CUSTOM:
+			return count() == card_total and switches == 1
 	return false
 
 
 func count() -> int:
-	return (collected & 1) + ((collected >> 1) & 1) + ((collected >> 2) & 1)
+	var bits := collected
+	var total := 0
+	while bits > 0:
+		bits &= bits - 1
+		total += 1
+	return total
 
 
 ## El primer truco dispara el reloj. Al expirar, el próximo empieza otro intento.

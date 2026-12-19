@@ -8,6 +8,7 @@ extends EditorPlugin
 
 const PieceShape := preload("res://addons/level_pieces/piece_shape.gd")
 const PiecesPanel := preload("res://addons/level_pieces/pieces_panel.gd")
+const CubeCreator := preload("res://addons/level_pieces/cube_creator.gd")
 const ZoneGizmo := preload("res://addons/level_pieces/zone_gizmo.gd")
 const DroneGizmo := preload("res://addons/level_pieces/drone_gizmo.gd")
 const Tool := PiecesPanel.Tool
@@ -37,9 +38,16 @@ var _before: Dictionary[Node, Transform3D] = {}
 
 func _enter_tree() -> void:
 	_panel = PiecesPanel.new()
+	var creator := CubeCreator.new()
+	creator.name = "NuevoCubo"
+	_panel.create_cube.connect(creator.open)
+	_panel.play_cube.connect(_play_cube)
+	_panel.edit_cube.connect(func() -> void: _select_node(_scene()))
+	_panel.select_item.connect(func(path: NodePath) -> void: _select_node(_scene().get_node_or_null(path)))
 	_panel.tool_changed.connect(_on_tool_changed)
 	_panel.measure_changed.connect(_on_measure_changed)
 	add_control_to_container(CONTAINER_SPATIAL_EDITOR_SIDE_LEFT, _panel)
+	_panel.add_child(creator)
 	_toggle = Button.new()
 	_toggle.text = "Piezas"
 	_toggle.tooltip_text = "Mostrar u ocultar el panel de piezas de nivel"
@@ -54,7 +62,7 @@ func _enter_tree() -> void:
 	_drone_gizmo = DroneGizmo.new()
 	add_node_3d_gizmo_plugin(_drone_gizmo)
 	set_input_event_forwarding_always_enabled()
-	scene_changed.connect(func(_root: Node) -> void: _panel.release_tool())
+	scene_changed.connect(_panel.set_scene)
 	EditorInterface.get_selection().selection_changed.connect(_remember_transforms)
 	get_undo_redo().history_changed.connect(_on_history_changed)
 	RenderingServer.frame_pre_draw.connect(_settle_exposure)
@@ -93,6 +101,30 @@ func _on_toggled(on: bool) -> void:
 # =========================
 func _scene() -> Node3D:
 	return EditorInterface.get_edited_scene_root() as Node3D
+
+
+func _select_node(node: Node) -> void:
+	if node == null:
+		return
+	_panel.release_tool()
+	var selection := EditorInterface.get_selection()
+	selection.clear()
+	selection.add_node(node)
+	EditorInterface.edit_node(node)
+
+
+func _play_cube() -> void:
+	_panel.release_tool()
+	var cube := _scene() as CubeLayout
+	if not cube:
+		return
+	if not cube.is_valid_layout():
+		_warn(cube._get_configuration_warnings()[0])
+		return
+	if EditorInterface.save_scene() != OK:
+		_warn("Guardá el cubo antes de probarlo.")
+		return
+	EditorInterface.play_current_scene()
 
 
 ## Las piezas seleccionadas. Un extremo de un riel cuenta como el riel.
@@ -323,8 +355,12 @@ func _add_piece(path: String, at: Transform3D) -> void:
 	if parent == null:
 		parent = scene
 	var piece := _instantiate(path)
+	if scene is CubeLayout and piece is Block:
+		piece.acabado = scene.default_finish()
 	piece.transform = parent.global_transform.affine_inverse() * at
 	_commit_new("Agregar pieza", piece, parent)
+	if piece is CubeNote:
+		EditorInterface.edit_node(piece)
 
 
 func _add_hole(block: Block, at: Vector3, normal: Vector3) -> void:

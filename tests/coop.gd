@@ -62,8 +62,10 @@ func _ready() -> void:
 	await _next()
 	await _crossing()
 	await _next()
-	check(run.progress.kind() == BlockProgress.Kind.POOL and run.progress.number == 4 and run.progress.count() == 0,
-			"otra vuelta con las tres memorias")
+	check(run.progress.number == 4 and run.progress.count() == 0, "tras los cuatro bloques arranca la siguiente sala")
+	if run.progress.cubes.is_empty():
+		check(run.progress.kind() == BlockProgress.Kind.POOL, "sin cubos publicados vuelve a la piscina")
+	await _custom_cube()
 	print("RESULTADO coop: %d fallas" % fails)
 	await finish_simulation(fails)
 
@@ -178,13 +180,115 @@ func _crossing() -> void:
 	check(run.progress.complete(), "B abre la salida")
 
 
+func _check_seams() -> void:
+	# Muestrear las mallas visibles donde la pared de la sala rodea el pasillo.
+	# Una segunda cara en el mismo plano parpadea al mover la cámara.
+	var boxes: Array[MeshInstance3D] = []
+	for part: Node3D in [run._passage, run.room]:
+		for mesh: MeshInstance3D in part.find_children("*", "MeshInstance3D", true, false):
+			if mesh.mesh is BoxMesh and mesh.is_visible_in_tree():
+				boxes.append(mesh)
+	var samples: Array[Vector3] = []
+	for z in [0.5, -BlockKit.LENGTH - 0.5]:
+		samples.append(Vector3(0, 0, z))
+		samples.append(Vector3(0, BlockKit.PORTAL.y, z))
+		for side in [-1, 1]:
+			samples.append(Vector3(side * BlockKit.PORTAL.x * 0.5, 2, z))
+	for bridge in run.room.bridges:
+		samples.append(Vector3(bridge.position.x, 0.015, -14))
+	var clean := true
+	for point in samples:
+		var count := 0
+		for mesh in boxes:
+			var box := mesh.get_aabb()
+			var local := mesh.to_local(point)
+			if box.grow(0.0001).has_point(local) and not box.grow(-0.0001).has_point(local):
+				count += 1
+		if count != 1:
+			print("  En ", point, " se encontraron ", count, " superficies")
+			clean = false
+	check(clean, "una superficie por punto en las uniones de %s" % run.room.name)
+
+
 func _next() -> void:
 	var previous := run.room
 	var number := run.progress.number
 	await wait(0.6)
 	check(previous.exit.position.y > 7, "objetivo cumplido y puerta abierta")
-	await at(Vector3(0, 0, -52))
+	_check_seams()
+	await at(Vector3(0, 0, -52), number == 0)
 	check(run.progress.sealing, "se cierra el pasillo")
-	await wait(1.85)
+	if number == 0:
+		p.camera.rotation.x = -0.32
+		await wait(0.84)
+		p.velocity = Vector3.FORWARD * 4
+		await wait(0.16)
+		check(run.hud._curtain.color.a > 0.9, "el fundido cubre el recambio")
+		await wait(0.16)
+		check(p.on_board and p.velocity.z < -1.0 and absf(p.camera.rotation.x + 0.32) < 0.01,
+				"cruza en skate sin perder impulso ni inclinación de la cámara")
+		await wait(0.69)
+	elif number == 1:
+		d._place(Transform3D(Basis.IDENTITY, Vector3(1, 2.1, -53)))
+		run.local_rig.toggle_view()
+		Input.action_press("throttle_down")
+		await wait(0.05)
+		d.flight_controller._on_arm_input()
+		Input.action_release("throttle_down")
+		await wait(1.8)
+		check(run.local_rig.view == PilotRig.View.DRONE and d.is_flying() and absf(d.global_position.z - 5.0) < 0.05,
+				"el dron cruza en vuelo sin salir de la vista FPV")
+		run.local_rig.set_view(PilotRig.View.PLAYER)
+		d.flight_controller._on_disarm_input()
+	else:
+		await wait(1.85)
+	check(not run.hud.changing_room and run.hud._curtain.color.a < 0.01, "el fundido se despeja")
 	check(not is_instance_valid(previous) and run.progress.number == number + 1 and p.global_position.z > 0,
 			"se libera el mapa y aparece el siguiente sin perder al piloto")
+
+
+func _custom_cube() -> void:
+	var path := CubeLayout.DIRECTORY + "primer_salto.tscn"
+	var scene := load(path) as PackedScene
+	run.progress = BlockProgress.new()
+	run.progress.cubes.append(scene)
+	run.progress.number = 4
+	run._replace_room(false)
+	var note := run.room.find_child("Generico", true, false) as CubeNote
+	check(run.progress.kind() == BlockProgress.Kind.CUSTOM and note and not note._label,
+			"el cubo entra en el circuito sin mostrar comentarios")
+	check(run.progress.next_room().kind() == BlockProgress.Kind.POOL, "la lista vuelve al principio")
+	get_tree().change_scene_to_file(path)
+	await wait(0.6)
+	run = get_tree().current_scene as BlockRun
+	if not run or not run.progress.preview:
+		check(false, "F6 abre el cubo como prueba")
+		return
+	p = run.local_rig.player
+	note = run.room.find_child("Generico", true, false) as CubeNote
+	check(note != null and note._label and "palanca" in note._label.text, "F6 muestra el comentario de diseño")
+	check(run.progress.card_total == 1 and p.is_on_floor(), "arranca en el piso con una memoria")
+	await at(run.room.finish)
+	check(not run.progress.complete(), "B espera la memoria")
+	await at(run.room.cards[0].global_position + Vector3.BACK)
+	check(p.interactor.interact(), "interacción con la memoria del cubo")
+	await wait(0.15)
+	await at(run.room.finish)
+	check(run.progress.complete(), "SD y meta habilitan la salida")
+	await _next()
+	check(run.progress.preview and run.progress.card_total == 1 and run.progress.count() == 0,
+			"F6 repite el cubo con la memoria disponible")
+	var plain := scene.instantiate() as CubeLayout
+	for card in plain.cards():
+		card.free()
+	var without_cards := PackedScene.new()
+	without_cards.pack(plain)
+	plain.free()
+	run.progress = BlockProgress.new()
+	run.progress.cubes.append(without_cards)
+	run.progress.preview = true
+	run._replace_room(false)
+	await at(Vector3(0, 0, -3))
+	check(not run.progress.complete() and run.progress.card_total == 0, "sin SD espera la llegada a la meta")
+	await at(run.room.finish)
+	check(run.progress.complete(), "sin memorias alcanza con llegar a B")

@@ -1,3 +1,4 @@
+@tool
 class_name BlockKit
 extends Node3D
 ## Piezas compartidas por la sala y los dos extremos idénticos del pasillo.
@@ -37,6 +38,9 @@ const WHITE := Color("#fff6d7")
 const LENGTH := 48.0
 const HALL := 10.0
 const PORTAL := Vector3(7, 5, 0.42)
+const FRAME_DEPTH := 0.5
+const HALL_THICKNESS := 0.5
+const HALL_OUTER_WIDTH := PORTAL.x + 2.0 * HALL_THICKNESS
 const GATE_SOUND := preload("res://assets/audio/game/gate_open.wav")
 
 var _materials := {}
@@ -74,6 +78,12 @@ func visual(at: Vector3, dimensions: Vector3, mat: Material, parent: Node3D = se
 
 
 func solid(at: Vector3, dimensions: Vector3, mat: Material, parent: Node3D = self) -> StaticBody3D:
+	var body := terrain_body(at, dimensions, parent)
+	visual(Vector3.ZERO, dimensions, mat, body)
+	return body
+
+
+func terrain_body(at: Vector3, dimensions: Vector3, parent: Node3D = self) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.collision_layer = Layers.TERRAIN
 	body.collision_mask = 0
@@ -84,7 +94,6 @@ func solid(at: Vector3, dimensions: Vector3, mat: Material, parent: Node3D = sel
 	box.size = dimensions
 	shape.shape = box
 	body.add_child(shape)
-	visual(Vector3.ZERO, dimensions, mat, body)
 	return body
 
 
@@ -134,10 +143,14 @@ func ring(at: Vector3, radius: float, color: Color, horizontal := false) -> Mesh
 
 
 func shutter(z: float, tile: Texture2D) -> StaticBody3D:
-	var door := solid(Vector3(0, 2.5, z), PORTAL, material(tile, 0))
+	var door := solid(Vector3(0, PORTAL.y * 0.5, z), PORTAL, material(tile, 0))
+	# El marco sobresale del revestimiento interior del pasillo.
+	const TRIM := 0.12
+	const INSET := 0.02
+	var jamb_x := (PORTAL.x + TRIM) * 0.5 - INSET
 	for side in [-1, 1]:
-		stripe(Vector3(side * 3.56, 2.5, z), Vector3(0.12, 5, 0.5), MINT)
-	stripe(Vector3(0, 5.06, z), Vector3(7.24, 0.12, 0.5), MINT)
+		stripe(Vector3(side * jamb_x, PORTAL.y * 0.5 - INSET, z), Vector3(TRIM, PORTAL.y, FRAME_DEPTH), MINT)
+	stripe(Vector3(0, PORTAL.y - INSET + TRIM * 0.5, z), Vector3(2 * jamb_x + TRIM, TRIM, FRAME_DEPTH), MINT)
 	return door
 
 
@@ -156,12 +169,14 @@ func set_open(door: StaticBody3D, opened: bool, instant := false) -> void:
 ## puertas cerradas y se mantiene la misma posición relativa a la entrada.
 func hallway(front: float) -> void:
 	var z := front + HALL / 2.0
-	solid(Vector3(0, -0.25, z), Vector3(7, 0.5, HALL), material(METAL))
-	solid(Vector3(0, 5.25, z), Vector3(7, 0.5, HALL), material(CEILING))
+	var slab := Vector3(HALL_OUTER_WIDTH, HALL_THICKNESS, HALL)
+	solid(Vector3(0, -HALL_THICKNESS * 0.5, z), slab, material(METAL))
+	solid(Vector3(0, PORTAL.y + HALL_THICKNESS * 0.5, z), slab, material(CEILING))
+	var wall_x := (PORTAL.x + HALL_THICKNESS) * 0.5
 	for side in [-1, 1]:
-		solid(Vector3(side * 3.75, 2.5, z), Vector3(0.5, 5, HALL), material(BLUE, 5))
+		solid(Vector3(side * wall_x, PORTAL.y * 0.5, z), Vector3(HALL_THICKNESS, PORTAL.y, HALL), material(BLUE, 5))
 		stripe(Vector3(side * 3.46, 0.2, z), Vector3(0.05, 0.08, HALL), MINT)
-		stripe(Vector3(side * 2, 4.99, z), Vector3(0.16, 0.04, HALL), WHITE)
+		stripe(Vector3(side * 2, 4.99, z), Vector3(0.16, 0.04, HALL - FRAME_DEPTH), WHITE)
 		for i in range(1, 5):
 			var arrow := stripe(Vector3(side * 0.4, 0.015, front + i * 2), Vector3(1, 0.016, 0.13), MINT)
 			arrow.rotation.y = -side * 0.55

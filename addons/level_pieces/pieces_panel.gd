@@ -1,12 +1,16 @@
 @tool
 extends PanelContainer
-## El panel de piezas: qué herramienta está elegida y las medidas de lo seleccionado. No sabe
-## nada de la escena; avisa con señales y el plugin hace el trabajo.
+## Herramientas de construcción y medidas de la selección. Al abrir un cubo
+## muestra los objetivos y comentarios del circuito.
 
 ## Cambió la herramienta. `data`: la escena de la pieza en ADD, la de la forma del hueco en HOLE, el
 ## Surface.Type en FACE.
 signal tool_changed(tool: Tool, data: Variant)
 signal measure_changed(index: int, value: float)
+signal create_cube
+signal play_cube
+signal edit_cube
+signal select_item(path: NodePath)
 
 enum Tool {NONE, ADD, HOLE, FACE, EDGE}
 
@@ -100,6 +104,13 @@ var _hint: Label = null
 var _step: SpinBox = null
 var _selected: Label = null
 var _rows: Array[HBoxContainer] = []
+var _campaign := VBoxContainer.new()
+var _cube_actions := GridContainer.new()
+var _cards := GridContainer.new()
+var _notes := MenuButton.new()
+var _cubes := MenuButton.new()
+var _urban := VBoxContainer.new()
+var _cube: CubeLayout
 
 
 func _init() -> void:
@@ -110,7 +121,7 @@ func _ready() -> void:
 	var ui_scale := EditorInterface.get_editor_scale()
 	# El ancho no tiene que depender de lo que se muestra: si no, la vista 3D se corre al seleccionar
 	# una pieza (ver también _add_row)
-	custom_minimum_size.x = 200.0 * ui_scale
+	custom_minimum_size.x = 224.0 * ui_scale
 	var layout := VBoxContainer.new()
 	add_child(layout)
 	var scroll := ScrollContainer.new()
@@ -123,6 +134,30 @@ func _ready() -> void:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(column)
 	_tools.allow_unpress = true
+
+	_add_title(column, "Cubos")
+	var library := _add_grid(column)
+	_action(library, "Nuevo…", "Crear un cubo de 32 × 48 m", create_cube.emit)
+	_menu(library, _cubes, "Abrir", _list_cubes)
+	_cubes.get_popup().index_pressed.connect(func(index: int) -> void:
+		release_tool()
+		EditorInterface.open_scene_from_path(_cubes.get_popup().get_item_metadata(index)))
+	_cube_actions.columns = 2
+	column.add_child(_cube_actions)
+	_action(_cube_actions, "Ajustes", "Elegir ambiente e incluir en el circuito", edit_cube.emit)
+	_action(_cube_actions, "Probar · F6", "Guardar y jugar este cubo", play_cube.emit)
+	var planning := _add_grid(column)
+	_add_tool(planning, "Genérico", Tool.ADD, "res://levels/loop/cube_note.tscn",
+			"Dejá una descripción en el Inspector. Con F enfocás la nota.", BlockKit.GOLD)
+	_menu(planning, _notes, "Notas", _list_notes)
+	_notes.get_popup().index_pressed.connect(func(index: int) -> void:
+		release_tool()
+		select_item.emit(_notes.get_popup().get_item_metadata(index)))
+	_cards.columns = 2
+	column.add_child(_cards)
+	_add_tool(_cards, "Agregar SD", Tool.ADD, "res://levels/props/sd_card/sd_card.tscn",
+			"Recolectá todas las memorias antes de alcanzar B.", BlockKit.MINT)
+	_action(_cards, "Meta · B", "Seleccionar la meta para moverla", func() -> void: select_item.emit(^"Meta"))
 
 	_add_title(column, "Agregar")
 	var pieces := _add_grid(column)
@@ -137,8 +172,9 @@ func _ready() -> void:
 	_step.suffix = "m"
 	_add_row(column, "Grilla", _step).tooltip_text = "A qué se ajusta una pieza nueva"
 
-	_add_title(column, "Ciudad")
-	var urban := _add_grid(column)
+	column.add_child(_urban)
+	_add_title(_urban, "Ciudad")
+	var urban := _add_grid(_urban)
 	for piece in URBAN:
 		_add_tool(urban, piece[0], Tool.ADD, piece[1], piece[2])
 
@@ -152,23 +188,24 @@ func _ready() -> void:
 	for ground in GROUNDS:
 		_add_tool(grounds, ground[0], Tool.ADD, ground[1], ground[2])
 
-	_add_title(column, "Límites")
-	var limits := _add_grid(column)
+	column.add_child(_campaign)
+	_add_title(_campaign, "Límites")
+	var limits := _add_grid(_campaign)
 	for limit in LIMITS:
 		_add_tool(limits, limit[0], Tool.ADD, limit[1], limit[2])
 
-	_add_title(column, "Objetivo")
-	var goals := _add_grid(column)
+	_add_title(_campaign, "Objetivo")
+	var goals := _add_grid(_campaign)
 	for goal in GOALS:
 		_add_tool(goals, goal[0], Tool.ADD, goal[1], goal[2])
 
-	_add_title(column, "Peligros")
-	var dangers := _add_grid(column)
+	_add_title(_campaign, "Peligros")
+	var dangers := _add_grid(_campaign)
 	for danger in DANGERS:
 		_add_tool(dangers, danger[0], Tool.ADD, danger[1], danger[2])
 
-	_add_title(column, "Variantes")
-	var presets := _add_grid(column)
+	_add_title(_campaign, "Variantes")
+	var presets := _add_grid(_campaign)
 	for preset in PRESETS:
 		_add_tool(presets, preset[0], Tool.ADD, preset[1], preset[2])
 
@@ -214,6 +251,59 @@ func _ready() -> void:
 	layout.add_child(_hint)
 	_tools.pressed.connect(_on_tool_pressed)
 	show_measures("", [])
+	set_scene(EditorInterface.get_edited_scene_root())
+
+
+func set_scene(root: Node) -> void:
+	release_tool()
+	_cube = root as CubeLayout
+	_campaign.visible = _cube == null
+	_urban.visible = _cube == null
+	_cube_actions.visible = _cube != null
+	_cards.visible = _cube != null
+	_notes.visible = _cube != null
+
+
+func _action(parent: Control, caption: String, tip: String, action: Callable) -> void:
+	var button := Button.new()
+	button.text = caption
+	button.tooltip_text = tip
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.pressed.connect(action)
+	parent.add_child(button)
+
+
+func _menu(parent: Control, button: MenuButton, caption: String, populate: Callable) -> void:
+	button.text = caption + "  ▾"
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.about_to_popup.connect(populate)
+	parent.add_child(button)
+
+
+func _list_cubes() -> void:
+	var popup := _cubes.get_popup()
+	popup.clear()
+	for path in CubeLayout.paths():
+		popup.add_item(path.get_file().get_basename().capitalize())
+		popup.set_item_metadata(popup.item_count - 1, path)
+	if not popup.item_count:
+		popup.add_item("Todavía no hay cubos")
+		popup.set_item_disabled(0, true)
+
+
+func _list_notes() -> void:
+	var popup := _notes.get_popup()
+	popup.clear()
+	if is_instance_valid(_cube):
+		for node in _cube.find_children("*", "Marker3D", true, false):
+			if node is CubeNote:
+				var caption := (node as CubeNote).descripcion.strip_edges().replace("\n", " ")
+				popup.add_item("%s · %s" % [node.name, caption.left(54)])
+				popup.set_item_metadata(popup.item_count - 1, _cube.get_path_to(node))
+				popup.set_item_tooltip(popup.item_count - 1, caption)
+	if not popup.item_count:
+		popup.add_item("Usá Genérico para dejar una nota")
+		popup.set_item_disabled(0, true)
 
 
 ## Suelta la herramienta elegida.

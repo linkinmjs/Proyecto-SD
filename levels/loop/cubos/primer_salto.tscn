@@ -1,0 +1,42 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://levels/loop/cube_layout.gd" id="1"]
+[ext_resource type="PackedScene" path="res://levels/blocks/block.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://levels/props/sd_card/sd_card.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://levels/loop/cube_note.tscn" id="4"]
+
+[node name="PrimerSalto" type="Node3D"]
+script = ExtResource("1")
+tema = 1
+
+[node name="Blocks" type="Node3D" parent="."]
+
+[node name="Inicio" parent="Blocks" instance=ExtResource("2")]
+position = Vector3(0, -0.5, -6)
+size = Vector3(32, 1, 12)
+acabado = 2
+
+[node name="Paso" parent="Blocks" instance=ExtResource("2")]
+position = Vector3(-2, 0, -18)
+size = Vector3(10, 1, 9)
+acabado = 4
+
+[node name="Isla" parent="Blocks" instance=ExtResource("2")]
+position = Vector3(2, 0, -29)
+size = Vector3(10, 1, 10)
+acabado = 6
+
+[node name="Llegada" parent="Blocks" instance=ExtResource("2")]
+position = Vector3(0, -0.5, -41.25)
+size = Vector3(32, 1, 13.5)
+acabado = 2
+
+[node name="Memoria" parent="Blocks" instance=ExtResource("3")]
+position = Vector3(-2, 0.5, -18)
+
+[node name="Generico" parent="Blocks" instance=ExtResource("4")]
+position = Vector3(3, 0.5, -27)
+descripcion = "TODO: reemplazar esto por una palanca que abra la puerta A."
+
+[node name="Meta" type="Marker3D" parent="."]
+position = Vector3(0, 0, -44)

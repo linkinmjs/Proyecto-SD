@@ -301,6 +301,7 @@ func _run() -> void:
 	await _light()
 	await _goals()
 	await _save()
+	await _cube()
 
 	print("\nRESULTADO pieces_panel: %d fallas" % fails)
 	get_tree().quit(fails)
@@ -866,3 +867,58 @@ func _save() -> void:
 		check(nest != null and nest.position.is_equal_approx(nest_at), "que se abre donde se lo dejó (%s)" % (nest.position if nest else Vector3.INF))
 	copy.free()
 	DirAccess.remove_absolute(SCENE)
+
+
+func _cube() -> void:
+	print("== 11. Cubos y notas")
+	await pick("Nuevo…")
+	await wait(4)
+	var creator := panel.get_node_or_null("NuevoCubo") as ConfirmationDialog
+	check(creator != null and creator.visible, "abre el creador de cubos")
+	if not creator or not creator.visible:
+		return
+	creator._name.text = "primer_salto"
+	check(creator._validate() == "", "no sobrescribe un cubo existente")
+	creator._name.text = "Prueba piezas %d" % Time.get_ticks_usec()
+	creator._theme.select(1)
+	await shot("cubos_dialogo")
+	creator.confirmed.emit()
+	await wait(55)
+	var cube := scene() as CubeLayout
+	check(cube != null and cube.tema == CubeLayout.Tema.CASTILLO, "crea y abre el cubo de castillo")
+	if not cube:
+		return
+	check(cube.is_valid_layout() and not cube.incluir_en_circuito, "meta en su lugar y borrador fuera del circuito")
+	check(last() is Block and last().acabado == Block.Finish.PIEDRA, "el piso usa piedra")
+	check(not button("Civil").is_visible_in_tree() and button("Probar · F6").is_visible_in_tree(), "herramientas para cubos")
+	await look(Vector3(0, 0, -15))
+	await pick("Genérico")
+	await click(Vector3(1, 0, -15))
+	var note := last() as CubeNote
+	check(note != null and on_floor(note), "deja un genérico sobre el piso")
+	if not note:
+		return
+	await undo_once()
+	check(not note.is_inside_tree(), "deshace la nota")
+	history().redo()
+	await wait(8)
+	note.descripcion = "TODO: poner una palanca\nAbrir la puerta A"
+	panel._list_notes()
+	var menu := panel._notes.get_popup()
+	check(menu.item_count == 1 and "palanca" in menu.get_item_text(0), "lista el texto de la nota")
+	menu.index_pressed.emit(0)
+	await wait(8)
+	check(EditorInterface.get_selection().get_selected_nodes().has(note), "la nota se puede volver a seleccionar")
+	await shot("cubos_nota")
+	await pick("Agregar SD")
+	await click(Vector3(-1, 0, -15))
+	check(cube.cards().size() == 1, "agrega una memoria SD")
+	check(EditorInterface.save_scene() == OK, "guarda el cubo")
+	await wait(10)
+	var copy := (ResourceLoader.load(cube.scene_file_path, "", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene).instantiate()
+	var saved := copy.get_node(cube.get_path_to(note)) as CubeNote
+	check(saved.descripcion == note.descripcion and saved.position == note.position, "la nota conserva ubicación y texto multilínea")
+	check(saved.get_child_count(true) == 0 and copy.get_child_count(true) == 2, "sin mallas auxiliares en el archivo")
+	copy.free()
+	EditorInterface.get_selection().clear()
+	await wait(10)

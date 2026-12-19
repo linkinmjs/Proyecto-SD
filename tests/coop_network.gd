@@ -91,7 +91,14 @@ func _ready() -> void:
 	else:
 		await wait(0.85)
 		player.global_position = Vector3(1, 0.1, -53)
-	await until(func() -> bool: return run.progress.number == 1, "transición compartida")
+	await until(func() -> bool: return run.progress.sealing, "cierre compartido")
+	player.camera.rotation.x = -0.25
+	var stayed_visible := true
+	while run.progress.number == 0:
+		await get_tree().physics_frame
+		stayed_visible = stayed_visible and other.visible
+	check(run.progress.number == 1 and stayed_visible and absf(player.camera.rotation.x + 0.25) < 0.01,
+			"transición compartida sin ocultar al compañero ni reiniciar la vista")
 	await wait(0.4)
 	player.trick_feed.add(SkateTricks.KICKFLIP)
 	player.trick_feed.add(SkateTricks.OLLIE)

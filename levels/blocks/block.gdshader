@@ -11,6 +11,7 @@ const float SIDE_COS = 0.7071;
 const float EDGE_WIDTH = 0.08;
 
 uniform sampler2D plain_grid : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float plain_scale = 1.0;
 uniform sampler2D wallride_grid : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D vert_grid : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D edge_grid : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -90,7 +91,7 @@ void fragment() {
 	} else if (surface == VERT) {
 		ALBEDO = grid_color(vert_grid, p, dx, dy, w);
 	} else {
-		ALBEDO = grid_color(plain_grid, p, dx, dy, w);
+		ALBEDO = grid_color(plain_grid, p * plain_scale, dx * plain_scale, dy * plain_scale, w);
 	}
 
 	bool hovered = hover_edge
